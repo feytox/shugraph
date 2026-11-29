@@ -9,15 +9,16 @@
 
 :root {
   color-scheme: dark;
-  --page: #0b0c0e;
-  --panel: #131519;
-  --canvas: #0f1114;
-  --field: #191c22;
-  --hover: #22262e;
-  --line: #272c36;
-  --line-strong: #39404f;
-  --ink: #f5f6f8;
-  --muted: #9098a6;
+  /* Yellow marks primary actions and selection. Status, risk and graph roles have their own tokens. */
+  --page: #0d0d0d;
+  --panel: #151515;
+  --canvas: #111111;
+  --field: #1e1e1e;
+  --hover: #282828;
+  --line: #303030;
+  --line-strong: #454545;
+  --ink: #f5f5f5;
+  --muted: #a2a2a2;
 
   --yellow: #ffdd2d;
   --yellow-hover: #f0cd16;
@@ -25,21 +26,24 @@
   --yellow-soft: rgba(255, 221, 45, 0.14);
   --active: #252010;
   --outline: #ffdd2d;
-  --dot: #262b34;
+  --dot: #2c2c2c;
 
   --hero-edge: #e0b83e;
   --hero-node: #ffdd2d;
 
-  --account: #ffdd2d;
+  --account: #8ab4ff;
   --device: #b6a6ff;
   --address: #54ddd0;
   --client: #9fb0c7;
-  --transfer: #ffdd2d;
-  --login: #8399b8;
-  --owner: #5f6c7e;
+  --transfer: #72d8b2;
+  --login: #a29a91;
+  --owner: #777;
   --new: #8db8ff;
   --approved: #ff9c90;
   --declined: #7ce4a8;
+  --risk-low: #b9b9b9;
+  --risk-medium: #ffb477;
+  --risk-high: #ff9b96;
   --danger: #ff6b63;
   --danger-soft: rgba(255, 107, 99, 0.12);
 
@@ -71,16 +75,19 @@
   --hero-edge: #ad8835;
   --hero-node: #a56f05;
 
-  --account: #997000;
+  --account: #285ba9;
   --device: #6442ad;
   --address: #116e68;
   --client: #4f637c;
-  --transfer: #8f6800;
-  --login: #2c3543;
-  --owner: #454f5e;
+  --transfer: #176d53;
+  --login: #6d6258;
+  --owner: #6b6b6b;
   --new: #2556a8;
   --approved: #ab3b31;
   --declined: #1f663f;
+  --risk-low: #555;
+  --risk-medium: #934b13;
+  --risk-high: #a82925;
   --danger: #c7322a;
   --danger-soft: rgba(199, 50, 42, 0.08);
 }
@@ -488,8 +495,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   padding: 0 24px 24px;
 }
 
-.shell .btn,
-.workspace-theme button {
+.shell .btn {
   height: auto;
   min-height: var(--control-height);
   padding: 8px 16px;
@@ -508,18 +514,6 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .shell .btn-quiet:enabled:active { background: var(--hover); }
 .shell .btn-icon { min-width: var(--control-height); padding-inline: 0; font-size: 19px; }
 .shell .btn-icon svg { width: 20px; height: 20px; }
-
-.workspace-theme {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 14px;
-  background: var(--field);
-}
-.workspace-theme button { padding-inline: 12px; background: transparent; color: var(--muted); }
-.workspace-theme button:hover { background: var(--hover); color: var(--ink); }
-.workspace-theme button[aria-pressed='true'] { background: var(--panel); color: var(--ink); }
-.workspace-theme button:active { background: var(--control-press); }
 
 .top {
   min-height: 68px;
@@ -559,14 +553,21 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .field input::placeholder { color: var(--muted); }
 .field option { background: var(--panel); }
 
-.workspace-user {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding-inline: 4px;
-  font-size: 13px;
-  font-weight: 550;
+.workspace-user { position: relative; }
+.shell .profile-toggle { gap: 8px; padding-inline: 8px; }
+.profile-toggle svg { width: 14px; height: 14px; }
+.profile-actions {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto auto;
+  z-index: 5;
+  min-width: 144px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--panel);
+  box-shadow: 0 8px 24px #0003;
 }
+.profile-actions .btn { width: 100%; justify-content: flex-start; }
 .user-avatar {
   width: 22px;
   height: 22px;
@@ -587,7 +588,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .layout.collapsed { grid-template-columns: minmax(0, 1fr); }
 
 .sidebar { padding: 18px 15px 15px; align-self: start; }
-.sidebar h1 { font-family: var(--heading); font-size: 19px; font-weight: 750; letter-spacing: -0.015em; margin: 0 2px 13px; }
+.sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 10px; }
+.sidebar h1 { font-family: var(--heading); font-size: 19px; font-weight: 750; letter-spacing: -0.015em; }
+.shell #filters-toggle[aria-expanded='true'] { background: var(--field); }
+.shell #filters-toggle.filtered { background: var(--active); }
 .filters { display: grid; gap: 8px; margin-bottom: 13px; }
 .groups { display: grid; }
 
@@ -607,8 +611,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .group:hover { background: var(--field); }
 .group[aria-pressed='true'] {
   background: var(--active);
-  box-shadow: inset 3px 0 var(--yellow);
-  border-radius: 4px var(--control-radius) var(--control-radius) 4px;
+  border-radius: var(--control-radius);
 }
 .group:active { background: var(--hover); }
 .group:focus-visible { position: relative; z-index: 1; }
@@ -629,67 +632,48 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .status.approved { --status: var(--approved); }
 .status.declined { --status: var(--declined); }
 
-.risk { display: flex; align-items: center; gap: 9px; font: 12px var(--mono); }
-.risk i { width: 7px; height: 7px; display: block; background: var(--line); }
-.risk i.filled { background: var(--account); }
-.risk-track { display: flex; gap: 3px; }
-
-.group-meta { justify-content: space-between; gap: 4px; color: var(--muted); font-size: 11px; }
-.group-meta span:nth-child(n+2) { font-family: var(--mono); white-space: nowrap; }
+.risk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--risk) 13%, transparent);
+  color: var(--risk);
+  font: 700 12px/1.4 var(--mono);
+}
+.risk.low { --risk: var(--risk-low); }
+.risk.medium { --risk: var(--risk-medium); }
+.risk.high { --risk: var(--risk-high); }
+.group-badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.group-meta { flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: 11px; }
+.group-meta :is(time, .amount) { font-family: var(--mono); white-space: nowrap; }
 .more { width: 100%; margin-top: 10px; }
 .empty-list { color: var(--muted); padding: 16px 4px; }
 
-.main { display: grid; grid-template-rows: auto auto 1fr; gap: 12px; min-width: 0; }
-.group-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  padding: 16px 19px;
-  gap: 12px;
-}
+.main { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; }
+.group-header { padding: 16px 19px; }
 .heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 12px; }
 .heading h2 { font-family: var(--heading); font-size: clamp(24px, 3vw, 34px); font-weight: 750; line-height: 1.08; letter-spacing: -0.02em; }
 .metrics { display: flex; flex-wrap: wrap; gap: 7px; }
 .metric { min-width: 67px; padding: 5px 9px; border-radius: 9px; background: var(--field); border: 1px solid var(--line); }
-.metric dt, .meter-label, .utc { color: var(--muted); font-size: 11px; }
-.meter-label { display: block; line-height: 1.2; }
+.metric dt, .utc { color: var(--muted); font-size: 11px; }
 .metric dd { font: 600 13px/1.4 var(--mono); white-space: nowrap; }
 
-.meter { text-align: center; width: 96px; }
-.meter-track { position: relative; width: 92px; height: 46px; margin: 0 auto 5px; overflow: hidden; }
-.meter-track::before {
-  content: '';
-  display: block;
-  width: 92px;
-  height: 92px;
-  border-radius: 50%;
-  background: conic-gradient(from 270deg, var(--account) var(--angle), var(--line) 0);
-  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+.investigation-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 280px);
+  align-items: start;
+  gap: 12px;
 }
-.meter-track strong { position: absolute; inset: auto 0 0; font: 700 26px/1 var(--mono); }
-
-.decision-by { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
-.review summary {
-  min-height: 48px;
-  padding: 12px 16px;
-  border-radius: inherit;
-  cursor: pointer;
-  font: 750 15px/24px var(--heading);
-}
-.review summary:hover { background: var(--field); }
-.review summary:focus-visible, .review textarea:focus-visible {
-  outline: 2px solid var(--outline);
-  outline-offset: 2px;
-}
-.review-count { margin-inline-start: 8px; color: var(--muted); font: 450 13px/20px var(--sans); }
-.review-body { padding: 0 16px 16px; }
-.review-list { list-style: none; margin: 0 0 16px; padding: 0; }
-.review-entry { border-bottom: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
-.review-entry header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.review-entry time, .review-meta, .review-empty { color: var(--muted); font-size: 13px; }
-.review-entry p { margin-top: 4px; }
-.review-text { white-space: pre-wrap; }
-.review-entry .btn { margin-top: 8px; }
+.review { padding: 16px; min-width: 0; overflow-wrap: anywhere; }
+.review h3 { margin-bottom: 8px; font: 750 15px/1.4 var(--heading); }
+.scheme-description { color: var(--muted); }
+.decision { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.decision-meta { margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+.decision-comment { white-space: pre-wrap; }
+.review textarea:focus-visible { outline: 2px solid var(--outline); outline-offset: 2px; }
 .review-form { display: grid; gap: 8px; }
 .review-form textarea {
   width: 100%;
@@ -703,7 +687,6 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   color: inherit;
 }
 .review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.review-actions div { display: contents; }
 
 .graph-panel { display: grid; grid-template-rows: auto minmax(350px, 1fr) auto; overflow: hidden; }
 .graph-top { justify-content: space-between; padding: 11px 15px; }
@@ -745,10 +728,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   display: inline-block;
   width: 30px;
   height: 30px;
-  background: repeating-conic-gradient(
-    currentColor 0 25%,
-    color-mix(in srgb, currentColor 38%, var(--canvas)) 0 50%
-  ) 0 0 / 4px 4px;
+  background: currentColor;
 }
 .account { color: var(--account); border-radius: 50%; }
 .device { color: var(--device); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
@@ -767,7 +747,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   padding: 1px 4px;
   font: 11px var(--mono);
 }
-.node[aria-pressed='true'] { outline: 2px solid var(--outline); outline-offset: 3px; }
+.node:hover, .node.dragging { opacity: 1; z-index: 2; }
+.node:hover .shape, .node[aria-pressed='true'] .shape { filter: brightness(1.25); }
+.node:focus-visible { opacity: 1; z-index: 2; }
+.surface.panning { cursor: grabbing; }
 
 .graph-state {
   position: absolute;
@@ -789,6 +772,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .legend .login { border-top: 2px dashed var(--login); }
 .legend .transfer { border-top: 2px dotted var(--transfer); }
 .utc { margin-left: auto; }
+
+@media (max-width: 1120px) {
+  .investigation-layout { grid-template-columns: minmax(0, 1fr); }
+}
 
 @media (max-width: 800px) {
   .shell { padding: 0 12px 12px; }
@@ -817,12 +804,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 @media (max-width: 380px) {
   .groups { grid-template-columns: 1fr; }
-  .meter { width: 82px; }
-  .meter-track { transform: scale(0.86); transform-origin: left bottom; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shell .btn, .workspace-theme button, .group { transition: none; }
+  .shell .btn, .group { transition: none; }
 }
 </style>
 
@@ -918,10 +903,15 @@ h1, h2, h3, p, dl, dd { margin: 0; }
     </div>
 
     <div class="top-controls">
-      <div class="workspace-theme" role="group" aria-label="Тема">
-        <button type="button" data-theme-choice="dark" aria-pressed="true">Тёмная</button>
-        <button type="button" data-theme-choice="light" aria-pressed="false">Светлая</button>
-      </div>
+      <button type="button" class="btn btn-icon btn-quiet" id="workspace-theme" aria-label="Включить светлую тему">
+        <svg id="theme-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="3.25"/>
+          <path d="M10 1.75v2m0 12.5v2M1.75 10h2m12.5 0h2M4.17 4.17l1.41 1.41m8.84 8.84 1.41 1.41m0-11.66-1.41 1.41m-8.84 8.84-1.41 1.41"/>
+        </svg>
+        <svg id="theme-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" hidden>
+          <path d="M17.5 12.3A7.6 7.6 0 0 1 7.7 2.5a7.7 7.7 0 1 0 9.8 9.8Z"/>
+        </svg>
+      </button>
       <label class="field">
         <span>Состояние прототипа</span>
         <select id="mode">
@@ -931,95 +921,102 @@ h1, h2, h3, p, dl, dd { margin: 0; }
           <option value="empty">Нет графа</option>
         </select>
       </label>
-      <div class="workspace-user" aria-label="Текущий пользователь">
-        <span class="user-avatar" id="user-avatar">А</span>
-        <span id="user-display">Аналитик #042</span>
+      <div class="workspace-user" id="workspace-user">
+        <button type="button" class="btn btn-quiet profile-toggle" id="profile-toggle" aria-expanded="false" aria-controls="profile-actions">
+          <span class="user-avatar" id="user-avatar" aria-hidden="true">А</span>
+          <span id="user-display">Аналитик #042</span>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </button>
+        <div class="profile-actions" id="profile-actions" hidden>
+          <button type="button" class="btn btn-quiet" id="logout-btn">Выйти</button>
+        </div>
       </div>
-      <button type="button" class="btn btn-quiet" id="logout-btn">Выйти</button>
     </div>
   </header>
 
   <div class="layout">
     <aside class="panel sidebar" id="sidebar" aria-labelledby="groups-heading">
-      <h1 id="groups-heading">Подозрительные группы</h1>
-      <div class="filters">
-        <label class="field"><span>Поиск групп</span><input id="search" type="search" placeholder="Название схемы или статус"></label>
+      <div class="sidebar-heading">
+        <h1 id="groups-heading">Подозрительные группы</h1>
+        <button type="button" class="btn btn-icon btn-quiet" id="filters-toggle" aria-label="Фильтры групп" aria-expanded="false" aria-controls="group-filters">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 4.5h15l-6 6.2v4.8l-3 1v-5.8Z"/></svg>
+        </button>
+      </div>
+      <div class="filters" id="group-filters" hidden>
         <label class="field"><span>Схема</span><select id="scheme"><option value="">Все схемы</option><option value="farm">Ферма</option><option value="address">Адрес</option><option value="chain">Цепочка</option><option value="ring">Кольцо</option></select></label>
+        <label class="field"><span>Статус</span><select id="group-status"><option value="">Все статусы</option><option value="new">Новая</option><option value="approved">Подтверждена</option><option value="declined">Отклонена</option></select></label>
+        <button type="button" class="btn btn-quiet" id="reset-filters" hidden>Сбросить фильтры</button>
       </div>
       <div class="groups" id="groups" aria-label="Группы"></div>
-      <p class="empty-list" id="empty-list" role="status" hidden>По этому запросу групп нет.</p>
+      <p class="empty-list" id="empty-list" role="status" hidden>По выбранным фильтрам групп нет.</p>
       <button class="btn more" id="more" type="button">Показать ещё</button>
     </aside>
 
     <main class="main">
       <section class="panel group-header" aria-labelledby="scheme-title">
-        <div>
-          <div class="heading"><h2 id="scheme-title"></h2><span id="status"></span><span class="decision-by" id="decision-by" hidden></span></div>
-          <dl class="metrics" id="metrics"></dl>
-        </div>
-        <div class="meter">
-          <div class="meter-track" id="meter"><strong id="risk-score"></strong></div>
-          <span class="meter-label">Балл риска из 100</span>
-        </div>
+        <div class="heading"><h2 id="scheme-title"></h2><span id="status"></span></div>
+        <dl class="metrics" id="metrics"></dl>
       </section>
 
-      <details class="panel review" id="review">
-        <summary>История расследования <span class="review-count" id="review-count"></span></summary>
-        <div class="review-body">
-          <p class="review-empty" id="review-empty">По этой группе пока нет записей.</p>
-          <ol class="review-list" id="review-list" aria-label="Записи расследования"></ol>
-          <form class="review-form" id="review-form">
-            <label for="review-text">Комментарий</label>
-            <textarea id="review-text" name="comment" maxlength="1000" required></textarea>
-            <div class="review-actions">
-              <button class="btn" type="submit">Добавить комментарий</button>
-              <div id="decision-actions">
-                <button class="btn btn-primary" type="submit" value="approved">Подтвердить группу</button>
-                <button class="btn btn-quiet" type="submit" value="declined">Отклонить группу</button>
-              </div>
+      <div class="investigation-layout">
+        <section class="panel graph-panel" aria-labelledby="graph-title">
+          <header class="graph-top">
+            <h2 id="graph-title">Граф связей</h2>
+            <div class="graph-controls" id="graph-controls" role="group" aria-label="Масштаб графа">
+              <button class="btn btn-icon" type="button" id="zoom-out" aria-label="Уменьшить масштаб">−</button>
+              <button class="btn btn-icon" type="button" id="zoom-in" aria-label="Увеличить масштаб">+</button>
+              <button class="btn btn-quiet" type="button" id="zoom-reset" aria-label="Вписать граф в экран">Вписать</button>
             </div>
-          </form>
-        </div>
-      </details>
-
-      <section class="panel graph-panel" aria-labelledby="graph-title">
-        <header class="graph-top">
-          <h2 id="graph-title">Граф связей</h2>
-          <div class="graph-controls" id="graph-controls" role="group" aria-label="Масштаб графа">
-            <button class="btn btn-icon" type="button" id="zoom-out" aria-label="Уменьшить масштаб">−</button>
-            <button class="btn btn-icon" type="button" id="zoom-in" aria-label="Увеличить масштаб">+</button>
-            <button class="btn btn-quiet" type="button" id="zoom-reset" aria-label="Вписать граф в экран">Вписать</button>
+          </header>
+          <div class="surface" id="surface">
+            <div id="scene">
+              <canvas id="edges" aria-hidden="true"></canvas>
+              <div id="nodes" role="group" aria-label="Узлы графа"></div>
+            </div>
+            <div class="graph-state" id="graph-state" role="status" hidden></div>
           </div>
-        </header>
-        <div class="surface" id="surface">
-          <div id="scene">
-            <canvas id="edges" aria-hidden="true"></canvas>
-            <div id="nodes" role="group" aria-label="Узлы графа"></div>
-          </div>
-          <div class="graph-state" id="graph-state" role="status" hidden></div>
-        </div>
-        <footer class="legend" aria-label="Легенда графа">
-          <span><i class="shape client"></i>Клиент</span>
-          <span><i class="shape account"></i>Счёт</span>
-          <span><i class="shape device"></i>Устройство</span>
-          <span><i class="shape network_address"></i>Сетевой адрес</span>
-          <span><i class="line"></i>Владение</span>
-          <span><i class="line transfer"></i>Перевод</span>
-          <span><i class="line login"></i>Вход</span>
-          <span class="utc">Время в UTC</span>
-        </footer>
-      </section>
+          <footer class="legend" aria-label="Легенда графа">
+            <span><i class="shape client"></i>Клиент</span>
+            <span><i class="shape account"></i>Счёт</span>
+            <span><i class="shape device"></i>Устройство</span>
+            <span><i class="shape network_address"></i>Сетевой адрес</span>
+            <span><i class="line"></i>Владение</span>
+            <span><i class="line transfer"></i>Перевод</span>
+            <span><i class="line login"></i>Вход</span>
+            <span class="utc">Время в UTC</span>
+          </footer>
+        </section>
+        <aside class="panel review" aria-labelledby="scheme-heading">
+          <h3 id="scheme-heading">Почему группа подозрительна</h3>
+          <p class="scheme-description" id="scheme-description"></p>
+          <section class="decision" aria-labelledby="decision-heading">
+            <h3 id="decision-heading">Решение аналитика</h3>
+            <form class="review-form" id="review-form">
+              <label for="review-text">Комментарий к решению</label>
+              <textarea id="review-text" name="comment" maxlength="1000" required></textarea>
+              <div class="review-actions">
+                <button class="btn btn-primary" type="submit" value="approved">Подтвердить</button>
+                <button class="btn btn-quiet" type="submit" value="declined">Отклонить</button>
+              </div>
+            </form>
+            <div id="saved-decision" tabindex="-1" hidden>
+              <p class="decision-meta" id="decision-meta"></p>
+              <p class="decision-comment" id="decision-comment"></p>
+            </div>
+          </section>
+        </aside>
+      </div>
     </main>
   </div>
 </div>
 
 <script type="application/json" id="demo-data">[
-  {"item":{"scheme":"farm","status":"new","risk_score":75,"last_event_at":"2026-11-12T10:29:00Z","features":{"accounts_count":4,"span_minutes":28,"total_amount":16100000}},"graph":{"nodes":[{"id":"client:cli-ravil","type":"client","entity_id":"cli-ravil"},{"id":"client:cli-sasha","type":"client","entity_id":"cli-sasha"},{"id":"client:cli-dima","type":"client","entity_id":"cli-dima"},{"id":"client:cli-organizer","type":"client","entity_id":"cli-organizer"},{"id":"account:acc-ravil","type":"account","entity_id":"acc-ravil"},{"id":"account:acc-sasha","type":"account","entity_id":"acc-sasha"},{"id":"account:acc-dima","type":"account","entity_id":"acc-dima"},{"id":"account:acc-collector","type":"account","entity_id":"acc-collector"},{"id":"device:dev-common","type":"device","entity_id":"dev-common"},{"id":"network_address:198.51.100.21","type":"network_address","entity_id":"198.51.100.21"},{"id":"network_address:198.51.100.22","type":"network_address","entity_id":"198.51.100.22"},{"id":"network_address:198.51.100.23","type":"network_address","entity_id":"198.51.100.23"}],"ownerships":[{"source":"client:cli-ravil","target":"account:acc-ravil"},{"source":"client:cli-sasha","target":"account:acc-sasha"},{"source":"client:cli-dima","target":"account:acc-dima"},{"source":"client:cli-organizer","target":"account:acc-collector"}],"logins":[{"source":"account:acc-ravil","target":"device:dev-common"},{"source":"account:acc-ravil","target":"network_address:198.51.100.21"},{"source":"account:acc-sasha","target":"device:dev-common"},{"source":"account:acc-sasha","target":"network_address:198.51.100.22"},{"source":"account:acc-dima","target":"device:dev-common"},{"source":"account:acc-dima","target":"network_address:198.51.100.23"}],"transfers":[{"source":"account:acc-ravil","target":"account:acc-collector","amount":5200000,"occurred_at":"2026-11-12T10:20:00Z"},{"source":"account:acc-sasha","target":"account:acc-collector","amount":4200000,"occurred_at":"2026-11-12T10:24:00Z"},{"source":"account:acc-dima","target":"account:acc-collector","amount":6700000,"occurred_at":"2026-11-12T10:29:00Z"}]}},
-  {"item":{"scheme":"address","status":"new","risk_score":70,"last_event_at":"2026-10-28T13:58:00Z","features":{"accounts_count":6,"span_minutes":58,"total_amount":21000000}},"graph":{"nodes":[{"id":"client:cli-a-1","type":"client","entity_id":"cli-a-1"},{"id":"client:cli-a-2","type":"client","entity_id":"cli-a-2"},{"id":"client:cli-a-3","type":"client","entity_id":"cli-a-3"},{"id":"client:cli-a-4","type":"client","entity_id":"cli-a-4"},{"id":"client:cli-a-5","type":"client","entity_id":"cli-a-5"},{"id":"client:cli-a-6","type":"client","entity_id":"cli-a-6"},{"id":"account:a-1","type":"account","entity_id":"a-1"},{"id":"account:a-2","type":"account","entity_id":"a-2"},{"id":"account:a-3","type":"account","entity_id":"a-3"},{"id":"account:a-4","type":"account","entity_id":"a-4"},{"id":"account:a-5","type":"account","entity_id":"a-5"},{"id":"account:a-6","type":"account","entity_id":"a-6"},{"id":"device:pc-01","type":"device","entity_id":"pc-01"},{"id":"device:pc-02","type":"device","entity_id":"pc-02"},{"id":"device:phone-9c","type":"device","entity_id":"phone-9c"},{"id":"network_address:178.4.2.10","type":"network_address","entity_id":"178.4.2.10"}],"ownerships":[{"source":"client:cli-a-1","target":"account:a-1"},{"source":"client:cli-a-2","target":"account:a-2"},{"source":"client:cli-a-3","target":"account:a-3"},{"source":"client:cli-a-4","target":"account:a-4"},{"source":"client:cli-a-5","target":"account:a-5"},{"source":"client:cli-a-6","target":"account:a-6"}],"logins":[{"source":"account:a-1","target":"device:pc-01"},{"source":"account:a-1","target":"network_address:178.4.2.10"},{"source":"account:a-2","target":"device:pc-01"},{"source":"account:a-2","target":"network_address:178.4.2.10"},{"source":"account:a-3","target":"device:pc-02"},{"source":"account:a-3","target":"network_address:178.4.2.10"},{"source":"account:a-4","target":"device:phone-9c"},{"source":"account:a-4","target":"network_address:178.4.2.10"},{"source":"account:a-5","target":"device:phone-9c"},{"source":"account:a-5","target":"network_address:178.4.2.10"}],"transfers":[{"source":"account:a-1","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:30:00Z"},{"source":"account:a-2","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:38:00Z"},{"source":"account:a-3","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:44:00Z"},{"source":"account:a-4","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:51:00Z"},{"source":"account:a-5","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:58:00Z"}]}},
-  {"item":{"scheme":"chain","status":"approved","risk_score":90,"last_event_at":"2026-10-28T11:27:00Z","features":{"accounts_count":5,"span_minutes":25,"total_amount":197000000}},"graph":{"nodes":[{"id":"client:cli-c-1","type":"client","entity_id":"cli-c-1"},{"id":"client:cli-c-2","type":"client","entity_id":"cli-c-2"},{"id":"client:cli-c-3","type":"client","entity_id":"cli-c-3"},{"id":"client:cli-c-4","type":"client","entity_id":"cli-c-4"},{"id":"client:cli-c-5","type":"client","entity_id":"cli-c-5"},{"id":"account:c-1","type":"account","entity_id":"c-1"},{"id":"account:c-2","type":"account","entity_id":"c-2"},{"id":"account:c-3","type":"account","entity_id":"c-3"},{"id":"account:c-4","type":"account","entity_id":"c-4"},{"id":"account:c-5","type":"account","entity_id":"c-5"}],"ownerships":[{"source":"client:cli-c-1","target":"account:c-1"},{"source":"client:cli-c-2","target":"account:c-2"},{"source":"client:cli-c-3","target":"account:c-3"},{"source":"client:cli-c-4","target":"account:c-4"},{"source":"client:cli-c-5","target":"account:c-5"}],"logins":[],"transfers":[{"source":"account:c-1","target":"account:c-2","amount":50000000,"occurred_at":"2026-10-28T11:02:00Z"},{"source":"account:c-2","target":"account:c-3","amount":49500000,"occurred_at":"2026-10-28T11:09:00Z"},{"source":"account:c-3","target":"account:c-4","amount":49000000,"occurred_at":"2026-10-28T11:18:00Z"},{"source":"account:c-4","target":"account:c-5","amount":48500000,"occurred_at":"2026-10-28T11:27:00Z"}]}},
-  {"item":{"scheme":"ring","status":"declined","risk_score":95,"last_event_at":"2026-10-28T09:24:00Z","features":{"accounts_count":4,"span_minutes":14,"total_amount":237000000}},"graph":{"nodes":[{"id":"client:cli-r-1","type":"client","entity_id":"cli-r-1"},{"id":"client:cli-r-2","type":"client","entity_id":"cli-r-2"},{"id":"client:cli-r-3","type":"client","entity_id":"cli-r-3"},{"id":"client:cli-r-4","type":"client","entity_id":"cli-r-4"},{"id":"account:r-1","type":"account","entity_id":"r-1"},{"id":"account:r-2","type":"account","entity_id":"r-2"},{"id":"account:r-3","type":"account","entity_id":"r-3"},{"id":"account:r-4","type":"account","entity_id":"r-4"}],"ownerships":[{"source":"client:cli-r-1","target":"account:r-1"},{"source":"client:cli-r-2","target":"account:r-2"},{"source":"client:cli-r-3","target":"account:r-3"},{"source":"client:cli-r-4","target":"account:r-4"}],"logins":[],"transfers":[{"source":"account:r-1","target":"account:r-2","amount":30000000,"occurred_at":"2026-10-28T09:10:00Z"},{"source":"account:r-2","target":"account:r-3","amount":29800000,"occurred_at":"2026-10-28T09:12:00Z"},{"source":"account:r-3","target":"account:r-4","amount":29600000,"occurred_at":"2026-10-28T09:14:00Z"},{"source":"account:r-4","target":"account:r-1","amount":29400000,"occurred_at":"2026-10-28T09:16:00Z"},{"source":"account:r-1","target":"account:r-2","amount":30000000,"occurred_at":"2026-10-28T09:18:00Z"},{"source":"account:r-2","target":"account:r-3","amount":29700000,"occurred_at":"2026-10-28T09:20:00Z"},{"source":"account:r-3","target":"account:r-4","amount":29500000,"occurred_at":"2026-10-28T09:22:00Z"},{"source":"account:r-4","target":"account:r-1","amount":29000000,"occurred_at":"2026-10-28T09:24:00Z"}]}},
-  {"item":{"scheme":"farm","status":"approved","risk_score":75,"last_event_at":"2026-11-05T10:29:00.000Z","features":{"accounts_count":4,"span_minutes":28,"total_amount":16100000}},"graph":{"nodes":[{"id":"client:cli-ravil","type":"client","entity_id":"cli-ravil"},{"id":"client:cli-sasha","type":"client","entity_id":"cli-sasha"},{"id":"client:cli-dima","type":"client","entity_id":"cli-dima"},{"id":"client:cli-organizer","type":"client","entity_id":"cli-organizer"},{"id":"account:acc-ravil","type":"account","entity_id":"acc-ravil"},{"id":"account:acc-sasha","type":"account","entity_id":"acc-sasha"},{"id":"account:acc-dima","type":"account","entity_id":"acc-dima"},{"id":"account:acc-collector","type":"account","entity_id":"acc-collector"},{"id":"device:dev-common","type":"device","entity_id":"dev-common"},{"id":"network_address:198.51.100.21","type":"network_address","entity_id":"198.51.100.21"},{"id":"network_address:198.51.100.22","type":"network_address","entity_id":"198.51.100.22"},{"id":"network_address:198.51.100.23","type":"network_address","entity_id":"198.51.100.23"}],"ownerships":[{"source":"client:cli-ravil","target":"account:acc-ravil"},{"source":"client:cli-sasha","target":"account:acc-sasha"},{"source":"client:cli-dima","target":"account:acc-dima"},{"source":"client:cli-organizer","target":"account:acc-collector"}],"logins":[{"source":"account:acc-ravil","target":"device:dev-common"},{"source":"account:acc-ravil","target":"network_address:198.51.100.21"},{"source":"account:acc-sasha","target":"device:dev-common"},{"source":"account:acc-sasha","target":"network_address:198.51.100.22"},{"source":"account:acc-dima","target":"device:dev-common"},{"source":"account:acc-dima","target":"network_address:198.51.100.23"}],"transfers":[{"source":"account:acc-ravil","target":"account:acc-collector","amount":5200000,"occurred_at":"2026-11-05T10:20:00.000Z"},{"source":"account:acc-sasha","target":"account:acc-collector","amount":4200000,"occurred_at":"2026-11-05T10:24:00.000Z"},{"source":"account:acc-dima","target":"account:acc-collector","amount":6700000,"occurred_at":"2026-11-05T10:29:00.000Z"}]}},
-  {"item":{"scheme":"address","status":"declined","risk_score":70,"last_event_at":"2026-10-21T13:58:00.000Z","features":{"accounts_count":6,"span_minutes":58,"total_amount":21000000}},"graph":{"nodes":[{"id":"client:cli-a-1","type":"client","entity_id":"cli-a-1"},{"id":"client:cli-a-2","type":"client","entity_id":"cli-a-2"},{"id":"client:cli-a-3","type":"client","entity_id":"cli-a-3"},{"id":"client:cli-a-4","type":"client","entity_id":"cli-a-4"},{"id":"client:cli-a-5","type":"client","entity_id":"cli-a-5"},{"id":"client:cli-a-6","type":"client","entity_id":"cli-a-6"},{"id":"account:a-1","type":"account","entity_id":"a-1"},{"id":"account:a-2","type":"account","entity_id":"a-2"},{"id":"account:a-3","type":"account","entity_id":"a-3"},{"id":"account:a-4","type":"account","entity_id":"a-4"},{"id":"account:a-5","type":"account","entity_id":"a-5"},{"id":"account:a-6","type":"account","entity_id":"a-6"},{"id":"device:pc-01","type":"device","entity_id":"pc-01"},{"id":"device:pc-02","type":"device","entity_id":"pc-02"},{"id":"device:phone-9c","type":"device","entity_id":"phone-9c"},{"id":"network_address:178.4.2.10","type":"network_address","entity_id":"178.4.2.10"}],"ownerships":[{"source":"client:cli-a-1","target":"account:a-1"},{"source":"client:cli-a-2","target":"account:a-2"},{"source":"client:cli-a-3","target":"account:a-3"},{"source":"client:cli-a-4","target":"account:a-4"},{"source":"client:cli-a-5","target":"account:a-5"},{"source":"client:cli-a-6","target":"account:a-6"}],"logins":[{"source":"account:a-1","target":"device:pc-01"},{"source":"account:a-1","target":"network_address:178.4.2.10"},{"source":"account:a-2","target":"device:pc-01"},{"source":"account:a-2","target":"network_address:178.4.2.10"},{"source":"account:a-3","target":"device:pc-02"},{"source":"account:a-3","target":"network_address:178.4.2.10"},{"source":"account:a-4","target":"device:phone-9c"},{"source":"account:a-4","target":"network_address:178.4.2.10"},{"source":"account:a-5","target":"device:phone-9c"},{"source":"account:a-5","target":"network_address:178.4.2.10"}],"transfers":[{"source":"account:a-1","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:30:00.000Z"},{"source":"account:a-2","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:38:00.000Z"},{"source":"account:a-3","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:44:00.000Z"},{"source":"account:a-4","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:51:00.000Z"},{"source":"account:a-5","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:58:00.000Z"}]}}
+  {"item":{"scheme":"farm","status":"new","risk_score":75,"risk_level":"high","last_event_at":"2026-11-12T10:29:00Z","features":{"accounts_count":4,"span_minutes":28,"total_amount":16100000}},"graph":{"nodes":[{"id":"client:cli-ravil","type":"client","entity_id":"cli-ravil"},{"id":"client:cli-sasha","type":"client","entity_id":"cli-sasha"},{"id":"client:cli-dima","type":"client","entity_id":"cli-dima"},{"id":"client:cli-organizer","type":"client","entity_id":"cli-organizer"},{"id":"account:acc-ravil","type":"account","entity_id":"acc-ravil"},{"id":"account:acc-sasha","type":"account","entity_id":"acc-sasha"},{"id":"account:acc-dima","type":"account","entity_id":"acc-dima"},{"id":"account:acc-collector","type":"account","entity_id":"acc-collector"},{"id":"device:dev-common","type":"device","entity_id":"dev-common"},{"id":"network_address:198.51.100.21","type":"network_address","entity_id":"198.51.100.21"},{"id":"network_address:198.51.100.22","type":"network_address","entity_id":"198.51.100.22"},{"id":"network_address:198.51.100.23","type":"network_address","entity_id":"198.51.100.23"}],"ownerships":[{"source":"client:cli-ravil","target":"account:acc-ravil"},{"source":"client:cli-sasha","target":"account:acc-sasha"},{"source":"client:cli-dima","target":"account:acc-dima"},{"source":"client:cli-organizer","target":"account:acc-collector"}],"logins":[{"source":"account:acc-ravil","target":"device:dev-common"},{"source":"account:acc-ravil","target":"network_address:198.51.100.21"},{"source":"account:acc-sasha","target":"device:dev-common"},{"source":"account:acc-sasha","target":"network_address:198.51.100.22"},{"source":"account:acc-dima","target":"device:dev-common"},{"source":"account:acc-dima","target":"network_address:198.51.100.23"}],"transfers":[{"source":"account:acc-ravil","target":"account:acc-collector","amount":5200000,"occurred_at":"2026-11-12T10:20:00Z"},{"source":"account:acc-sasha","target":"account:acc-collector","amount":4200000,"occurred_at":"2026-11-12T10:24:00Z"},{"source":"account:acc-dima","target":"account:acc-collector","amount":6700000,"occurred_at":"2026-11-12T10:29:00Z"}]}},
+  {"item":{"scheme":"address","status":"new","risk_score":70,"risk_level":"medium","last_event_at":"2026-10-28T13:58:00Z","features":{"accounts_count":6,"span_minutes":58,"total_amount":21000000}},"graph":{"nodes":[{"id":"client:cli-a-1","type":"client","entity_id":"cli-a-1"},{"id":"client:cli-a-2","type":"client","entity_id":"cli-a-2"},{"id":"client:cli-a-3","type":"client","entity_id":"cli-a-3"},{"id":"client:cli-a-4","type":"client","entity_id":"cli-a-4"},{"id":"client:cli-a-5","type":"client","entity_id":"cli-a-5"},{"id":"client:cli-a-6","type":"client","entity_id":"cli-a-6"},{"id":"account:a-1","type":"account","entity_id":"a-1"},{"id":"account:a-2","type":"account","entity_id":"a-2"},{"id":"account:a-3","type":"account","entity_id":"a-3"},{"id":"account:a-4","type":"account","entity_id":"a-4"},{"id":"account:a-5","type":"account","entity_id":"a-5"},{"id":"account:a-6","type":"account","entity_id":"a-6"},{"id":"device:pc-01","type":"device","entity_id":"pc-01"},{"id":"device:pc-02","type":"device","entity_id":"pc-02"},{"id":"device:phone-9c","type":"device","entity_id":"phone-9c"},{"id":"network_address:178.4.2.10","type":"network_address","entity_id":"178.4.2.10"}],"ownerships":[{"source":"client:cli-a-1","target":"account:a-1"},{"source":"client:cli-a-2","target":"account:a-2"},{"source":"client:cli-a-3","target":"account:a-3"},{"source":"client:cli-a-4","target":"account:a-4"},{"source":"client:cli-a-5","target":"account:a-5"},{"source":"client:cli-a-6","target":"account:a-6"}],"logins":[{"source":"account:a-1","target":"device:pc-01"},{"source":"account:a-1","target":"network_address:178.4.2.10"},{"source":"account:a-2","target":"device:pc-01"},{"source":"account:a-2","target":"network_address:178.4.2.10"},{"source":"account:a-3","target":"device:pc-02"},{"source":"account:a-3","target":"network_address:178.4.2.10"},{"source":"account:a-4","target":"device:phone-9c"},{"source":"account:a-4","target":"network_address:178.4.2.10"},{"source":"account:a-5","target":"device:phone-9c"},{"source":"account:a-5","target":"network_address:178.4.2.10"}],"transfers":[{"source":"account:a-1","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:30:00Z"},{"source":"account:a-2","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:38:00Z"},{"source":"account:a-3","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:44:00Z"},{"source":"account:a-4","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:51:00Z"},{"source":"account:a-5","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:58:00Z"}]}},
+  {"item":{"scheme":"chain","status":"approved","risk_score":90,"risk_level":"high","last_event_at":"2026-10-28T11:27:00Z","features":{"accounts_count":5,"span_minutes":25,"total_amount":197000000}},"graph":{"nodes":[{"id":"client:cli-c-1","type":"client","entity_id":"cli-c-1"},{"id":"client:cli-c-2","type":"client","entity_id":"cli-c-2"},{"id":"client:cli-c-3","type":"client","entity_id":"cli-c-3"},{"id":"client:cli-c-4","type":"client","entity_id":"cli-c-4"},{"id":"client:cli-c-5","type":"client","entity_id":"cli-c-5"},{"id":"account:c-1","type":"account","entity_id":"c-1"},{"id":"account:c-2","type":"account","entity_id":"c-2"},{"id":"account:c-3","type":"account","entity_id":"c-3"},{"id":"account:c-4","type":"account","entity_id":"c-4"},{"id":"account:c-5","type":"account","entity_id":"c-5"}],"ownerships":[{"source":"client:cli-c-1","target":"account:c-1"},{"source":"client:cli-c-2","target":"account:c-2"},{"source":"client:cli-c-3","target":"account:c-3"},{"source":"client:cli-c-4","target":"account:c-4"},{"source":"client:cli-c-5","target":"account:c-5"}],"logins":[],"transfers":[{"source":"account:c-1","target":"account:c-2","amount":50000000,"occurred_at":"2026-10-28T11:02:00Z"},{"source":"account:c-2","target":"account:c-3","amount":49500000,"occurred_at":"2026-10-28T11:09:00Z"},{"source":"account:c-3","target":"account:c-4","amount":49000000,"occurred_at":"2026-10-28T11:18:00Z"},{"source":"account:c-4","target":"account:c-5","amount":48500000,"occurred_at":"2026-10-28T11:27:00Z"}]}},
+  {"item":{"scheme":"ring","status":"declined","risk_score":95,"risk_level":"high","last_event_at":"2026-10-28T09:24:00Z","features":{"accounts_count":4,"span_minutes":14,"total_amount":237000000}},"graph":{"nodes":[{"id":"client:cli-r-1","type":"client","entity_id":"cli-r-1"},{"id":"client:cli-r-2","type":"client","entity_id":"cli-r-2"},{"id":"client:cli-r-3","type":"client","entity_id":"cli-r-3"},{"id":"client:cli-r-4","type":"client","entity_id":"cli-r-4"},{"id":"account:r-1","type":"account","entity_id":"r-1"},{"id":"account:r-2","type":"account","entity_id":"r-2"},{"id":"account:r-3","type":"account","entity_id":"r-3"},{"id":"account:r-4","type":"account","entity_id":"r-4"}],"ownerships":[{"source":"client:cli-r-1","target":"account:r-1"},{"source":"client:cli-r-2","target":"account:r-2"},{"source":"client:cli-r-3","target":"account:r-3"},{"source":"client:cli-r-4","target":"account:r-4"}],"logins":[],"transfers":[{"source":"account:r-1","target":"account:r-2","amount":30000000,"occurred_at":"2026-10-28T09:10:00Z"},{"source":"account:r-2","target":"account:r-3","amount":29800000,"occurred_at":"2026-10-28T09:12:00Z"},{"source":"account:r-3","target":"account:r-4","amount":29600000,"occurred_at":"2026-10-28T09:14:00Z"},{"source":"account:r-4","target":"account:r-1","amount":29400000,"occurred_at":"2026-10-28T09:16:00Z"},{"source":"account:r-1","target":"account:r-2","amount":30000000,"occurred_at":"2026-10-28T09:18:00Z"},{"source":"account:r-2","target":"account:r-3","amount":29700000,"occurred_at":"2026-10-28T09:20:00Z"},{"source":"account:r-3","target":"account:r-4","amount":29500000,"occurred_at":"2026-10-28T09:22:00Z"},{"source":"account:r-4","target":"account:r-1","amount":29000000,"occurred_at":"2026-10-28T09:24:00Z"}]}},
+  {"item":{"scheme":"farm","status":"approved","risk_score":75,"risk_level":"high","last_event_at":"2026-11-05T10:29:00.000Z","features":{"accounts_count":4,"span_minutes":28,"total_amount":16100000}},"graph":{"nodes":[{"id":"client:cli-ravil","type":"client","entity_id":"cli-ravil"},{"id":"client:cli-sasha","type":"client","entity_id":"cli-sasha"},{"id":"client:cli-dima","type":"client","entity_id":"cli-dima"},{"id":"client:cli-organizer","type":"client","entity_id":"cli-organizer"},{"id":"account:acc-ravil","type":"account","entity_id":"acc-ravil"},{"id":"account:acc-sasha","type":"account","entity_id":"acc-sasha"},{"id":"account:acc-dima","type":"account","entity_id":"acc-dima"},{"id":"account:acc-collector","type":"account","entity_id":"acc-collector"},{"id":"device:dev-common","type":"device","entity_id":"dev-common"},{"id":"network_address:198.51.100.21","type":"network_address","entity_id":"198.51.100.21"},{"id":"network_address:198.51.100.22","type":"network_address","entity_id":"198.51.100.22"},{"id":"network_address:198.51.100.23","type":"network_address","entity_id":"198.51.100.23"}],"ownerships":[{"source":"client:cli-ravil","target":"account:acc-ravil"},{"source":"client:cli-sasha","target":"account:acc-sasha"},{"source":"client:cli-dima","target":"account:acc-dima"},{"source":"client:cli-organizer","target":"account:acc-collector"}],"logins":[{"source":"account:acc-ravil","target":"device:dev-common"},{"source":"account:acc-ravil","target":"network_address:198.51.100.21"},{"source":"account:acc-sasha","target":"device:dev-common"},{"source":"account:acc-sasha","target":"network_address:198.51.100.22"},{"source":"account:acc-dima","target":"device:dev-common"},{"source":"account:acc-dima","target":"network_address:198.51.100.23"}],"transfers":[{"source":"account:acc-ravil","target":"account:acc-collector","amount":5200000,"occurred_at":"2026-11-05T10:20:00.000Z"},{"source":"account:acc-sasha","target":"account:acc-collector","amount":4200000,"occurred_at":"2026-11-05T10:24:00.000Z"},{"source":"account:acc-dima","target":"account:acc-collector","amount":6700000,"occurred_at":"2026-11-05T10:29:00.000Z"}]}},
+  {"item":{"scheme":"address","status":"declined","risk_score":70,"risk_level":"medium","last_event_at":"2026-10-21T13:58:00.000Z","features":{"accounts_count":6,"span_minutes":58,"total_amount":21000000}},"graph":{"nodes":[{"id":"client:cli-a-1","type":"client","entity_id":"cli-a-1"},{"id":"client:cli-a-2","type":"client","entity_id":"cli-a-2"},{"id":"client:cli-a-3","type":"client","entity_id":"cli-a-3"},{"id":"client:cli-a-4","type":"client","entity_id":"cli-a-4"},{"id":"client:cli-a-5","type":"client","entity_id":"cli-a-5"},{"id":"client:cli-a-6","type":"client","entity_id":"cli-a-6"},{"id":"account:a-1","type":"account","entity_id":"a-1"},{"id":"account:a-2","type":"account","entity_id":"a-2"},{"id":"account:a-3","type":"account","entity_id":"a-3"},{"id":"account:a-4","type":"account","entity_id":"a-4"},{"id":"account:a-5","type":"account","entity_id":"a-5"},{"id":"account:a-6","type":"account","entity_id":"a-6"},{"id":"device:pc-01","type":"device","entity_id":"pc-01"},{"id":"device:pc-02","type":"device","entity_id":"pc-02"},{"id":"device:phone-9c","type":"device","entity_id":"phone-9c"},{"id":"network_address:178.4.2.10","type":"network_address","entity_id":"178.4.2.10"}],"ownerships":[{"source":"client:cli-a-1","target":"account:a-1"},{"source":"client:cli-a-2","target":"account:a-2"},{"source":"client:cli-a-3","target":"account:a-3"},{"source":"client:cli-a-4","target":"account:a-4"},{"source":"client:cli-a-5","target":"account:a-5"},{"source":"client:cli-a-6","target":"account:a-6"}],"logins":[{"source":"account:a-1","target":"device:pc-01"},{"source":"account:a-1","target":"network_address:178.4.2.10"},{"source":"account:a-2","target":"device:pc-01"},{"source":"account:a-2","target":"network_address:178.4.2.10"},{"source":"account:a-3","target":"device:pc-02"},{"source":"account:a-3","target":"network_address:178.4.2.10"},{"source":"account:a-4","target":"device:phone-9c"},{"source":"account:a-4","target":"network_address:178.4.2.10"},{"source":"account:a-5","target":"device:phone-9c"},{"source":"account:a-5","target":"network_address:178.4.2.10"}],"transfers":[{"source":"account:a-1","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:30:00.000Z"},{"source":"account:a-2","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:38:00.000Z"},{"source":"account:a-3","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:44:00.000Z"},{"source":"account:a-4","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:51:00.000Z"},{"source":"account:a-5","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:58:00.000Z"}]}}
 ]</script>
 
 <script>
@@ -1027,15 +1024,21 @@ const $ = (id) => document.getElementById(id);
 const demo = JSON.parse($('demo-data').textContent);
 const schemes = { farm: 'Ферма', address: 'Адрес', chain: 'Цепочка', ring: 'Кольцо' };
 const statuses = { new: 'Новая', approved: 'Подтверждена', declined: 'Отклонена' };
-const reviewLabels = { comment: 'Комментарий', approved: 'Подтверждение группы', declined: 'Отклонение группы' };
+const riskLabels = { low: 'низкий', medium: 'средний', high: 'высокий' };
+const schemeDescriptions = {
+  farm: 'Несколько счетов использовали одно устройство и отправляли деньги на общий счёт.',
+  address: 'Несколько счетов входили с общего сетевого адреса и переводили деньги одному получателю.',
+  chain: 'Деньги быстро прошли по цепочке счетов, а суммы переводов менялись незначительно.',
+  ring: 'Переводы между счетами образовали замкнутый маршрут.',
+};
 const kinds = { client: 'Клиент', account: 'Счёт', device: 'Устройство', network_address: 'Сетевой адрес' };
 const number = new Intl.NumberFormat('ru-RU');
-const dayMonth = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+const eventDate = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' });
 const reviewDate = new Intl.DateTimeFormat('ru-RU', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC',
 });
 const time = (value) => value.slice(11, 16);
-const lastEvent = (value) => `${dayMonth.format(new Date(value))} · ${time(value)}`;
+const lastEvent = (value) => `${eventDate.format(new Date(value))} ${time(value)}`;
 const money = (value) => `${number.format(value / 100)} ₽`;
 const accountsLabel = (n) => `${n} ${n === 1 ? 'счёт' : n < 5 ? 'счёта' : 'счетов'}`;
 
@@ -1046,28 +1049,17 @@ const demoDecisions = {
   ring: ['Дмитрий Орлов', '2026-10-28T10:12:00Z', 'Переводы между счетами объясняются регулярной сверкой остатков.'],
 };
 for (const group of demo) {
-  group.activity = [];
   if (group.item.status === 'new') continue;
   const [author, date, text] = demoDecisions[group.item.scheme];
-  group.activity.push({ kind: group.item.status, author, date, text });
+  group.decision = { author, date, text };
 }
-demo[0].activity.push(
-  { kind: 'comment', author: 'Илья Смирнов', date: '2026-11-12T10:48:00Z', text: 'Проверить, кто ещё входил с общего устройства.' },
-  {
-    kind: 'comment',
-    author: 'Анна Петрова',
-    date: '2026-11-12T10:36:00Z',
-    text: 'Три счёта отправили переводы одному получателю с интервалом в несколько минут.',
-    accepted: { author: 'Марина Волкова', date: '2026-11-12T10:42:00Z' },
-  },
-);
 
 let chosen = demo[0];
 let visibleCount = 4;
 let selectedNode = null;
-let hoveredNode = null;
-let focusedNode = null;
-let zoom = 1;
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 4;
+let camera = null;
 let graphNodes = [];
 const customPositions = new Map();
 let currentUserLabel = 'Аналитик #042';
@@ -1425,7 +1417,7 @@ function renderMiniDitherLoader(canvasEl, phase) {
   const w = canvasEl.width;
   const h = canvasEl.height;
   const css = getComputedStyle(document.documentElement);
-  const paper = parseHex(css.getPropertyValue('--panel') || '#131519');
+  const paper = parseHex(css.getPropertyValue('--panel') || '#151515');
   const ink = parseHex(css.getPropertyValue('--yellow') || '#ffdd2d');
   const image = ctx.createImageData(w, h);
   const data = image.data;
@@ -1530,7 +1522,25 @@ $('auth-form').onsubmit = async (event) => {
   enterWorkspace(userLabel);
 };
 
+function setProfileOpen(open) {
+  $('profile-toggle').setAttribute('aria-expanded', String(open));
+  $('profile-actions').hidden = !open;
+}
+
+$('profile-toggle').onclick = () => setProfileOpen($('profile-actions').hidden);
+document.addEventListener('click', (event) => {
+  if (!$('workspace-user').contains(event.target)) setProfileOpen(false);
+});
+$('workspace-user').onfocusout = (event) => {
+  if (!$('workspace-user').contains(event.relatedTarget)) setProfileOpen(false);
+};
+$('workspace-user').onkeydown = (event) => {
+  if (event.key !== 'Escape' || $('profile-actions').hidden) return;
+  setProfileOpen(false);
+  $('profile-toggle').focus();
+};
 $('logout-btn').onclick = () => {
+  setProfileOpen(false);
   $('workspace-view').hidden = true;
   $('auth-view').hidden = false;
   startHeroGraph();
@@ -1544,6 +1554,10 @@ function applyTheme(choice) {
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.themeChoice === choice));
   });
+  const light = choice === 'light';
+  $('theme-sun').toggleAttribute('hidden', light);
+  $('theme-moon').toggleAttribute('hidden', !light);
+  $('workspace-theme').setAttribute('aria-label', light ? 'Включить тёмную тему' : 'Включить светлую тему');
   readHeroColors();
   if (!$('auth-view').hidden && reducedMotion.matches) {
     renderHeroGraph(performance.now());
@@ -1553,17 +1567,27 @@ function applyTheme(choice) {
   }
 }
 
+$('workspace-theme').onclick = () => applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
 for (const button of document.querySelectorAll('[data-theme-choice]')) {
   button.onclick = () => applyTheme(button.dataset.themeChoice);
 }
 
 /* ---------- Workspace Graph & Groups Logic ---------- */
 
+function riskBadge(item) {
+  const { risk_level: level, risk_score: score } = item;
+  return `<span class="risk ${level}" role="img" aria-label="Риск ${riskLabels[level]}: ${score} из 100">${score}</span>`;
+}
+
 function renderGroups(retainFocus) {
-  const query = $('search').value.trim().toLocaleLowerCase('ru');
   const scheme = $('scheme').value;
-  const matches = demo.filter(({ item }) => (!scheme || scheme === item.scheme) &&
-    `${schemes[item.scheme]} ${statuses[item.status]}`.toLocaleLowerCase('ru').includes(query));
+  const status = $('group-status').value;
+  const filterCount = Number(Boolean(scheme)) + Number(Boolean(status));
+  $('reset-filters').hidden = !filterCount;
+  $('filters-toggle').classList.toggle('filtered', Boolean(filterCount));
+  $('filters-toggle').setAttribute('aria-label', filterCount ? `Фильтры групп, активно: ${filterCount}` : 'Фильтры групп');
+
+  const matches = demo.filter(({ item }) => (!scheme || scheme === item.scheme) && (!status || status === item.status));
   $('groups').replaceChildren();
   for (const group of matches.slice(0, visibleCount)) {
     const { item } = group;
@@ -1571,15 +1595,13 @@ function renderGroups(retainFocus) {
     button.className = 'group';
     button.type = 'button';
     button.setAttribute('aria-pressed', String(group === chosen));
-    const segments = Array.from({ length: 10 }, (_, index) =>
-      `<i class="${index < Math.round(item.risk_score / 10) ? 'filled' : ''}"></i>`
-    ).join('');
-    button.innerHTML = `<span class="group-top"><strong>${schemes[item.scheme]}</strong><span class="status ${item.status}">${statuses[item.status]}</span></span>
-      <span class="risk"><span aria-label="Балл риска ${item.risk_score} из 100">${item.risk_score}</span><span class="risk-track" aria-hidden="true">${segments}</span></span>
-      <span class="group-meta"><span>${accountsLabel(item.features.accounts_count)}</span><span>${money(item.features.total_amount)}</span><span>${lastEvent(item.last_event_at)}</span></span>`;
+    button.innerHTML = `<span class="group-top"><strong>${schemes[item.scheme]}</strong><span class="group-badges">${riskBadge(item)}<span class="status ${item.status}">${statuses[item.status]}</span></span></span>
+      <span class="group-meta"><span>${accountsLabel(item.features.accounts_count)}</span><span class="amount">${money(item.features.total_amount)}</span><time datetime="${item.last_event_at}" aria-label="${lastEvent(item.last_event_at)} UTC">${lastEvent(item.last_event_at)}</time></span>`;
     button.addEventListener('click', () => {
+      if (chosen === group) return;
       chosen = group;
-      zoom = 1;
+      camera = selectedNode = null;
+      customPositions.clear();
       renderGroups(true);
       renderGroup();
     });
@@ -1593,9 +1615,9 @@ function renderGroups(retainFocus) {
 function renderGroup() {
   const { item } = chosen;
   $('scheme-title').textContent = schemes[item.scheme];
-  $('risk-score').textContent = item.risk_score;
-  $('meter').style.setProperty('--angle', `${item.risk_score * 1.8}deg`);
+  $('scheme-description').textContent = schemeDescriptions[item.scheme];
   const metrics = [
+    ['Риск', riskBadge(item)],
     ['Счета', item.features.accounts_count],
     ['Сумма', money(item.features.total_amount)],
     ['Окно', `${item.features.span_minutes} мин`],
@@ -1606,63 +1628,23 @@ function renderGroup() {
   ).join('');
   $('review-text').value = chosen.draft ?? '';
   $('review-text').setCustomValidity('');
-  renderReview();
+  renderDecision();
   renderMode();
 }
 
-function activityTime(date) {
-  const element = document.createElement('time');
-  element.dateTime = date;
-  element.textContent = `${reviewDate.format(new Date(date))} UTC`;
-  return element;
-}
-
-function renderReview() {
-  const { item, activity } = chosen;
+function renderDecision() {
+  const { item, decision } = chosen;
   $('status').className = `status ${item.status}`;
   $('status').textContent = statuses[item.status];
-  const decision = activity.find(({ kind }) => kind !== 'comment');
-  const decisionBy = $('decision-by');
-  decisionBy.hidden = !decision;
-  decisionBy.replaceChildren();
-  if (decision) decisionBy.append(`Решение: ${decision.author} · `, activityTime(decision.date));
-  $('decision-actions').hidden = item.status !== 'new';
-  $('review-count').textContent = activity.length ? String(activity.length) : '';
-  $('review-empty').hidden = activity.length > 0;
+  $('review-form').hidden = item.status !== 'new';
+  $('saved-decision').hidden = !decision;
+  if (!decision) return;
 
-  $('review-list').replaceChildren(...activity.map((entry) => {
-    const row = document.createElement('li');
-    row.className = 'review-entry';
-    const header = document.createElement('header');
-    const author = document.createElement('strong');
-    author.textContent = entry.author;
-    header.append(author, reviewLabels[entry.kind], activityTime(entry.date));
-    const text = document.createElement('p');
-    text.className = 'review-text';
-    text.textContent = entry.text;
-    row.append(header, text);
-
-    if (entry.accepted) {
-      const accepted = document.createElement('p');
-      accepted.className = 'review-meta';
-      accepted.tabIndex = -1;
-      accepted.append(`Комментарий принят: ${entry.accepted.author} · `, activityTime(entry.accepted.date));
-      row.append(accepted);
-    } else if (entry.kind === 'comment') {
-      const accept = document.createElement('button');
-      accept.className = 'btn btn-quiet';
-      accept.type = 'button';
-      accept.textContent = 'Принять комментарий';
-      accept.setAttribute('aria-label', `Принять комментарий автора ${entry.author}`);
-      accept.onclick = () => {
-        entry.accepted = { author: currentUserLabel, date: new Date().toISOString() };
-        renderReview();
-        $('review-list').children[activity.indexOf(entry)].querySelector('.review-meta').focus();
-      };
-      row.append(accept);
-    }
-    return row;
-  }));
+  const date = document.createElement('time');
+  date.dateTime = decision.date;
+  date.textContent = `${reviewDate.format(new Date(decision.date))} UTC`;
+  $('decision-meta').replaceChildren(decision.author, ' · ', date);
+  $('decision-comment').textContent = decision.text;
 }
 
 $('review-text').oninput = (event) => {
@@ -1672,23 +1654,23 @@ $('review-text').oninput = (event) => {
 
 $('review-form').onsubmit = (event) => {
   event.preventDefault();
+  const status = event.submitter?.value;
+  if (chosen.item.status !== 'new' || (status !== 'approved' && status !== 'declined')) return;
+
   const input = $('review-text');
   const text = input.value.trim();
   if (!text) {
-    input.setCustomValidity('Введите комментарий.');
+    input.setCustomValidity('Введите комментарий к решению.');
     input.reportValidity();
     return;
   }
-  const kind = event.submitter?.value || 'comment';
-  if (kind !== 'comment' && chosen.item.status !== 'new') return;
-  chosen.activity.unshift({ kind, author: currentUserLabel, date: new Date().toISOString(), text });
-  if (kind !== 'comment') {
-    chosen.item.status = kind;
-    renderGroups();
-  }
+
+  chosen.decision = { author: currentUserLabel, date: new Date().toISOString(), text };
+  chosen.item.status = status;
   chosen.draft = input.value = '';
-  renderReview();
-  input.focus();
+  renderGroups();
+  renderDecision();
+  $('saved-decision').focus({ preventScroll: true });
 };
 
 let graphLoaderTimer = null;
@@ -1749,8 +1731,6 @@ function renderMode() {
 }
 
 function renderNodes() {
-  selectedNode = hoveredNode = focusedNode = null;
-  customPositions.clear();
   $('nodes').replaceChildren();
   graphNodes = chosen.graph.nodes.map((node) => {
     const button = document.createElement('button');
@@ -1779,9 +1759,11 @@ function renderNodes() {
       if (!width || !height) return;
       const nextX = Math.max(20, Math.min(width - 20, drag.startX + dx));
       const nextY = Math.max(20, Math.min(height - 28, drag.startY + dy));
+      const view = camera ?? fitCamera(width, height);
+      camera = view;
       customPositions.set(node.id, {
-        x: 0.5 + (nextX / width - 0.5) / zoom,
-        y: 0.5 + (nextY / height - 0.5) / zoom,
+        x: (nextX - view.x) / (width * view.scale),
+        y: (nextY - view.y) / (height * view.scale),
       });
       drawGraph();
     };
@@ -1797,10 +1779,6 @@ function renderNodes() {
       button.classList.remove('dragging');
       drag = null;
     };
-    button.onpointerenter = () => { hoveredNode = node.id; drawGraph(); };
-    button.onpointerleave = () => { hoveredNode = null; drawGraph(); };
-    button.onfocus = () => { focusedNode = node.id; drawGraph(); };
-    button.onblur = () => { focusedNode = null; drawGraph(); };
     button.onpointerdown = (event) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       event.preventDefault();
@@ -1839,8 +1817,8 @@ function positions(width, height) {
   const narrow = width < 570;
   const spread = (index, count, min, max) => count === 1 ? (min + max) / 2 : min + (max - min) * index / (count - 1);
   const place = (node, x, y) => result.set(node.id, {
-    x: width / 2 + (x - 0.5) * width * zoom,
-    y: height / 2 + (y - 0.5) * height * zoom,
+    x: x * width,
+    y: y * height,
   });
 
   if (sharedLogin) {
@@ -1860,8 +1838,8 @@ function positions(width, height) {
     graph.ownerships.forEach(({ source, target }, i) => {
       const node = graphNodes.find(({ id }) => id === source);
       const point = result.get(target);
-      const accountX = 0.5 + (point.x / width - 0.5) / zoom;
-      const accountY = 0.5 + (point.y / height - 0.5) / zoom;
+      const accountX = point.x / width;
+      const accountY = point.y / height;
       if (narrow) place(node, i === accounts.length - 1 ? 0.85 : accountX + 0.10, accountY + 0.08);
       else place(node, accountX + (i === accounts.length - 1 ? 0.07 : 0.10), accountY + 0.07);
     });
@@ -1887,36 +1865,80 @@ function positions(width, height) {
   return result;
 }
 
+function fitCamera(width, height, points = positions(width, height)) {
+  const coordinates = [...points.values()];
+  const x = coordinates.map((point) => point.x);
+  const y = coordinates.map((point) => point.y);
+  const left = Math.min(...x);
+  const right = Math.max(...x);
+  const top = Math.min(...y);
+  const bottom = Math.max(...y);
+  const scale = Math.max(MIN_ZOOM, Math.min(1.2,
+    (width - 112) / Math.max(1, right - left),
+    (height - 96) / Math.max(1, bottom - top)));
+  return {
+    scale,
+    x: (width - (left + right) * scale) / 2,
+    y: (height - (top + bottom) * scale) / 2 - 8,
+  };
+}
+
 function drawGraph() {
   if ($('workspace-view').hidden || $('scene').hidden || !graphNodes.length) return;
   const { clientWidth: width, clientHeight: height } = surface;
   if (!width || !height) return;
   const ratio = window.devicePixelRatio || 1;
-  canvas.width = width * ratio;
-  canvas.height = height * ratio;
-  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const backingWidth = Math.round(width * ratio);
+  const backingHeight = Math.round(height * ratio);
+  if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+    canvas.width = backingWidth;
+    canvas.height = backingHeight;
+  }
+  context.setTransform(backingWidth / width, 0, 0, backingHeight / height, 0, 0);
+  context.clearRect(0, 0, width, height);
   const coordinates = positions(width, height);
+  const view = camera ?? fitCamera(width, height, coordinates);
+  for (const point of coordinates.values()) {
+    point.x = point.x * view.scale + view.x;
+    point.y = point.y * view.scale + view.y;
+  }
+  $('zoom-out').disabled = view.scale <= MIN_ZOOM;
+  $('zoom-in').disabled = view.scale >= MAX_ZOOM;
   const { ownerships, logins, transfers } = chosen.graph;
-  const active = hoveredNode || focusedNode || selectedNode;
+  const active = selectedNode;
   const neighbors = new Set([active]);
   const css = getComputedStyle(surface);
   const colors = Object.fromEntries(['owner', 'login', 'transfer', 'canvas'].map((key) => [key, css.getPropertyValue(`--${key}`).trim()]));
   const monoFont = css.getPropertyValue('--mono').trim() || 'Consolas, monospace';
+  context.font = `11px ${monoFont}`;
+  const occupied = [];
+  for (const { id, type, entity_id } of graphNodes) {
+    const { x, y } = coordinates.get(id);
+    if (x < 16 || x > width - 16 || y < 16 || y > height - 16) continue;
+    const halfSize = type === 'client' ? 10.5 : 15;
+    const halfLabel = (context.measureText(entity_id).width + 10) / 2;
+    occupied.push({ x, y, halfWidth: halfSize, halfHeight: halfSize });
+    occupied.push({ x, y: y + halfSize + 12, halfWidth: halfLabel, halfHeight: 9 });
+  }
+
   for (const [kind, edges] of [['owner', ownerships], ['login', logins], ['transfer', transfers]]) {
     const totals = new Map();
     const seen = new Map();
+    const edgeKey = ({ source, target }) => source < target ? `${source}/${target}` : `${target}/${source}`;
     for (const edge of edges) {
-      const key = `${edge.source}/${edge.target}`;
+      const key = edgeKey(edge);
       totals.set(key, (totals.get(key) || 0) + 1);
     }
     for (const edge of edges) {
-      const key = `${edge.source}/${edge.target}`;
+      const key = edgeKey(edge);
       const index = seen.get(key) || 0;
       seen.set(key, index + 1);
       const related = !active || edge.source === active || edge.target === active;
       if (related) { neighbors.add(edge.source); neighbors.add(edge.target); }
       context.globalAlpha = related ? 1 : 0.16;
-      drawEdge(kind, edge, coordinates, colors, (index - (totals.get(key) - 1) / 2) * 40, width, monoFont);
+      const direction = edge.source < edge.target ? 1 : -1;
+      const bend = direction * (index - (totals.get(key) - 1) / 2) * 40;
+      drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupied);
     }
   }
   for (const { id, button } of graphNodes) {
@@ -1927,9 +1949,10 @@ function drawGraph() {
     button.classList.toggle('dim', Boolean(active) && !neighbors.has(id));
     button.setAttribute('aria-pressed', String(selectedNode === id));
   }
+  context.globalAlpha = 1;
 }
 
-function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont) {
+function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupied) {
   const a = coordinates.get(edge.source);
   const b = coordinates.get(edge.target);
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
@@ -1961,15 +1984,49 @@ function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont) {
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   const sharedLogin = chosen.item.scheme === 'farm' || chosen.item.scheme === 'address';
-  const labelAt = width < 570 && sharedLogin && b.y >= a.y ? 0.64 : 0.5;
-  const from = 1 - labelAt;
-  const labelX = from ** 2 * a.x + 2 * from * labelAt * midX + labelAt ** 2 * x;
-  const labelY = from ** 2 * a.y + 2 * from * labelAt * midY + labelAt ** 2 * y - (bend ? 0 : 12);
+  const preferred = width < 570 && sharedLogin && b.y >= a.y ? 0.64 : 0.5;
   const labelWidth = context.measureText(label).width + 8;
+  const labelPosition = placeTransferLabel(a, { x: midX, y: midY }, { x, y }, preferred, labelWidth, occupied);
+  occupied.push(labelPosition);
+
+  context.save();
+  context.translate(labelPosition.x, labelPosition.y);
+  context.rotate(labelPosition.angle);
   context.fillStyle = colors.canvas;
-  context.fillRect(labelX - labelWidth / 2, labelY - 7, labelWidth, 14);
+  context.fillRect(-labelWidth / 2, -7, labelWidth, 14);
   context.fillStyle = colors.transfer;
-  context.fillText(label, labelX, labelY);
+  context.fillText(label, 0, 0);
+  context.restore();
+}
+
+function placeTransferLabel(start, control, end, preferred, labelWidth, occupied) {
+  let best;
+  let leastOverlap = Infinity;
+  for (const t of [preferred, 0.58, 0.68, 0.42, 0.33, 0.74]) {
+    const u = 1 - t;
+    const x = u ** 2 * start.x + 2 * u * t * control.x + t ** 2 * end.x;
+    const y = u ** 2 * start.y + 2 * u * t * control.y + t ** 2 * end.y;
+    const dx = u * (control.x - start.x) + t * (end.x - control.x);
+    const dy = u * (control.y - start.y) + t * (end.y - control.y);
+    let angle = Math.atan2(dy, dx);
+    if (angle > Math.PI / 2) angle -= Math.PI;
+    if (angle < -Math.PI / 2) angle += Math.PI;
+
+    const cos = Math.abs(Math.cos(angle));
+    const sin = Math.abs(Math.sin(angle));
+    const halfWidth = cos * labelWidth / 2 + sin * 7;
+    const halfHeight = sin * labelWidth / 2 + cos * 7;
+    const position = { x, y, angle, halfWidth, halfHeight };
+    const overlap = occupied.reduce((sum, box) =>
+      sum + Math.max(0, halfWidth + box.halfWidth - Math.abs(x - box.x)) *
+        Math.max(0, halfHeight + box.halfHeight - Math.abs(y - box.y)), 0);
+    if (overlap === 0) return position;
+    if (overlap < leastOverlap) {
+      leastOverlap = overlap;
+      best = position;
+    }
+  }
+  return best;
 }
 
 $('sidebar-toggle').onclick = (event) => {
@@ -1978,7 +2035,26 @@ $('sidebar-toggle').onclick = (event) => {
   event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
   event.currentTarget.setAttribute('aria-label', collapsed ? 'Развернуть список групп' : 'Свернуть список групп');
 };
-$('search').oninput = $('scheme').onchange = () => { visibleCount = 4; renderGroups(); };
+$('filters-toggle').onclick = () => {
+  const open = $('group-filters').hidden;
+  $('group-filters').hidden = !open;
+  $('filters-toggle').setAttribute('aria-expanded', String(open));
+};
+$('group-filters').onkeydown = (event) => {
+  if (event.key !== 'Escape') return;
+  $('filters-toggle').click();
+  $('filters-toggle').focus();
+};
+function applyFilters() {
+  visibleCount = 4;
+  renderGroups();
+}
+$('scheme').onchange = $('group-status').onchange = applyFilters;
+$('reset-filters').onclick = () => {
+  $('scheme').value = $('group-status').value = '';
+  applyFilters();
+  $('scheme').focus();
+};
 $('more').onclick = () => {
   const firstAdded = visibleCount;
   visibleCount += 4;
@@ -1987,16 +2063,66 @@ $('more').onclick = () => {
 };
 $('mode').onchange = renderMode;
 
-function setZoom(value) {
-  zoom = Math.max(0.7, Math.min(1.4, value));
+function zoomGraph(factor, x = surface.clientWidth / 2, y = surface.clientHeight / 2) {
+  const view = camera ?? fitCamera(surface.clientWidth, surface.clientHeight);
+  const scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, view.scale * factor));
+  const ratio = scale / view.scale;
+  camera = { scale, x: x - (x - view.x) * ratio, y: y - (y - view.y) * ratio };
   drawGraph();
 }
-$('zoom-out').onclick = () => setZoom(zoom - 0.15);
-$('zoom-in').onclick = () => setZoom(zoom + 0.15);
-$('zoom-reset').onclick = () => setZoom(1);
 
+$('zoom-out').onclick = () => zoomGraph(1 / 1.25);
+$('zoom-in').onclick = () => zoomGraph(1.25);
+$('zoom-reset').onclick = () => { camera = null; drawGraph(); };
+
+surface.addEventListener('wheel', (event) => {
+  if ($('scene').hidden || event.ctrlKey || event.metaKey || !event.deltaY) return;
+  event.preventDefault();
+  const rect = surface.getBoundingClientRect();
+  const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? surface.clientHeight : 1);
+  zoomGraph(Math.exp(-Math.max(-200, Math.min(200, delta)) * 0.002),
+    event.clientX - rect.left - surface.clientLeft, event.clientY - rect.top - surface.clientTop);
+}, { passive: false });
+
+let pan = null;
+let ignorePanClick = false;
+surface.addEventListener('pointerdown', (event) => {
+  if ($('scene').hidden || event.pointerType === 'touch' || event.button !== 0 || event.target !== canvas) return;
+  pan = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    view: camera ?? fitCamera(surface.clientWidth, surface.clientHeight),
+  };
+});
+surface.addEventListener('pointermove', (event) => {
+  if (pan?.id !== event.pointerId) return;
+  if (!(event.buttons & 1)) { pan = null; return; }
+  const dx = event.clientX - pan.x;
+  const dy = event.clientY - pan.y;
+  if (!surface.hasPointerCapture(event.pointerId)) {
+    if (Math.hypot(dx, dy) < 4) return;
+    surface.setPointerCapture(event.pointerId);
+    surface.classList.add('panning');
+  }
+  camera = { ...pan.view, x: pan.view.x + dx, y: pan.view.y + dy };
+  drawGraph();
+});
+function finishPan(event) {
+  if (pan?.id !== event.pointerId) return;
+  ignorePanClick = surface.classList.contains('panning');
+  setTimeout(() => { ignorePanClick = false; }, 0);
+  surface.classList.remove('panning');
+  pan = null;
+}
+surface.addEventListener('pointerup', finishPan);
+surface.addEventListener('pointercancel', finishPan);
+surface.addEventListener('lostpointercapture', finishPan);
 surface.addEventListener('click', (event) => {
-  if (event.target === surface || event.target === canvas) { selectedNode = null; drawGraph(); }
+  if (!ignorePanClick && (event.target === surface || event.target === canvas)) {
+    selectedNode = null;
+    drawGraph();
+  }
 });
 surface.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') { selectedNode = null; drawGraph(); }
