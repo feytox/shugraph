@@ -1456,52 +1456,78 @@ $('toggle-secret').onclick = () => {
   $('toggle-secret').textContent = isHidden ? 'Скрыть' : 'Показать';
 };
 
-function enterWorkspace(userLabel) {
-  if (authBusy) return;
-  authBusy = true;
-  currentUserLabel = userLabel;
-  $('auth-error').hidden = true;
-  $('auth-loader').hidden = false;
-  $('auth-submit').disabled = true;
+const AUTH_LOADER_DELAY_MS = 300;
 
-  let step = 0;
-  const loaderCanvas = $('auth-loader-canvas');
-  const tick = () => {
-    renderMiniDitherLoader(loaderCanvas, step * 0.15);
-    step += 1;
-    if (step < (reducedMotion.matches ? 2 : 6)) {
-      setTimeout(tick, 50);
-    } else {
-      authBusy = false;
-      $('auth-loader').hidden = true;
-      $('auth-submit').disabled = false;
-      $('auth-view').hidden = true;
-      $('workspace-view').hidden = false;
-      $('user-display').textContent = currentUserLabel;
-      $('user-avatar').textContent = currentUserLabel.trim().charAt(0).toUpperCase() || 'А';
-      stopHeroGraph();
-      renderGroups();
-      renderGroup();
-      drawGraph();
-    }
-  };
-  tick();
+async function signInDemo({ login }) {
+  const shortName = login.split('@')[0] || 'Аналитик';
+  return shortName === 'analyst' ? 'Аналитик #042' : shortName;
 }
 
-$('auth-form').onsubmit = (event) => {
+function enterWorkspace(userLabel) {
+  currentUserLabel = userLabel;
+  $('auth-view').hidden = true;
+  $('workspace-view').hidden = false;
+  $('user-display').textContent = userLabel;
+  $('user-avatar').textContent = userLabel.trim().charAt(0).toUpperCase() || 'А';
+  stopHeroGraph();
+  renderGroups();
+  renderGroup();
+  drawGraph();
+}
+
+$('auth-form').onsubmit = async (event) => {
   event.preventDefault();
+  if (authBusy) return;
+
   const login = $('auth-login').value.trim();
   const secret = $('auth-secret').value.trim();
+  const error = $('auth-error');
   if (!login || !secret) {
-    $('auth-error').textContent = !login
+    error.textContent = !login
       ? 'Укажите логин или корпоративную почту.'
       : 'Введите пароль для входа.';
-    $('auth-error').hidden = false;
+    error.hidden = false;
     (!login ? $('auth-login') : $('auth-secret')).focus();
     return;
   }
-  const shortName = login.split('@')[0] || 'Аналитик';
-  enterWorkspace(shortName === 'analyst' ? 'Аналитик #042' : shortName);
+
+  authBusy = true;
+  error.hidden = true;
+  const submit = $('auth-submit');
+  const loader = $('auth-loader');
+  const loaderCanvas = $('auth-loader-canvas');
+  submit.disabled = true;
+
+  let animationTimer;
+  const loaderTimer = setTimeout(() => {
+    loader.hidden = false;
+    let phase = 0;
+    renderMiniDitherLoader(loaderCanvas, phase);
+    if (!reducedMotion.matches) {
+      animationTimer = setInterval(() => {
+        if (reducedMotion.matches) return;
+        phase += 0.15;
+        renderMiniDitherLoader(loaderCanvas, phase);
+      }, 50);
+    }
+  }, AUTH_LOADER_DELAY_MS);
+
+  let userLabel;
+  try {
+    userLabel = await signInDemo({ login, secret });
+  } catch {
+    error.textContent = 'Не удалось войти. Попробуйте ещё раз.';
+    error.hidden = false;
+    return;
+  } finally {
+    clearTimeout(loaderTimer);
+    clearInterval(animationTimer);
+    loader.hidden = true;
+    submit.disabled = false;
+    authBusy = false;
+  }
+
+  enterWorkspace(userLabel);
 };
 
 $('logout-btn').onclick = () => {
