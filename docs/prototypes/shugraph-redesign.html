@@ -130,9 +130,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   align-items: center;
   gap: 7px;
   padding: 5px 10px 5px 7px;
-  border-radius: 7px;
-  background: var(--yellow);
-  color: var(--yellow-ink);
+  color: var(--ink);
   font-family: var(--heading);
   font-size: 14px;
   font-weight: 750;
@@ -140,14 +138,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   line-height: 1;
 }
 
-.t-shield {
+.tbank-shield {
+  display: block;
   width: 20px;
-  height: 20px;
-  border-radius: 5px;
-  background: var(--yellow-ink);
-  color: var(--yellow);
-  display: grid;
-  place-items: center;
+  height: auto;
   flex-shrink: 0;
 }
 
@@ -326,20 +320,8 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   line-height: 1.08;
 }
 
-.hero-t-badge {
+.hero-wordmark .tbank-shield {
   width: clamp(36px, 4.6vw, 48px);
-  height: clamp(36px, 4.6vw, 48px);
-  border-radius: 12px;
-  background: var(--yellow);
-  color: var(--yellow-ink);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.hero-t-badge svg {
-  width: 54%;
-  height: 54%;
 }
 
 .hero-x {
@@ -868,11 +850,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   <main class="auth-center">
     <div class="hero-brand">
       <h1 class="hero-wordmark">
-        <span class="hero-t-badge" aria-hidden="true">
-          <svg viewBox="0 0 14 14" fill="none">
-            <path d="M1.5 2H12.5V5H8.5V12H5.5V5H1.5V2Z" fill="currentColor"/>
-          </svg>
-        </span>
+        <img class="tbank-shield" src="./t-bank-shield.svg" alt="" width="153" height="153">
         <span>T-Bank</span>
         <span class="hero-x" aria-hidden="true">×</span>
         <span>ShuGraph</span>
@@ -932,11 +910,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
     <div class="brand">
       <div class="cobrand" aria-label="T-Bank и ShuGraph">
         <span class="cobrand-tbank">
-          <span class="t-shield" aria-hidden="true">
-            <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
-              <path d="M1.5 2H12.5V5H8.5V12H5.5V5H1.5V2Z" fill="currentColor"/>
-            </svg>
-          </span>
+          <img class="tbank-shield" src="./t-bank-shield.svg" alt="" width="153" height="153">
           T-Bank
         </span>
         <span class="cobrand-sep" aria-hidden="true">×</span>
