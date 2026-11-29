@@ -27,10 +27,8 @@
   --outline: #ffdd2d;
   --dot: #262b34;
 
-  --dither-paper: #0b0c0e;
-  --dither-far: #2a2513;
-  --dither-mid: #5a4e1e;
-  --dither-ink: #ffdd2d;
+  --hero-edge: #e0b83e;
+  --hero-node: #ffdd2d;
 
   --account: #ffdd2d;
   --device: #b6a6ff;
@@ -70,10 +68,8 @@
   --outline: #191c21;
   --dot: #d6dce6;
 
-  --dither-paper: #f6f7f8;
-  --dither-far: #cdd4e0;
-  --dither-mid: #8e98a8;
-  --dither-ink: #ffd000;
+  --hero-edge: #ad8835;
+  --hero-node: #a56f05;
 
   --account: #997000;
   --device: #6442ad;
@@ -264,20 +260,14 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   isolation: isolate;
 }
 
-.dither-canvas {
+.hero-graph {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
   z-index: -1;
   opacity: 0.9;
   pointer-events: none;
-}
-
-[data-theme='light'] .dither-canvas {
-  opacity: 0.9;
 }
 
 .auth-topbar {
@@ -838,7 +828,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 <!-- ==================== VIEW 1: ENTRY / LOGIN SCREEN ==================== -->
 <section class="auth-view" id="auth-view" aria-label="Вход в T-Bank × ShuGraph">
-  <canvas class="dither-canvas" id="hero-dither" aria-hidden="true"></canvas>
+  <canvas class="hero-graph" id="hero-graph" aria-hidden="true"></canvas>
 
   <header class="auth-topbar">
     <div class="toggle" role="group" aria-label="Тема оформления">
@@ -1090,7 +1080,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 document.querySelectorAll('.pixels').forEach((el) => { el.innerHTML = '<i></i>'.repeat(9); });
 
-/* ---------- Subtle dithercn Bayer 8x8 Ambient Field ---------- */
+/* ---------- Entry Loader Dithering ---------- */
 
 const BAYER_4 = [
   0, 8, 2, 10,
@@ -1098,20 +1088,6 @@ const BAYER_4 = [
   3, 11, 1, 9,
   15, 7, 13, 5,
 ];
-
-function bayer8(x, y) {
-  let m = 0;
-  let mask = 4;
-  const xi = x & 7;
-  const yi = y & 7;
-  for (let bit = 0; bit < 3; bit++) {
-    const xb = (xi >> bit) & 1;
-    const yb = (yi >> bit) & 1;
-    m += (((xb ^ yb) << 1) | yb) * mask;
-    mask >>= 2;
-  }
-  return (m + 0.5) / 64;
-}
 
 function bayer4(x, y) {
   return (BAYER_4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
@@ -1125,23 +1101,20 @@ function parseHex(hex) {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
-const heroCanvas = $('hero-dither');
+/* ---------- Entry Graph Background ---------- */
+
+const heroCanvas = $('hero-graph');
 const heroCtx = heroCanvas.getContext('2d');
 let heroFrameId = null;
-let heroColors = null;
+let heroColors;
 
-function readDitherColors() {
-  const css = getComputedStyle(document.documentElement);
+function readHeroColors() {
+  const css = getComputedStyle(heroCanvas);
   heroColors = {
-    paper: parseHex(css.getPropertyValue('--dither-paper') || '#0b0c0e'),
-    far: parseHex(css.getPropertyValue('--dither-far') || '#2a2513'),
-    mid: parseHex(css.getPropertyValue('--dither-mid') || '#5a4e1e'),
-    ink: parseHex(css.getPropertyValue('--dither-ink') || '#ffdd2d'),
+    edge: css.getPropertyValue('--hero-edge').trim(),
+    node: css.getPropertyValue('--hero-node').trim(),
   };
 }
-
-const offCanvas = document.createElement('canvas');
-const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 
 const Z_MIN = 0.72;
 const Z_MAX = 5.12;
@@ -1258,28 +1231,30 @@ function drawShapePath(ctx, kind, x, y, r) {
   }
 }
 
-function renderHeroDither(nowMs) {
-  if ($('auth-view').hidden || !heroCtx || !offCtx) return;
-  if (!heroColors) readDitherColors();
-  const rect = heroCanvas.parentElement.getBoundingClientRect();
-  const cell = 3;
-  const cols = Math.max(60, Math.floor(rect.width / cell));
-  const rows = Math.max(40, Math.floor(rect.height / cell));
+function renderHeroGraph(nowMs) {
+  heroFrameId = null;
+  if ($('auth-view').hidden || !heroCtx) return;
 
-  if (heroCanvas.width !== cols || heroCanvas.height !== rows) {
-    heroCanvas.width = cols;
-    heroCanvas.height = rows;
-    offCanvas.width = cols;
-    offCanvas.height = rows;
+  const { width, height } = heroCanvas.getBoundingClientRect();
+  if (!width || !height) return;
+  const dpr = window.devicePixelRatio || 1;
+  const backingWidth = Math.round(width * dpr);
+  const backingHeight = Math.round(height * dpr);
+  if (heroCanvas.width !== backingWidth || heroCanvas.height !== backingHeight) {
+    heroCanvas.width = backingWidth;
+    heroCanvas.height = backingHeight;
   }
 
-  const t = reducedMotion.matches ? 1.2 : nowMs * 0.00055;
-  offCtx.fillStyle = '#000';
-  offCtx.fillRect(0, 0, cols, rows);
+  heroCtx.setTransform(backingWidth / width, 0, 0, backingHeight / height, 0, 0);
+  heroCtx.clearRect(0, 0, width, height);
+  heroCtx.lineCap = 'round';
+  heroCtx.strokeStyle = heroColors.edge;
+  heroCtx.fillStyle = heroColors.node;
 
-  const focal = cols * 0.62;
-  const halfW = cols * 0.5;
-  const halfH = rows * 0.5;
+  const t = reducedMotion.matches ? 1.2 : nowMs * 0.00055;
+  const focal = width * 0.62;
+  const halfW = width * 0.5;
+  const halfH = height * 0.5;
 
   const projectWorld = (wx, wy, wz) => {
     const persp = 1 / Math.max(0.35, wz);
@@ -1293,8 +1268,8 @@ function renderHeroDither(nowMs) {
 
   // Quiet factor near the central title and login card so typography stays clean
   const centerQuietFor = (sx, sy, wz) => {
-    const dx = (sx - halfW) / (cols * 0.24);
-    const dy = (sy - halfH) / (rows * 0.34);
+    const dx = (sx - halfW) / (width * 0.24);
+    const dy = (sy - halfH) / (height * 0.34);
     const d = Math.hypot(dx, dy);
     const maxCenter = wz > 2.25 ? 0.58 : 1;
     const minCenter = wz > 2.25 ? 0.10 : 0.14;
@@ -1337,16 +1312,15 @@ function renderHeroDither(nowMs) {
     const na = a.pts[0];
     const nb = b.pts[0];
     const bridgeAlpha = Math.min(a.depthAlpha, b.depthAlpha) * 0.22;
-    if (bridgeAlpha < 0.04) continue;
-    offCtx.strokeStyle = `rgba(255,255,255,${bridgeAlpha.toFixed(2)})`;
-    offCtx.lineWidth = 0.8;
-    offCtx.setLineDash([2, 4]);
-    offCtx.beginPath();
-    offCtx.moveTo(na.x, na.y);
-    offCtx.lineTo(nb.x, nb.y);
-    offCtx.stroke();
+    heroCtx.globalAlpha = bridgeAlpha;
+    heroCtx.lineWidth = 1;
+    heroCtx.setLineDash([4, 8]);
+    heroCtx.beginPath();
+    heroCtx.moveTo(na.x, na.y);
+    heroCtx.lineTo(nb.x, nb.y);
+    heroCtx.stroke();
   }
-  offCtx.setLineDash([]);
+  heroCtx.setLineDash([]);
 
   // Flying 3D micro-links receding along Z
   const sortedFlies = DEPTH_FLIES.map((f, i) => {
@@ -1364,104 +1338,80 @@ function renderHeroDither(nowMs) {
   for (let k = 0; k < sortedFlies.length; k++) {
     const { i, wz, fade, p1, p2 } = sortedFlies[k];
     const q = centerQuietFor((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, wz);
-    const alpha = Math.max(0.10, (0.62 - (wz - Z_MIN) * 0.13) * fade * q);
-    offCtx.strokeStyle = `rgba(255,255,255,${(alpha * 0.65).toFixed(2)})`;
-    offCtx.lineWidth = Math.max(0.7, 1.3 * p1.persp);
-    offCtx.beginPath();
-    offCtx.moveTo(p1.x, p1.y);
-    offCtx.lineTo(p2.x, p2.y);
-    offCtx.stroke();
+    const alpha = Math.max(0.10, 0.62 - (wz - Z_MIN) * 0.13) * fade * q;
+    heroCtx.globalAlpha = alpha * 0.65;
+    heroCtx.lineWidth = Math.max(1, 1.7 * p1.persp);
+    heroCtx.beginPath();
+    heroCtx.moveTo(p1.x, p1.y);
+    heroCtx.lineTo(p2.x, p2.y);
+    heroCtx.stroke();
 
-    offCtx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
-    drawShapePath(offCtx, i % 2 === 0 ? 'account' : 'device', p1.x, p1.y, 2.9 * p1.persp);
-    offCtx.fill();
-    drawShapePath(offCtx, 'client', p2.x, p2.y, 2.0 * p2.persp);
-    offCtx.fill();
+    heroCtx.globalAlpha = alpha;
+    drawShapePath(heroCtx, i % 2 === 0 ? 'account' : 'device', p1.x, p1.y, 8.7 * p1.persp);
+    heroCtx.fill();
+    drawShapePath(heroCtx, 'client', p2.x, p2.y, 6 * p2.persp);
+    heroCtx.fill();
   }
 
   // Draw all 3D graph clusters back-to-front
   for (let f = 0; f < liveClusters.length; f++) {
     const cluster = liveClusters[f];
     const { pts, tpl, depthAlpha, wz, idx } = cluster;
-    if (depthAlpha < 0.04) continue;
+    if (depthAlpha <= 0) continue;
 
     for (let e = 0; e < tpl.edges.length; e++) {
       const [si, ti, isTransfer] = tpl.edges[e];
       const a = pts[si];
       const b = pts[ti];
       const q = Math.min(centerQuietFor(a.x, a.y, a.wz), centerQuietFor(b.x, b.y, b.wz));
-      const edgeLum = (isTransfer ? 0.54 : 0.32) * depthAlpha * q;
-      if (edgeLum < 0.03) continue;
-
-      offCtx.strokeStyle = `rgba(255,255,255,${edgeLum.toFixed(2)})`;
-      offCtx.lineWidth = Math.max(0.7, (isTransfer ? 1.6 : 1.0) * ((a.persp + b.persp) * 0.5));
-      offCtx.setLineDash(isTransfer ? [2.5, 2.5] : []);
-      offCtx.beginPath();
-      offCtx.moveTo(a.x, a.y);
-      offCtx.lineTo(b.x, b.y);
-      offCtx.stroke();
+      heroCtx.globalAlpha = (isTransfer ? 0.54 : 0.32) * depthAlpha * q;
+      heroCtx.lineWidth = Math.max(1, (isTransfer ? 2.4 : 1.5) * ((a.persp + b.persp) * 0.5));
+      heroCtx.setLineDash(isTransfer ? [5, 5] : []);
+      heroCtx.beginPath();
+      heroCtx.moveTo(a.x, a.y);
+      heroCtx.lineTo(b.x, b.y);
+      heroCtx.stroke();
 
       if (isTransfer && wz < 2.9) {
         const u = (t * 0.55 + e * 0.29 + idx * 0.17) % 1;
         const px = a.x + (b.x - a.x) * u;
         const py = a.y + (b.y - a.y) * u;
         const pPersp = a.persp + (b.persp - a.persp) * u;
-        offCtx.setLineDash([]);
-        offCtx.fillStyle = `rgba(255,255,255,${Math.min(1, 0.96 * depthAlpha * q).toFixed(2)})`;
-        offCtx.beginPath();
-        offCtx.arc(px, py, Math.max(1.2, 2.5 * pPersp), 0, Math.PI * 2);
-        offCtx.fill();
+        heroCtx.setLineDash([]);
+        heroCtx.globalAlpha = Math.min(1, 0.96 * depthAlpha * q);
+        heroCtx.beginPath();
+        heroCtx.arc(px, py, Math.max(2, 5 * pPersp), 0, Math.PI * 2);
+        heroCtx.fill();
       }
     }
-    offCtx.setLineDash([]);
+    heroCtx.setLineDash([]);
 
     const sortedPts = [...pts].sort((a, b) => b.wz - a.wz);
     for (let n = 0; n < sortedPts.length; n++) {
       const node = sortedPts[n];
-      const rScaled = Math.max(1.3, node.r * node.persp);
+      const rScaled = Math.max(2.5, node.r * node.persp * 3);
       const q = centerQuietFor(node.x, node.y, node.wz);
 
-      const nodeLum = Math.min(1, (node.hi ? 0.94 : 0.68) * depthAlpha * q);
-      offCtx.fillStyle = `rgba(255,255,255,${nodeLum.toFixed(2)})`;
-      drawShapePath(offCtx, node.kind, node.x, node.y, rScaled);
-      offCtx.fill();
+      heroCtx.globalAlpha = Math.min(1, (node.hi ? 0.94 : 0.68) * depthAlpha * q);
+      drawShapePath(heroCtx, node.kind, node.x, node.y, rScaled);
+      heroCtx.fill();
     }
   }
 
-  // Quantize 3D graph scene through Bayer 8x8 matrix (3 depth-aware tones)
-  const src = offCtx.getImageData(0, 0, cols, rows).data;
-  const out = heroCtx.createImageData(cols, rows);
-  const dst = out.data;
-  const { paper, far, mid, ink } = heroColors;
-
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const idx = (y * cols + x) * 4;
-      const lum = src[idx] / 255;
-      let c = paper;
-      if (lum > 0.01 && lum > bayer8(x, y)) {
-        c = lum > 0.48 ? ink : lum > 0.22 ? mid : far;
-      }
-      dst[idx] = c[0];
-      dst[idx + 1] = c[1];
-      dst[idx + 2] = c[2];
-      dst[idx + 3] = 255;
-    }
-  }
-
-  heroCtx.putImageData(out, 0, 0);
-  if (!reducedMotion.matches && !$('auth-view').hidden) {
-    heroFrameId = requestAnimationFrame(renderHeroDither);
+  heroCtx.globalAlpha = 1;
+  if (!reducedMotion.matches) {
+    heroFrameId = requestAnimationFrame(renderHeroGraph);
   }
 }
 
-function startHeroDither() {
-  stopHeroDither();
-  readDitherColors();
-  heroFrameId = requestAnimationFrame(renderHeroDither);
+function startHeroGraph() {
+  stopHeroGraph();
+  if ($('auth-view').hidden) return;
+  readHeroColors();
+  heroFrameId = requestAnimationFrame(renderHeroGraph);
 }
 
-function stopHeroDither() {
+function stopHeroGraph() {
   if (heroFrameId !== null) {
     cancelAnimationFrame(heroFrameId);
     heroFrameId = null;
@@ -1529,7 +1479,7 @@ function enterWorkspace(userLabel) {
       $('workspace-view').hidden = false;
       $('user-display').textContent = currentUserLabel;
       $('user-avatar').textContent = currentUserLabel.trim().charAt(0).toUpperCase() || 'А';
-      stopHeroDither();
+      stopHeroGraph();
       renderGroups();
       renderGroup();
       drawGraph();
@@ -1557,7 +1507,7 @@ $('auth-form').onsubmit = (event) => {
 $('logout-btn').onclick = () => {
   $('workspace-view').hidden = true;
   $('auth-view').hidden = false;
-  startHeroDither();
+  startHeroGraph();
   $('auth-login').focus();
 };
 
@@ -1568,9 +1518,9 @@ function applyTheme(choice) {
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.themeChoice === choice));
   });
-  readDitherColors();
+  readHeroColors();
   if (!$('auth-view').hidden && reducedMotion.matches) {
-    renderHeroDither(performance.now());
+    renderHeroGraph(performance.now());
   }
   if (!$('workspace-view').hidden) {
     drawGraph();
@@ -2028,6 +1978,10 @@ surface.addEventListener('keydown', (event) => {
 new ResizeObserver(drawGraph).observe(surface);
 document.fonts?.ready?.then(() => { if (!$('workspace-view').hidden) drawGraph(); });
 
-startHeroDither();
+reducedMotion.addEventListener('change', startHeroGraph);
+new ResizeObserver(() => {
+  if (reducedMotion.matches) startHeroGraph();
+}).observe(heroCanvas);
+startHeroGraph();
 </script>
 </html>
