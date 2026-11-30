@@ -819,10 +819,22 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   aspect-ratio: 1;
   border-radius: 8px;
   background: var(--yellow) url('./t-bank-shield.svg') center / 100% no-repeat;
-  animation: graph-loader-spin 1.4s linear infinite;
+  animation: graph-loader-flip 1.15s infinite;
 }
-@keyframes graph-loader-spin {
-  to { transform: rotate(1turn); }
+@keyframes graph-loader-flip {
+  0%, 18% { translate: 0 0; rotate: 0turn; border-radius: 8px; }
+  24% {
+    translate: 0 2px;
+    rotate: 0turn;
+    border-radius: 10px;
+    animation-timing-function: ease-out;
+  }
+  49% {
+    translate: 0 -14px;
+    border-radius: 21px;
+    animation-timing-function: ease-in;
+  }
+  74%, 100% { translate: 0 0; rotate: 1turn; border-radius: 8px; }
 }
 
 .legend { flex-wrap: wrap; padding: 12px 15px; gap: 7px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
