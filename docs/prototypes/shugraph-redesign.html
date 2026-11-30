@@ -494,9 +494,9 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   --control-press: var(--line-strong);
   --action-hover: #fcc521;
   --action-press: #fab619;
-  max-width: 1700px;
-  margin: auto;
-  padding: 0 24px 24px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100svh;
 }
 
 .shell .btn {
@@ -521,14 +521,20 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .shell #workspace-theme:enabled:hover { background: var(--theme-hover); }
 
 .top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   min-height: 68px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-inline: 12px;
+  background: var(--page);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 16px;
 }
+.top .panel-toggle[aria-expanded='true'] { background: var(--field); }
+.top .panel-toggle:enabled:hover { background: var(--hover); }
 
 .brand, .top-controls, .group-top, .group-meta, .legend {
   display: flex;
@@ -536,6 +542,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   gap: 10px;
 }
 .brand { gap: 9px; }
+.top-controls { margin-inline-start: auto; }
 
 .field {
   display: grid;
@@ -585,12 +592,18 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 }
 
 .layout {
+  --groups-width: clamp(270px, 19vw, 328px);
+  --review-width: clamp(260px, 18vw, 292px);
   display: grid;
-  grid-template-columns: minmax(288px, 328px) minmax(0, 1fr);
-  min-height: calc(100svh - 108px);
-  gap: 16px;
+  grid-template-columns: var(--groups-width) minmax(0, 1fr) var(--review-width);
+  grid-template-rows: minmax(0, 1fr);
 }
-.layout.collapsed { grid-template-columns: minmax(0, 1fr); }
+.layout.groups-collapsed { --groups-width: 0px; }
+.layout.review-collapsed { --review-width: 0px; }
+.layout > .panel { border: 0; border-radius: 0; }
+.layout > .sidebar { grid-column: 1; grid-row: 1; border-inline-end: 1px solid var(--line); }
+.layout > .graph-panel { grid-column: 2; grid-row: 1; }
+.layout > .review { grid-column: 3; grid-row: 1; border-inline-start: 1px solid var(--line); }
 
 .sidebar { padding: 18px 15px 15px; min-width: 0; }
 .sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 10px; }
@@ -665,25 +678,38 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .more { width: 100%; margin-top: 10px; }
 .empty-list { color: var(--muted); padding: 16px 4px; }
 
-.investigation-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 292px);
-  gap: 12px;
-  min-width: 0;
-}
-.investigation-layout.review-collapsed { grid-template-columns: minmax(0, 1fr); }
-.review { padding: 16px; min-width: 0; overflow-wrap: anywhere; }
-.heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; }
-.heading h2 { font: 750 22px/1.2 var(--heading); }
-.review h3 { margin-bottom: 8px; font: 750 15px/1.4 var(--heading); }
-.scheme-description { color: var(--muted); }
+.review { display: flex; flex-direction: column; padding: 16px; min-width: 0; overflow-wrap: anywhere; }
+.review-title { margin-bottom: 12px; color: var(--muted); font: 650 13px/1.4 var(--heading); }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.heading h3 { font: 750 22px/1.2 var(--heading); }
+.farm-summary { margin-top: 12px; }
+.farm-summary summary { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; list-style: none; }
+.farm-summary summary::-webkit-details-marker { display: none; }
+.farm-summary summary svg { width: 18px; height: 18px; flex: none; }
+.farm-summary[open] summary svg { transform: rotate(180deg); }
+.farm-summary p { margin-top: 6px; color: var(--muted); }
+.review-facts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+.review-facts > div { flex: 1 1 auto; padding: 6px; border-radius: 6px; background: var(--field); }
+.review-facts dt, .review-dates { color: var(--muted); font-size: 11px; }
+.review-facts dd { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .review-section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.review-section h4 { margin: 0 0 6px; font: 650 12px/1.4 var(--heading); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.review-content { margin-bottom: 16px; }
+.review-decision { display: grid; gap: 8px; margin-top: auto; }
+.decision-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.decision-heading h4 { margin: 0; }
+.risk-parts { width: 100%; border-collapse: collapse; font-size: 13px; }
+.risk-parts td { padding-block: 5px; border-bottom: 1px solid var(--line); }
+.risk-parts tr:last-child td { border-bottom: 0; }
+.risk-parts td:last-child { padding-inline-start: 8px; text-align: right; font-weight: 650; }
+.risk-parts .zero td:last-child { color: var(--muted); }
+.review-dates { margin-top: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 .detail-list { display: grid; gap: 7px; }
 .detail-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .detail-list dt, .utc { color: var(--muted); font-size: 12px; }
 .detail-list dd { font: 600 12px/1.4 var(--mono); text-align: right; }
-.decision-meta { margin-bottom: 6px; color: var(--muted); font-size: 13px; }
-.decision-comment { white-space: pre-wrap; }
+.decision-meta { margin-top: 6px; color: var(--muted); text-align: right; font-size: 12px; }
+.decision-comment { padding: 8px 10px; border-radius: 6px; background: var(--field); white-space: pre-wrap; }
 .review textarea:focus-visible { outline: 2px solid var(--outline); outline-offset: 2px; }
 .review-form { display: grid; gap: 8px; }
 .review-form textarea {
@@ -697,12 +723,13 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   font: inherit;
   color: inherit;
 }
-.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.review-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.shell .review-actions .btn { padding-inline: 6px; justify-content: center; }
 
-.graph-panel { display: grid; grid-template-rows: minmax(480px, 1fr) auto; overflow: hidden; }
-.graph-tools { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; z-index: 3; }
-.shell .graph-tools .btn, .shell .node-card .btn { background: var(--panel); border: 1px solid var(--line); }
-.shell .graph-tools .btn:hover, .shell .node-card .btn:hover { background: var(--hover); }
+.graph-panel { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+#zoom-reset { position: absolute; right: 12px; bottom: 12px; z-index: 3; }
+.shell #zoom-reset, .shell .node-card .btn { background: var(--panel); border: 1px solid var(--line); }
+.shell #zoom-reset:hover, .shell .node-card .btn:hover { background: var(--hover); }
 .node-card {
   position: absolute;
   z-index: 3;
@@ -719,7 +746,6 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .surface {
   position: relative;
   overflow: hidden;
-  min-height: 480px;
   cursor: grab;
   isolation: isolate;
   background:
@@ -788,55 +814,68 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 }
 .graph-state strong { font-family: var(--heading); font-size: 17px; font-weight: 750; }
 .graph-state p { color: var(--muted); }
-.graph-loader { width: 120px; height: 5px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.graph-loader::before {
-  content: '';
-  display: block;
-  width: 45%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--yellow);
-  animation: graph-loading 1.2s ease-in-out infinite alternate;
+.graph-loader {
+  width: 44px;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--yellow) url('./t-bank-shield.svg') center / 100% no-repeat;
+  animation: graph-loader-spin 1.4s linear infinite;
 }
-@keyframes graph-loading { to { transform: translateX(122%); } }
+@keyframes graph-loader-spin {
+  to { transform: rotate(1turn); }
+}
 
 .legend { flex-wrap: wrap; padding: 12px 15px; gap: 7px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .legend .shape { width: 11px; height: 11px; }
-.legend .line { width: 17px; border-top: 2px solid var(--owner); }
-.legend .login { border-top: 2px dashed var(--login); }
-.legend .transfer { border-top: 2px dotted var(--transfer); }
+.legend .line { width: 22px; height: 2px; background: var(--owner); }
+.legend .login { background: repeating-linear-gradient(90deg, var(--login) 0 8px, transparent 8px 13px); }
+.legend .transfer { background: repeating-linear-gradient(90deg, var(--transfer) 0 5px, transparent 5px 9px); }
 .utc { margin-left: auto; }
 
-@media (max-width: 1120px) {
-  .investigation-layout { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) and (min-height: 420px) {
+  .shell { height: 100svh; }
+  .sidebar, .review { overflow: auto; }
 }
 
-@media (max-width: 800px) {
-  .shell { padding: 0 12px 12px; }
-  .layout { grid-template-columns: minmax(240px, 270px) minmax(0, 1fr); gap: 10px; }
+@media (max-height: 419px), (max-width: 999px) {
+  .surface { min-height: 415px; }
+}
+
+@media (max-width: 999px) {
+  .layout { grid-template-columns: var(--groups-width) minmax(0, 1fr); grid-template-rows: auto auto; }
+  .layout > .review {
+    grid-column: 2;
+    grid-row: 2;
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+  }
+  .layout > .sidebar { grid-row: 1 / -1; }
 }
 
 @media (max-width: 670px) {
   .auth-view { padding: 14px; }
   .auth-card { padding: 20px; }
-  .top { gap: 7px; flex-wrap: wrap; padding: 10px 0; }
-  .top-controls { flex-wrap: wrap; gap: 8px; }
-  .layout { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; padding: 8px 12px; }
+  .top-controls { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; gap: 8px; margin-inline-start: 0; }
+  #review-toggle { grid-row: 1; grid-column: 2; }
+  .layout { display: block; }
+  .layout > .sidebar { border-inline-end: 0; border-bottom: 1px solid var(--line); }
   .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
   .group-meta { flex-wrap: wrap; }
-  .graph-panel { grid-template-rows: minmax(415px, 1fr) auto; }
-  .surface { min-height: 415px; }
   .utc { margin-left: 0; }
 }
 
 @media (max-width: 380px) {
+  .brand { gap: 4px; }
+  .cobrand-tbank, .cobrand-shu { gap: 4px; padding: 4px; font-size: 12px; }
+  .cobrand-sep { padding-inline: 4px; }
   .groups { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .shell .btn, .group { transition: none; }
-  .graph-loader::before { animation: none; transform: translateX(61%); }
+  .graph-loader { animation: none; }
 }
 </style>
 
@@ -929,6 +968,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 <div class="shell" id="workspace-view" hidden>
   <header class="top">
     <div class="brand">
+      <button id="sidebar-toggle" class="btn btn-icon btn-quiet panel-toggle" type="button" aria-label="Свернуть список групп" aria-expanded="true" aria-controls="sidebar">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2"/>
+          <path d="M8 4v12"/>
+        </svg>
+      </button>
       <div class="cobrand" aria-label="T-Bank и ShuGraph">
         <span class="cobrand-tbank">
           <img class="tbank-shield" src="./t-bank-shield.svg" alt="" width="153" height="153">
@@ -940,12 +985,6 @@ h1, h2, h3, p, dl, dd { margin: 0; }
           ShuGraph
         </span>
       </div>
-      <button id="sidebar-toggle" class="btn btn-icon btn-quiet" type="button" aria-label="Свернуть список групп" aria-expanded="true" aria-controls="sidebar">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-          <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2"/>
-          <path d="M8 4v12"/>
-        </svg>
-      </button>
     </div>
 
     <div class="top-controls">
@@ -978,6 +1017,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
         </div>
       </div>
     </div>
+    <button id="review-toggle" class="btn btn-icon btn-quiet panel-toggle" type="button" aria-label="Свернуть карточку группы" aria-expanded="true" aria-controls="group-review">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2"/>
+        <path d="M12 4v12"/>
+      </svg>
+    </button>
   </header>
 
   <div class="layout">
@@ -998,71 +1043,73 @@ h1, h2, h3, p, dl, dd { margin: 0; }
       <button class="btn more" id="more" type="button">Показать ещё</button>
     </aside>
 
-    <main class="investigation-layout">
-        <section class="panel graph-panel" aria-label="Граф связей">
-          <div class="surface" id="surface" tabindex="0" aria-label="Область графа, клавиши плюс и минус меняют масштаб">
-            <div id="scene">
-              <canvas id="edges" aria-hidden="true"></canvas>
-              <div id="nodes" role="group" aria-label="Узлы графа"></div>
-            </div>
-            <div class="graph-state" id="graph-state" role="status" hidden></div>
-            <section class="panel node-card" id="node-card" aria-labelledby="node-card-title" hidden>
-              <div class="node-card-header">
-                <h3 id="node-card-title"></h3>
-                <button class="btn btn-icon btn-quiet" type="button" id="node-card-close" aria-label="Закрыть карточку счёта">
-                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
-                </button>
-              </div>
-              <dl class="detail-list" id="node-card-details"></dl>
-            </section>
-            <div class="graph-tools">
-              <button class="btn btn-icon btn-quiet" type="button" id="zoom-reset" aria-label="Вписать граф в экран">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>
-              </button>
-              <button class="btn btn-icon btn-quiet" type="button" id="review-toggle" aria-label="Свернуть карточку группы" aria-expanded="true" aria-controls="group-review">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2"/><path d="M12 4v12"/></svg>
-              </button>
-            </div>
+    <main class="panel graph-panel" aria-label="Граф связей">
+      <div class="surface" id="surface" tabindex="0" aria-label="Область графа, клавиши плюс и минус меняют масштаб">
+        <div id="scene">
+          <canvas id="edges" aria-hidden="true"></canvas>
+          <div id="nodes" role="group" aria-label="Узлы графа"></div>
+        </div>
+        <div class="graph-state" id="graph-state" role="status" hidden></div>
+        <section class="panel node-card" id="node-card" aria-labelledby="node-card-title" hidden>
+          <div class="node-card-header">
+            <h3 id="node-card-title"></h3>
+            <button class="btn btn-icon btn-quiet" type="button" id="node-card-close" aria-label="Закрыть карточку счёта">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+            </button>
           </div>
-          <footer class="legend" id="graph-legend" aria-label="Легенда графа">
-            <span data-node-kind="client"><i class="shape client"></i>Клиент</span>
-            <span data-node-kind="account"><i class="shape account"></i>Счёт</span>
-            <span data-node-kind="device"><i class="shape device"></i>Устройство</span>
-            <span data-node-kind="network_address"><i class="shape network_address"></i>Сетевой адрес</span>
-            <span data-edge-kind="ownerships"><i class="line"></i>Владение</span>
-            <span data-edge-kind="transfers"><i class="line transfer"></i>Перевод</span>
-            <span data-edge-kind="logins"><i class="line login"></i>Вход</span>
-            <span class="utc">Время в UTC</span>
-          </footer>
+          <dl class="detail-list" id="node-card-details"></dl>
         </section>
-        <aside class="panel review" id="group-review" aria-labelledby="scheme-title">
-          <div class="heading"><h2 id="scheme-title"></h2><span id="group-risk"></span><span id="status"></span></div>
-          <p class="scheme-description" id="scheme-description"></p>
-          <section class="review-section" aria-labelledby="facts-heading">
-            <h3 id="facts-heading">Факты</h3>
-            <dl class="detail-list" id="metrics"></dl>
-          </section>
-          <section class="review-section" aria-labelledby="risk-heading">
-            <h3 id="risk-heading">Из чего риск</h3>
-            <dl class="detail-list" id="risk-parts"></dl>
-          </section>
-          <section class="review-section" aria-labelledby="decision-heading">
-            <h3 id="decision-heading">Решение аналитика</h3>
-            <form class="review-form" id="review-form">
-              <label for="review-text">Комментарий к решению</label>
-              <textarea id="review-text" name="comment" maxlength="1000" required></textarea>
-              <div class="review-actions">
-                <button class="btn btn-primary" type="submit" value="approved">Подтвердить</button>
-                <button class="btn btn-quiet" type="submit" value="declined">Отклонить</button>
-              </div>
-            </form>
-            <div id="saved-decision" tabindex="-1" hidden>
-              <p class="decision-meta" id="decision-meta"></p>
-              <p class="decision-comment" id="decision-comment"></p>
-            </div>
-          </section>
-        </aside>
+        <button class="btn btn-icon btn-quiet" type="button" id="zoom-reset" aria-label="Вписать граф в экран">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>
+        </button>
+      </div>
+      <footer class="legend" id="graph-legend" aria-label="Легенда графа">
+        <span data-node-kind="client"><i class="shape client"></i>Клиент</span>
+        <span data-node-kind="account"><i class="shape account"></i>Счёт</span>
+        <span data-node-kind="device"><i class="shape device"></i>Устройство</span>
+        <span data-node-kind="network_address"><i class="shape network_address"></i>Сетевой адрес</span>
+        <span data-edge-kind="ownerships"><i class="line"></i>Владение</span>
+        <span data-edge-kind="transfers"><i class="line transfer"></i>Перевод</span>
+        <span data-edge-kind="logins"><i class="line login"></i>Вход</span>
+        <span class="utc">Время в UTC</span>
+      </footer>
     </main>
+    <aside class="panel review" id="group-review" aria-labelledby="review-title">
+      <h2 class="review-title" id="review-title">Карточка расследования</h2>
+      <div class="review-content">
+        <div class="heading"><h3 id="scheme-title"></h3><span id="group-risk"></span></div>
+        <details class="farm-summary" id="farm-summary" hidden>
+          <summary>
+            <span id="farm-summary-text"></span>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
+          </summary>
+          <p>Деньги с их счетов ушли на общий счёт для вывода — вероятный сборщик. Это признак фермы: возможно, за разными счетами стоит один организатор, который работает с одного устройства и собирает деньги на своём счёте.</p>
+        </details>
+        <dl class="review-facts" id="review-facts" aria-label="Факты"></dl>
+        <section class="review-section" id="farm-risk" aria-labelledby="risk-heading" hidden>
+          <h4 id="risk-heading">Из чего риск</h4>
+          <table class="risk-parts" aria-labelledby="risk-heading"><tbody id="risk-parts"></tbody></table>
+        </section>
+      </div>
+      <section class="review-section review-decision" aria-labelledby="decision-heading">
+        <div class="decision-heading">
+          <h4 id="decision-heading">Решение</h4>
+          <span aria-live="polite"><span id="status" hidden></span></span>
+        </div>
+        <form class="review-form" id="review-form">
+          <textarea id="review-text" name="comment" aria-label="Комментарий" maxlength="1000" required></textarea>
+          <div class="review-actions">
+            <button class="btn btn-primary" type="submit" value="approved">Подтвердить</button>
+            <button class="btn btn-quiet" type="submit" value="declined">Отклонить</button>
+          </div>
+        </form>
+        <div id="saved-decision" tabindex="-1" hidden>
+          <p class="decision-comment" id="decision-comment"></p>
+          <p class="decision-meta"><time id="decision-date"></time></p>
+        </div>
+      </section>
+      <p class="review-dates" id="review-dates"></p>
+    </aside>
   </div>
 </div>
 
@@ -1081,26 +1128,15 @@ const demo = JSON.parse($('demo-data').textContent);
 const schemes = { farm: 'Ферма', address: 'Адрес', chain: 'Цепочка', ring: 'Кольцо' };
 const statuses = { new: 'Новая', approved: 'Подтверждена', declined: 'Отклонена' };
 const riskLabels = { low: 'низкий', medium: 'средний', high: 'высокий' };
-const schemeDescriptions = {
-  farm: 'Несколько счетов использовали одно устройство и отправляли деньги на общий счёт.',
-  address: 'Несколько счетов входили с общего сетевого адреса и переводили деньги одному получателю.',
-  chain: 'Деньги быстро прошли по цепочке счетов, а суммы переводов менялись незначительно.',
-  ring: 'Переводы между счетами образовали замкнутый маршрут.',
-};
-const demoRiskParts = {
-  farm: [['Тип схемы', 50], ['Скорость', 15], ['Клиенты', 0], ['Общий счёт', 10]],
-  address: [['Тип схемы', 40], ['Скорость', 10], ['Клиенты', 10], ['Устройства', 5], ['Кучность первых входов', 5]],
-  chain: [['Тип схемы', 55], ['Скорость', 15], ['Число переводов', 10], ['Доля дошедшей суммы', 10]],
-  ring: [['Тип схемы', 65], ['Скорость', 15], ['Число кругов', 0], ['Счета в кольце', 5], ['Доля возврата', 10]],
-};
+const farmRiskParts = [
+  ['Схема «ферма»', 50], ['Скорость', 15], ['Клиентов на устройстве', 0], ['Общий счёт для вывода', 10],
+];
 const kinds = { client: 'Клиент', account: 'Счёт', device: 'Устройство', network_address: 'Сетевой адрес' };
 const number = new Intl.NumberFormat('ru-RU');
 const eventDate = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' });
-const reviewDate = new Intl.DateTimeFormat('ru-RU', {
-  dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC',
-});
+const day = (value) => eventDate.format(new Date(value));
 const time = (value) => value.slice(11, 16);
-const lastEvent = (value) => `${eventDate.format(new Date(value))} ${time(value)}`;
+const lastEvent = (value) => `${day(value)} ${time(value)}`;
 const money = (value) => `${number.format(value / 100)} ₽`;
 const accountsLabel = (n) => `${n} ${n === 1 ? 'счёт' : n < 5 ? 'счёта' : 'счетов'}`;
 
@@ -1729,46 +1765,67 @@ function renderGroups(retainFocus) {
 }
 
 function renderGroup() {
-  const { item } = chosen;
+  const { item, graph } = chosen;
+  const { accounts_count, span_minutes, total_amount } = item.features;
   $('scheme-title').textContent = schemes[item.scheme];
-  $('scheme-description').textContent = schemeDescriptions[item.scheme];
   $('group-risk').innerHTML = riskBadge(item);
-  const metrics = [
-    ['Счета', item.features.accounts_count],
-    ['Сумма', money(item.features.total_amount)],
-    ['Окно', `${item.features.span_minutes} мин`],
-    ['Последнее событие', `<time datetime="${item.last_event_at}" aria-label="${lastEvent(item.last_event_at)} UTC">${lastEvent(item.last_event_at)}</time>`],
-  ];
-  $('metrics').innerHTML = metrics.map(([label, value]) =>
+  const hasFarmExplanation = item.scheme === 'farm' && graph.logins.length > 0;
+  const facts = [['счетов', accounts_count]];
+  $('farm-summary').hidden = $('farm-risk').hidden = !hasFarmExplanation;
+  $('farm-summary').open = false;
+  if (hasFarmExplanation) {
+    const loginAccounts = new Set(graph.logins.map(({ source }) => source));
+    const clientCount = new Set(graph.ownerships.filter(({ target }) => loginAccounts.has(target))
+      .map(({ source }) => source)).size;
+    $('farm-summary-text').textContent = `С одного устройства заходили в личный кабинет разные клиенты (всего ${clientCount}).`;
+    facts.push(['клиентов', clientCount]);
+  }
+  facts.push(['за', `${span_minutes} мин`], ['оборот', money(total_amount)]);
+  $('review-facts').innerHTML = facts.map(([label, value]) =>
     `<div><dt>${label}</dt><dd>${value}</dd></div>`
   ).join('');
-  $('risk-parts').innerHTML = demoRiskParts[item.scheme].map(([label, score]) =>
-    `<div><dt>${label}</dt><dd>+${score}</dd></div>`
-  ).join('');
+  if (hasFarmExplanation) {
+    $('risk-parts').innerHTML = farmRiskParts.map(([label, score]) =>
+      `<tr class="${score === 0 ? 'zero' : ''}"><td>${label}</td><td>+${score}</td></tr>`
+    ).join('');
+  }
+  const last = item.last_event_at;
+  const first = new Date(Date.parse(last) - span_minutes * 60_000).toISOString();
+  const range = day(first) === day(last)
+    ? `${day(first)}, ${time(first)}–${time(last)}`
+    : `${day(first)}, ${time(first)} – ${day(last)}, ${time(last)}`;
+  $('review-dates').textContent = `события ${range} UTC`;
   $('review-text').value = chosen.draft ?? '';
   $('review-text').setCustomValidity('');
   renderDecision();
   renderMode();
 }
 
+function updateDecisionButtons() {
+  const empty = !$('review-text').value.trim();
+  for (const button of $('review-form').querySelectorAll('button')) button.disabled = empty;
+}
+
 function renderDecision() {
   const { item, decision } = chosen;
   $('status').className = `status ${item.status}`;
   $('status').textContent = statuses[item.status];
+  $('status').hidden = item.status === 'new';
   $('review-form').hidden = item.status !== 'new';
+  updateDecisionButtons();
   $('saved-decision').hidden = !decision;
   if (!decision) return;
 
-  const date = document.createElement('time');
+  const date = $('decision-date');
   date.dateTime = decision.date;
-  date.textContent = `${reviewDate.format(new Date(decision.date))} UTC`;
-  $('decision-meta').replaceChildren(decision.author, ' · ', date);
+  date.textContent = `${day(decision.date)}, ${time(decision.date)} UTC`;
   $('decision-comment').textContent = decision.text;
 }
 
 $('review-text').oninput = (event) => {
   chosen.draft = event.currentTarget.value;
   event.currentTarget.setCustomValidity('');
+  updateDecisionButtons();
 };
 
 $('review-form').onsubmit = (event) => {
@@ -2083,7 +2140,7 @@ function drawGraph() {
       seen.set(key, index + 1);
       const related = !active || edge.source === active || edge.target === active;
       if (related) { neighbors.add(edge.source); neighbors.add(edge.target); }
-      context.globalAlpha = active ? (related ? 1 : 0.16) : 0.5;
+      context.globalAlpha = active ? (related ? 1 : 0.16) : kind === 'owner' ? 0.5 : 0.85;
       const direction = edge.source < edge.target ? 1 : -1;
       const bend = direction * (index - (totals.get(key) - 1) / 2) * 40;
       drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupied);
@@ -2112,8 +2169,8 @@ function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupi
   const midY = (a.y + y) / 2 + cos * bend;
   const transfers = kind === 'transfer';
   context.strokeStyle = colors[kind];
-  context.lineWidth = transfers ? 1.4 : 1.1;
-  context.setLineDash(transfers ? [2, 3] : kind === 'login' ? [6, 4] : []);
+  context.lineWidth = transfers ? 1.8 : kind === 'login' ? 1.6 : 1.1;
+  context.setLineDash(transfers ? [5, 4] : kind === 'login' ? [8, 5] : []);
   context.beginPath();
   context.moveTo(a.x, a.y);
   context.quadraticCurveTo(midX, midY, x, y);
@@ -2178,21 +2235,21 @@ function placeTransferLabel(start, control, end, preferred, labelWidth, occupied
   return best;
 }
 
-$('sidebar-toggle').onclick = (event) => {
-  const collapsed = $('sidebar').hidden = !$('sidebar').hidden;
-  document.querySelector('.layout').classList.toggle('collapsed', collapsed);
-  event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
-  event.currentTarget.setAttribute('aria-label', collapsed ? 'Развернуть список групп' : 'Свернуть список групп');
-};
-$('review-toggle').onclick = (event) => {
-  const panel = $('group-review');
-  panel.hidden = !panel.hidden;
-  panel.parentElement.classList.toggle('review-collapsed', panel.hidden);
-  event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
-  event.currentTarget.setAttribute('aria-label', panel.hidden ? 'Развернуть карточку группы' : 'Свернуть карточку группы');
-  camera = null;
-  drawGraph();
-};
+for (const [id, collapsedClass, label] of [
+  ['sidebar-toggle', 'groups-collapsed', 'список групп'],
+  ['review-toggle', 'review-collapsed', 'карточку группы'],
+]) {
+  const button = $(id);
+  const panel = $(button.getAttribute('aria-controls'));
+  button.onclick = () => {
+    panel.hidden = !panel.hidden;
+    panel.parentElement.classList.toggle(collapsedClass, panel.hidden);
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+    button.setAttribute('aria-label', `${panel.hidden ? 'Развернуть' : 'Свернуть'} ${label}`);
+    camera = null;
+    drawGraph();
+  };
+}
 $('filters-toggle').onclick = () => {
   const open = $('group-filters').hidden;
   $('group-filters').hidden = !open;
@@ -2232,7 +2289,7 @@ function zoomGraph(factor, x = surface.clientWidth / 2, y = surface.clientHeight
 $('zoom-reset').onclick = () => { camera = null; drawGraph(); };
 
 surface.addEventListener('wheel', (event) => {
-  if ($('scene').hidden || event.metaKey || event.target.closest('.node-card, .graph-tools')) return;
+  if ($('scene').hidden || event.metaKey || event.target.closest('.node-card, #zoom-reset')) return;
   if (!event.deltaX && !event.deltaY) return;
   event.preventDefault();
   const rect = surface.getBoundingClientRect();
