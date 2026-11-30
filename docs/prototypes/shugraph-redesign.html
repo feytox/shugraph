@@ -141,7 +141,8 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   line-height: 1;
 }
 
-.tbank-shield {
+.tbank-shield,
+.shu-mark {
   display: block;
   width: 20px;
   height: auto;
@@ -168,17 +169,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   color: var(--ink);
 }
 
-.pixels {
-  display: grid;
-  grid-template-columns: repeat(3, 3px);
-  grid-auto-rows: 3px;
-  gap: 1.5px;
+.shu-mark {
+  aspect-ratio: 1;
+  color: var(--yellow);
 }
-.pixels i { background: var(--yellow); display: block; }
-[data-theme='light'] .pixels i { background: var(--ink); }
-.pixels i:nth-child(2),
-.pixels i:nth-child(4),
-.pixels i:nth-child(9) { opacity: 0.25; }
+
+[data-theme='light'] .shu-mark { color: var(--ink); }
 
 /* ---------- Clean Controls ---------- */
 
@@ -811,6 +807,23 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 }
 </style>
 
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <symbol id="shu-mark" viewBox="0.475 0.475 25.05 25.05">
+    <g fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round">
+      <path d="M3 5v16 M13 5v6m0 4v6 M23 5v6m0 4v6
+        M5 23h6m4 0h6 M4.42 4.42l7.16 7.16 M14.42 4.42l7.16 7.16"/>
+      <circle cx="3" cy="3" r="1.85"/>
+      <circle cx="13" cy="3" r="1.85"/>
+      <circle cx="23" cy="3" r="1.85"/>
+      <circle cx="13" cy="13" r="1.85"/>
+      <circle cx="23" cy="13" r="1.85"/>
+      <circle cx="3" cy="23" r="1.85"/>
+      <circle cx="13" cy="23" r="1.85"/>
+      <circle cx="23" cy="23" r="1.85"/>
+    </g>
+  </symbol>
+</svg>
+
 <!-- ==================== VIEW 1: ENTRY / LOGIN SCREEN ==================== -->
 <section class="auth-view" id="auth-view" aria-label="Вход в T-Bank × ShuGraph">
   <canvas class="hero-graph" id="hero-graph" aria-hidden="true"></canvas>
@@ -890,7 +903,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
         </span>
         <span class="cobrand-sep" aria-hidden="true">×</span>
         <span class="cobrand-shu">
-          <span class="pixels" aria-hidden="true"></span>
+          <svg class="shu-mark" viewBox="0 0 26 26" aria-hidden="true"><use href="#shu-mark"/></svg>
           ShuGraph
         </span>
       </div>
@@ -1069,8 +1082,6 @@ const surface = $('surface');
 const canvas = $('edges');
 const context = canvas.getContext('2d');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-document.querySelectorAll('.pixels').forEach((el) => { el.innerHTML = '<i></i>'.repeat(9); });
 
 /* ---------- Entry Loader Dithering ---------- */
 
