@@ -1,14 +1,9 @@
-//go:build integration
-
 package app
 
 import (
-	"encoding/json"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -22,45 +17,28 @@ import (
 	pgdb "github.com/feytox/shugraph/backend/graph-admin-api/internal/postgres"
 )
 
-func TestProxyNoteIntegration(t *testing.T) {
+func TestRunScenarioIntegration(t *testing.T) {
 	graphAPIStatus := &atomic.Int32{}
 	srv := startServer(t, startFakeGraphAPI(t, graphAPIStatus))
 
 	t.Run("readyz", func(t *testing.T) {
-		rec := request(t, srv, http.MethodGet, "/readyz", "")
+		rec := request(t, srv, http.MethodGet, "/readyz")
 
 		assert.Equal(t, http.StatusOK, rec.Code)
 	})
 
-	t.Run("note is saved", func(t *testing.T) {
-		graphAPIStatus.Store(http.StatusCreated)
+	t.Run("scenarios is run", func(t *testing.T) {
+		graphAPIStatus.Store(http.StatusOK)
 
-		rec := request(t, srv, http.MethodPost, "/admin-api/v1/notes/proxy", `{"text":"hello"}`)
-		require.Equal(t, http.StatusCreated, rec.Code)
-
-		var resp struct {
-			ID int64 `json:"id"`
-		}
-		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-
-		var graphNoteID, text string
-
-		err := srv.pool.QueryRow(t.Context(), "SELECT graph_note_id, text FROM proxied_notes WHERE id = $1", resp.ID).Scan(&graphNoteID, &text)
-
-		require.NoError(t, err)
-		assert.Equal(t, "note-1", graphNoteID)
-		assert.Equal(t, "hello", text)
+		rec := request(t, srv, http.MethodPost, "/admin-api/v1/scenarios/fast_chain/run")
+		require.Equal(t, http.StatusAccepted, rec.Code)
 	})
 
-	t.Run("graph-api failure is not saved", func(t *testing.T) {
-		graphAPIStatus.Store(http.StatusServiceUnavailable)
+	t.Run("non exist scenario send not found", func(t *testing.T) {
+		graphAPIStatus.Store(http.StatusAccepted)
 
-		before := countNotes(t, srv)
-
-		rec := request(t, srv, http.MethodPost, "/admin-api/v1/notes/proxy", `{"text":"lost"}`)
-
-		assert.Equal(t, http.StatusBadGateway, rec.Code)
-		assert.Equal(t, before, countNotes(t, srv))
+		rec := request(t, srv, http.MethodPost, "/admin-api/v1/scenarios/nonexistent_scenario/run")
+		require.Equal(t, http.StatusNotFound, rec.Code)
 	})
 }
 
@@ -70,7 +48,6 @@ func startFakeGraphAPI(t *testing.T, status *atomic.Int32) string {
 	graph := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(int(status.Load()))
-		_, _ = io.WriteString(w, `{"id":"note-1","text":"hello","created_at":"2026-10-16T10:00:00Z"}`)
 	}))
 	t.Cleanup(graph.Close)
 
@@ -106,23 +83,14 @@ func startServer(t *testing.T, graphAPIURL string) *server {
 	return srv
 }
 
-func request(t *testing.T, srv *server, method, path, body string) *httptest.ResponseRecorder {
+func request(t *testing.T, srv *server, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
 	req.Header.Set("Content-Type", "application/json")
 
 	rec := httptest.NewRecorder()
 	srv.httpServer.Handler.ServeHTTP(rec, req)
 
 	return rec
-}
-
-func countNotes(t *testing.T, srv *server) int {
-	t.Helper()
-
-	var count int
-	require.NoError(t, srv.pool.QueryRow(t.Context(), "SELECT count(*) FROM proxied_notes").Scan(&count))
-
-	return count
 }
