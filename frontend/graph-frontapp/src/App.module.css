@@ -1,0 +1,13 @@
+.screen {
+  display: grid;
+  grid-template-columns: auto minmax(min(320px, 100vw), 1fr) auto;
+  height: 100dvh;
+  overflow-x: auto;
+}
+
+.graph {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--mantine-color-gray-0);
+}

@@ -1,85 +1,75 @@
 import { http, HttpResponse } from 'msw';
-import type { Note } from '@/api/client';
-import type { operations } from '@/api/v1';
+import type {
+  ErrorModel,
+  Group,
+  GroupGraph,
+  GroupListResponse,
+  GroupSolutionInput,
+  GroupSolutionResponse,
+} from '@/api/client';
+import { createGroupsDemo } from '@/mocks/groupsDemo';
+import { groupsPage } from '@/mocks/groupsPage';
 
-type ListNotesResponse =
-  operations['get-all-notes']['responses'][200]['content']['application/json'];
-type CreateNoteBody = operations['create-note']['requestBody']['content']['application/json'];
-type CreateNoteResponse =
-  operations['create-note']['responses'][201]['content']['application/json'];
-type CreateNoteError =
-  operations['create-note']['responses']['default']['content']['application/problem+json'];
+export function createHandlers() {
+  const demo = createGroupsDemo();
+  return [
+    http.get('*/api/v1/groups', ({ request }) =>
+      HttpResponse.json<GroupListResponse>(groupsPage(demo.getItems(), request))
+    ),
 
-const validationError = (message: string, location: string, value: unknown) =>
-  HttpResponse.json<CreateNoteError>(
-    {
-      type: 'about:blank',
-      title: 'Unprocessable Entity',
-      status: 422,
-      detail: 'validation failed',
-      errors: [{ message, location, value }],
-    },
-    { status: 422, headers: { 'Content-Type': 'application/problem+json' } }
-  );
+    http.patch<{ groupId: string }, GroupSolutionInput, GroupSolutionResponse | ErrorModel>(
+      '*/api/v1/groups/:groupId/solution',
+      async ({ params: { groupId }, request }) => {
+        const input = parseSolution(await request.json().catch(() => undefined));
+        if (!input)
+          return problem(400, 'Bad Request', 'a status and a decision comment are required');
+        const group = demo.getItem(groupId);
+        if (!group) return groupNotFound();
+        if (group.status !== 'new') return problem(409, 'Conflict', 'group already has a decision');
+        return HttpResponse.json<GroupSolutionResponse>(demo.saveSolution(group, input));
+      }
+    ),
 
-let inMemoryNotes: Note[] = [
-  {
-    id: 'note-1',
-    text: 'Тестовая операция: перевод со счета 123 на 456',
-    created_at: '2026-10-07T10:00:00.000Z',
-  },
-  {
-    id: 'note-2',
-    text: 'Вход с подозрительного IP 192.168.1.1',
-    created_at: '2026-10-07T10:05:00.000Z',
-  },
-];
+    http.get<{ groupId: string }, never, Group | ErrorModel>(
+      '*/api/v1/groups/:groupId',
+      ({ params }) => {
+        const group = demo.getGroup(params.groupId);
+        if (!group) return groupNotFound();
+        return HttpResponse.json<Group>(group);
+      }
+    ),
 
-export const resetMockNotes = () => {
-  inMemoryNotes = [
-    {
-      id: 'note-1',
-      text: 'Тестовая операция: перевод со счета 123 на 456',
-      created_at: '2026-10-07T10:00:00.000Z',
-    },
-    {
-      id: 'note-2',
-      text: 'Вход с подозрительного IP 192.168.1.1',
-      created_at: '2026-10-07T10:05:00.000Z',
-    },
+    http.get<{ groupId: string }, never, GroupGraph | ErrorModel>(
+      '*/api/v1/groups/:groupId/graph',
+      ({ params }) => {
+        const graph = demo.getGraph(params.groupId);
+        if (!graph) return groupNotFound();
+        return HttpResponse.json<GroupGraph>(graph);
+      }
+    ),
   ];
-};
+}
 
-export const handlers = [
-  http.get<never, never, ListNotesResponse>('*/api/v1/notes', () => {
-    return HttpResponse.json<ListNotesResponse>({ notes: inMemoryNotes }, { status: 200 });
-  }),
+function problem(status: number, title: string, detail: string) {
+  return HttpResponse.json<ErrorModel>(
+    { type: 'about:blank', title, status, detail },
+    { status, headers: { 'Content-Type': 'application/problem+json' } }
+  );
+}
 
-  http.post<never, CreateNoteBody, CreateNoteResponse | CreateNoteError>(
-    '*/api/v1/notes',
-    async ({ request }) => {
-      let body: Partial<CreateNoteBody> | null;
-      try {
-        body = (await request.json()) as Partial<CreateNoteBody> | null;
-      } catch {
-        return validationError('request body is required', 'body', null);
-      }
+const groupNotFound = () => problem(404, 'Not Found', 'group not found');
 
-      if (typeof body?.text !== 'string') {
-        return validationError('expected required property text to be present', 'body', body);
-      }
-      if (body.text.length < 1) {
-        return validationError('expected length >= 1', 'body.text', body.text);
-      }
-
-      const newNote: Note = {
-        id: crypto.randomUUID(),
-        text: body.text,
-        created_at: new Date().toISOString(),
-      };
-
-      inMemoryNotes.push(newNote);
-      return HttpResponse.json<CreateNoteResponse>(newNote, { status: 201 });
-    }
-  ),
-];
+function parseSolution(input: unknown): GroupSolutionInput | undefined {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !('status' in input) ||
+    (input.status !== 'approved' && input.status !== 'declined') ||
+    !('decision_comment' in input) ||
+    typeof input.decision_comment !== 'string' ||
+    !input.decision_comment.trim()
+  ) {
+    return undefined;
+  }
+  return { status: input.status, decision_comment: input.decision_comment };
+}
