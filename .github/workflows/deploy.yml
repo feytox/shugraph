@@ -291,7 +291,7 @@ jobs:
             done
           fi
           gh api "repos/{owner}/{repo}/deployments/$ID/statuses" -f state="$STATE" -f log_url="$RUN_URL" \
-            -f environment_url="http://$HOST/" > /dev/null
+            -f environment_url="https://$HOST/" > /dev/null
 
       - name: Summary
         env:
@@ -302,7 +302,7 @@ jobs:
           {
             echo "Задеплоено на \`$ENVIRONMENT\`: $(jq -r 'map(.name) | join(", ")' <<< "$SERVICES"), коммит \`$GITHUB_SHA\`"
             echo
-            echo "Адрес: http://$HOST/, IP ВМ: \`$IP\`"
+            echo "Адрес: https://$HOST/, IP ВМ: \`$IP\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Schedule autodown

@@ -12,7 +12,7 @@ spec:
       listeners:
         web:
           namespacePolicy:
-            from: All
+            from: Same
         websecure:
           port: 8443
           protocol: HTTPS
