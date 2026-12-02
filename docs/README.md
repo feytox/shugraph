@@ -52,6 +52,10 @@ make down  # остановить
 - Спринт 2: [план](plans/sprint-2.md), [кратко для экспертов](plans/sprint-2-for-experts.md)
 - Спринт 3: [план](plans/sprint-3.md), [кратко для экспертов](plans/sprint-3-for-experts.md)
 
+## Тест-планы
+
+- [plans/test-plan-scheme-1.md](plans/test-plan-scheme-1.md) - тест-план схемы 1: ручная проверка на prod
+
 ## Остальная документация
 
 - [definitions.md](definitions.md) - общий словарь проекта
