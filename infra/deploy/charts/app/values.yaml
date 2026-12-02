@@ -46,4 +46,4 @@ route:
   gateway:
     name: traefik-gateway
     namespace: kube-system
-    sectionName: web
+    sectionNames: [web, websecure]

@@ -35,3 +35,12 @@ Workflow `deploy` при выкладке на prod устанавливает �
    ```
 
 Для замены токена повтори эти шаги. После обновления Secret отзови старый токен в Cloudflare.
+
+## Порт 443 на ВМ
+
+При создании группы безопасности `shucluster-group` скрипт `create-vm.sh` открывает входящий TCP 443. В существующую группу правило нужно добавить один раз с профилем `yc`, у которого есть право править группу. Перезапуск ВМ не нужен.
+
+```bash
+yc vpc security-group update-rules shucluster-group \
+  --add-rule 'direction=ingress,port=443,protocol=tcp,v4-cidrs=[0.0.0.0/0]'
+```
