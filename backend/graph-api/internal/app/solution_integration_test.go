@@ -18,6 +18,8 @@ const (
 	solutionPath        = "/solution"
 	testResolvedStatus  = "approved"
 	testDecisionComment = "preset"
+	remoteUser          = "ivolzok"
+	remoteName          = "Ivan"
 )
 
 type solutionResponse struct {
@@ -31,16 +33,19 @@ type solutionResponse struct {
 func TestGroupSolution_Success(t *testing.T) {
 	tests := map[string]struct {
 		body            string
+		headers         map[string]string
 		expectedStatus  string
 		expectedComment string
 	}{
 		"approved": {
 			body:            `{"decision_comment": "Confirmed fraud", "status": "approved"}`,
+			headers:         map[string]string{"Remote-User": remoteUser, "Remote-Name": remoteName},
 			expectedStatus:  "approved",
 			expectedComment: "Confirmed fraud",
 		},
 		"declined": {
 			body:            `{"decision_comment": "False positive", "status": "declined"}`,
+			headers:         map[string]string{"Remote-User": remoteUser, "Remote-Name": remoteName},
 			expectedStatus:  "declined",
 			expectedComment: "False positive",
 		},
@@ -51,9 +56,9 @@ func TestGroupSolution_Success(t *testing.T) {
 			clearEventTables(t)
 			insertTestGroup(t)
 
-			before := time.Now().Add(-time.Second)
+			before := dbNow(t)
 
-			resp := patchSolution(t, testGroupID, tt.body)
+			resp := patchSolution(t, testGroupID, tt.body, tt.headers)
 			defer func() { _ = resp.Body.Close() }()
 
 			require.Equal(t, http.StatusOK, resp.StatusCode)
@@ -67,25 +72,30 @@ func TestGroupSolution_Success(t *testing.T) {
 			require.Equal(t, tt.expectedStatus, got.Status)
 			require.Equal(t, tt.expectedComment, got.Decision.Comment)
 			require.False(t, got.Decision.DecidedAt.IsZero(), "decided_at must not be zero")
-			require.WithinRange(t, got.Decision.DecidedAt, before, time.Now().Add(time.Second))
+			require.WithinRange(t, got.Decision.DecidedAt, before, dbNow(t))
 
 			var (
-				dbStatus    string
-				dbIsFrozen  bool
-				dbComment   string
-				dbDecidedAt time.Time
+				dbStatus         string
+				dbIsFrozen       bool
+				dbComment        string
+				dbDecidedAt      time.Time
+				dbDecidedByLogin string
+				dbDecidedByName  string
 			)
 
 			err = testPool.QueryRow(t.Context(),
-				`SELECT status, is_frozen, decision_comment, decided_at FROM groups WHERE id = $1`,
+				`SELECT status, is_frozen, decision_comment, decided_at, decided_by_login, decided_by_name
+				 FROM groups WHERE id = $1`,
 				testGroupID,
-			).Scan(&dbStatus, &dbIsFrozen, &dbComment, &dbDecidedAt)
+			).Scan(&dbStatus, &dbIsFrozen, &dbComment, &dbDecidedAt, &dbDecidedByLogin, &dbDecidedByName)
 			require.NoError(t, err)
 
 			require.Equal(t, tt.expectedStatus, dbStatus)
 			require.True(t, dbIsFrozen, "group must be frozen after solution")
 			require.Equal(t, tt.expectedComment, dbComment)
-			require.Equal(t, got.Decision.DecidedAt.Unix(), dbDecidedAt.Unix(),
+			require.Equal(t, remoteUser, dbDecidedByLogin)
+			require.Equal(t, remoteName, dbDecidedByName)
+			require.True(t, got.Decision.DecidedAt.Equal(dbDecidedAt),
 				"decided_at in DB must match response")
 		})
 	}
@@ -96,37 +106,56 @@ func TestGroupSolution_Error(t *testing.T) {
 		resolved       bool
 		requestGroupID string
 		body           string
-
+		headers        map[string]string
 		expectedStatus int
 	}{
 		"group not found": {
 			resolved:       false,
 			requestGroupID: "00000000-0000-0000-0000-000000000002",
 			body:           `{"decision_comment": "Q", "status": "approved"}`,
+			headers:        map[string]string{"Remote-User": remoteUser, "Remote-Name": remoteName},
 			expectedStatus: http.StatusNotFound,
 		},
 		"group already resolved": {
 			resolved:       true,
 			requestGroupID: testGroupID,
 			body:           `{"decision_comment": "Q", "status": "approved"}`,
+			headers:        map[string]string{"Remote-User": remoteUser, "Remote-Name": remoteName},
 			expectedStatus: http.StatusConflict,
 		},
 		"empty comment": {
 			resolved:       false,
 			requestGroupID: testGroupID,
 			body:           `{"decision_comment": "", "status": "approved"}`,
+			headers:        map[string]string{"Remote-User": remoteUser, "Remote-Name": remoteName},
 			expectedStatus: http.StatusUnprocessableEntity,
 		},
 		"wrong status": {
 			resolved:       false,
 			requestGroupID: testGroupID,
 			body:           `{"decision_comment": "Q", "status": "approve"}`,
+			headers:        map[string]string{"Remote-User": remoteUser, "Remote-Name": remoteName},
 			expectedStatus: http.StatusUnprocessableEntity,
 		},
 		"wrong ID": {
 			resolved:       false,
 			requestGroupID: "group-1",
 			body:           `{"decision_comment": "Q", "status": "approved"}`,
+			headers:        map[string]string{"Remote-User": remoteUser, "Remote-Name": remoteName},
+			expectedStatus: http.StatusUnprocessableEntity,
+		},
+		"without Remote-User header": {
+			resolved:       false,
+			requestGroupID: testGroupID,
+			body:           `{"decision_comment": "Q", "status": "approved"}`,
+			headers:        map[string]string{"Remote-Name": remoteName},
+			expectedStatus: http.StatusUnauthorized,
+		},
+		"without Remote-Name header": {
+			resolved:       false,
+			requestGroupID: testGroupID,
+			body:           `{"decision_comment": "Q", "status": "approved"}`,
+			headers:        map[string]string{"Remote-User": remoteUser},
 			expectedStatus: http.StatusUnprocessableEntity,
 		},
 	}
@@ -140,7 +169,7 @@ func TestGroupSolution_Error(t *testing.T) {
 				resolveGroupStatus(t)
 			}
 
-			resp := patchSolution(t, tt.requestGroupID, tt.body)
+			resp := patchSolution(t, tt.requestGroupID, tt.body, tt.headers)
 			defer func() { _ = resp.Body.Close() }()
 
 			require.Equal(t, tt.expectedStatus, resp.StatusCode)
@@ -171,7 +200,7 @@ func TestGroupSolution_Error(t *testing.T) {
 	}
 }
 
-func patchSolution(t *testing.T, groupID, body string) *http.Response {
+func patchSolution(t *testing.T, groupID, body string, headers map[string]string) *http.Response {
 	t.Helper()
 
 	path := serverURL + groupsPath + "/" + groupID + solutionPath
@@ -180,6 +209,10 @@ func patchSolution(t *testing.T, groupID, body string) *http.Response {
 	require.NoError(t, err)
 
 	req.Header.Set("Content-Type", "application/json")
+
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
 
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
@@ -222,8 +255,25 @@ func insertTestGroup(t *testing.T) {
 func resolveGroupStatus(t *testing.T) {
 	t.Helper()
 
-	query := `UPDATE groups SET status = $1, is_frozen = TRUE, decided_at = NOW(), decision_comment = $2 WHERE id = $3`
+	query := `UPDATE groups 
+				SET status = $1, 
+				    is_frozen = TRUE, 
+				    decided_at = NOW(), 
+				    decision_comment = $2,
+				    decided_by_name = $3,
+				    decided_by_login = $4
+				WHERE id = $5`
 
-	_, err := testPool.Exec(t.Context(), query, testResolvedStatus, testDecisionComment, testGroupID)
+	_, err := testPool.Exec(t.Context(), query, testResolvedStatus, testDecisionComment, remoteName, remoteUser, testGroupID)
 	require.NoError(t, err)
+}
+
+func dbNow(t *testing.T) time.Time {
+	t.Helper()
+
+	var now time.Time
+
+	require.NoError(t, testPool.QueryRow(t.Context(), `SELECT NOW()`).Scan(&now))
+
+	return now
 }
