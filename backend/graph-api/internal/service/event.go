@@ -12,6 +12,11 @@ type eventRepository interface {
 	SaveTransfer(ctx context.Context, event domain.TransferEvent) (created bool, err error)
 }
 
+type schemeDetector interface {
+	AfterLogin(ctx context.Context, event domain.LoginEvent) error
+	AfterTransfer(ctx context.Context, event domain.TransferEvent) error
+}
+
 type EventRepositories struct {
 	Events eventRepository
 	Groups groupAssemblyRepository
@@ -38,8 +43,10 @@ func (s *EventService) AcceptLogin(ctx context.Context, event domain.LoginEvent)
 			return nil
 		}
 
-		if err := s.farmDetector(r).afterLogin(ctx, event); err != nil {
-			return fmt.Errorf("assemble groups after login %s: %w", event.EventID, err)
+		for _, detector := range s.detectors(r) {
+			if err := detector.AfterLogin(ctx, event); err != nil {
+				return fmt.Errorf("assemble groups after login %s: %w", event.EventID, err)
+			}
 		}
 
 		return nil
@@ -66,8 +73,10 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 			return nil
 		}
 
-		if err := s.farmDetector(r).afterTransfer(ctx, event); err != nil {
-			return fmt.Errorf("assemble groups after transfer %s: %w", event.EventID, err)
+		for _, detector := range s.detectors(r) {
+			if err := detector.AfterTransfer(ctx, event); err != nil {
+				return fmt.Errorf("assemble groups after transfer %s: %w", event.EventID, err)
+			}
 		}
 
 		return nil
@@ -79,6 +88,8 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 	return created, nil
 }
 
-func (s *EventService) farmDetector(r EventRepositories) farmDetector {
-	return farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms}
+func (s *EventService) detectors(r EventRepositories) []schemeDetector {
+	return []schemeDetector{
+		farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms},
+	}
 }

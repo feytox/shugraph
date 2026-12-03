@@ -33,7 +33,7 @@ type farmDetector struct {
 	farms  farmRepository
 }
 
-func (a farmDetector) afterLogin(ctx context.Context, event domain.LoginEvent) error {
+func (a farmDetector) AfterLogin(ctx context.Context, event domain.LoginEvent) error {
 	if err := a.prepare(ctx, event.OccurredAt); err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func (a farmDetector) afterLogin(ctx context.Context, event domain.LoginEvent) e
 	return nil
 }
 
-func (a farmDetector) afterTransfer(ctx context.Context, event domain.TransferEvent) error {
+func (a farmDetector) AfterTransfer(ctx context.Context, event domain.TransferEvent) error {
 	if err := a.prepare(ctx, event.OccurredAt); err != nil {
 		return err
 	}
