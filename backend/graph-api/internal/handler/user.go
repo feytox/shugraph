@@ -45,9 +45,14 @@ func registerUser(api huma.API) {
 			}
 		}
 
+		name := i.RemoteName
+		if name == "" {
+			name = i.RemoteUser
+		}
+
 		out := &UserOutput{}
 		out.Body.Login = i.RemoteUser
-		out.Body.Name = i.RemoteName
+		out.Body.Name = name
 		out.Body.Groups = groups
 
 		return out, nil
