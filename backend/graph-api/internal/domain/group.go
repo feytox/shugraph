@@ -78,8 +78,9 @@ type Group struct {
 }
 
 type Decision struct {
-	Comment   string
-	DecidedAt time.Time
+	Comment        string
+	DecidedAt      time.Time
+	DecisionAuthor DecisionAuthor
 }
 
 type Account struct {
@@ -118,4 +119,15 @@ type GroupFilter struct {
 	Schemes []GroupScheme
 	After   *GroupCursor
 	Limit   int
+}
+
+type DecisionAuthor struct {
+	Login string
+	Name  string
+}
+
+type GroupSolution struct {
+	Status  GroupStatus
+	Comment string
+	Author  DecisionAuthor
 }

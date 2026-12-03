@@ -18,7 +18,7 @@ type groupRepository interface {
 	ListMembers(ctx context.Context, groupID uuid.UUID) ([]domain.Account, error)
 	ListLogins(ctx context.Context, groupID uuid.UUID) ([]domain.LoginEvent, error)
 	ListTransfers(ctx context.Context, groupID uuid.UUID) ([]domain.TransferEvent, error)
-	UpdateGroupSolution(ctx context.Context, groupID uuid.UUID, status domain.GroupStatus, comment string, name string, login string) (domain.Group, error)
+	UpdateGroupSolution(ctx context.Context, groupID uuid.UUID, solution domain.GroupSolution) (domain.Group, error)
 }
 
 type GroupSolutionRepositories struct {
@@ -105,7 +105,7 @@ func (s *GroupService) Get(ctx context.Context, id uuid.UUID) (GroupDetails, err
 	return details, nil
 }
 
-func (s *GroupService) Resolve(ctx context.Context, id uuid.UUID, status domain.GroupStatus, comment string, name string, login string) (domain.Group, error) {
+func (s *GroupService) Resolve(ctx context.Context, id uuid.UUID, solution domain.GroupSolution) (domain.Group, error) {
 	var resolvedGroup domain.Group
 
 	if err := s.transactor(ctx, func(r GroupSolutionRepositories) error {
@@ -123,7 +123,7 @@ func (s *GroupService) Resolve(ctx context.Context, id uuid.UUID, status domain.
 			return domain.ErrGroupResolved
 		}
 
-		resolvedGroup, err = r.Groups.UpdateGroupSolution(ctx, id, status, comment, name, login)
+		resolvedGroup, err = r.Groups.UpdateGroupSolution(ctx, id, solution)
 
 		return err
 	}); err != nil {

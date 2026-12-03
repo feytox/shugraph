@@ -25,8 +25,10 @@ const (
 type solutionResponse struct {
 	Status   string `json:"status"`
 	Decision struct {
-		Comment   string    `json:"comment"`
-		DecidedAt time.Time `json:"decided_at"`
+		Comment        string    `json:"comment"`
+		DecidedAt      time.Time `json:"decided_at"`
+		DecidedByLogin string    `json:"decided_by_login"`
+		DecidedByName  string    `json:"decided_by_name"`
 	} `json:"decision"`
 }
 
@@ -71,6 +73,8 @@ func TestGroupSolution_Success(t *testing.T) {
 
 			require.Equal(t, tt.expectedStatus, got.Status)
 			require.Equal(t, tt.expectedComment, got.Decision.Comment)
+			require.Equal(t, remoteUser, got.Decision.DecidedByLogin)
+			require.Equal(t, remoteName, got.Decision.DecidedByName)
 			require.False(t, got.Decision.DecidedAt.IsZero(), "decided_at must not be zero")
 			require.WithinRange(t, got.Decision.DecidedAt, before, dbNow(t))
 
