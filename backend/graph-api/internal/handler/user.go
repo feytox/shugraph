@@ -38,6 +38,7 @@ func registerUser(api huma.API) {
 		}
 
 		groups := make([]string, 0)
+
 		if i.RemoteGroups != "" {
 			for g := range strings.SplitSeq(i.RemoteGroups, ",") {
 				groups = append(groups, g)
@@ -51,5 +52,4 @@ func registerUser(api huma.API) {
 
 		return out, nil
 	})
-
 }
