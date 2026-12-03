@@ -27,13 +27,13 @@ type farmRepository interface {
 	GroupFacts(ctx context.Context, groupID uuid.UUID) (domain.FarmFacts, error)
 }
 
-type groupAssembly struct {
+type farmDetector struct {
 	rules  domain.GroupRules
 	groups groupAssemblyRepository
 	farms  farmRepository
 }
 
-func (a groupAssembly) afterLogin(ctx context.Context, event domain.LoginEvent) error {
+func (a farmDetector) afterLogin(ctx context.Context, event domain.LoginEvent) error {
 	if err := a.prepare(ctx, event.OccurredAt); err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func (a groupAssembly) afterLogin(ctx context.Context, event domain.LoginEvent) 
 	return nil
 }
 
-func (a groupAssembly) afterTransfer(ctx context.Context, event domain.TransferEvent) error {
+func (a farmDetector) afterTransfer(ctx context.Context, event domain.TransferEvent) error {
 	if err := a.prepare(ctx, event.OccurredAt); err != nil {
 		return err
 	}
@@ -64,7 +64,7 @@ func (a groupAssembly) afterTransfer(ctx context.Context, event domain.TransferE
 	return nil
 }
 
-func (a groupAssembly) prepare(ctx context.Context, eventAt time.Time) error {
+func (a farmDetector) prepare(ctx context.Context, eventAt time.Time) error {
 	if err := a.groups.LockAssembly(ctx); err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func (a groupAssembly) prepare(ctx context.Context, eventAt time.Time) error {
 	return a.groups.FreezeStale(ctx, eventAt.Add(-a.rules.Window))
 }
 
-func (a groupAssembly) assembleFarm(ctx context.Context, deviceID string, eventAt time.Time) error {
+func (a farmDetector) assembleFarm(ctx context.Context, deviceID string, eventAt time.Time) error {
 	around := domain.TimeWindow{Start: eventAt.Add(-a.rules.Window), End: eventAt.Add(a.rules.Window)}
 
 	logins, err := a.farms.ListLogins(ctx, deviceID, around)
@@ -112,7 +112,7 @@ func (a groupAssembly) assembleFarm(ctx context.Context, deviceID string, eventA
 	return a.groups.UpdateRisk(ctx, groupID, a.rules.Risk.ScoreFarm(stats, facts))
 }
 
-func (a groupAssembly) ensureFarmGroup(ctx context.Context, deviceID string, eventAt time.Time) (uuid.UUID, error) {
+func (a farmDetector) ensureFarmGroup(ctx context.Context, deviceID string, eventAt time.Time) (uuid.UUID, error) {
 	id, found, err := a.farms.FindOpenGroup(ctx, deviceID)
 	if err != nil || found {
 		return id, err

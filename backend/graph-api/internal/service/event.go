@@ -38,7 +38,7 @@ func (s *EventService) AcceptLogin(ctx context.Context, event domain.LoginEvent)
 			return nil
 		}
 
-		if err := s.assembly(r).afterLogin(ctx, event); err != nil {
+		if err := s.farmDetector(r).afterLogin(ctx, event); err != nil {
 			return fmt.Errorf("assemble groups after login %s: %w", event.EventID, err)
 		}
 
@@ -66,7 +66,7 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 			return nil
 		}
 
-		if err := s.assembly(r).afterTransfer(ctx, event); err != nil {
+		if err := s.farmDetector(r).afterTransfer(ctx, event); err != nil {
 			return fmt.Errorf("assemble groups after transfer %s: %w", event.EventID, err)
 		}
 
@@ -79,6 +79,6 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 	return created, nil
 }
 
-func (s *EventService) assembly(r EventRepositories) groupAssembly {
-	return groupAssembly{rules: s.rules, groups: r.Groups, farms: r.Farms}
+func (s *EventService) farmDetector(r EventRepositories) farmDetector {
+	return farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms}
 }
