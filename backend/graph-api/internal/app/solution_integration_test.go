@@ -3,6 +3,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -10,11 +11,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/require"
+
+	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
+	"github.com/feytox/shugraph/backend/graph-api/internal/repository"
+	"github.com/feytox/shugraph/backend/graph-api/internal/service"
 )
 
 const (
 	testGroupID         = "00000000-0000-0000-0000-000000000001"
+	testRingGroupID     = "00000000-0000-0000-0000-000000000002"
 	solutionPath        = "/solution"
 	testResolvedStatus  = "approved"
 	testDecisionComment = "preset"
@@ -49,7 +58,7 @@ func TestGroupSolution_Success(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			clearEventTables(t)
-			insertTestGroup(t)
+			insertTestGroup(t, testGroupID, domain.GroupSchemeFarm)
 
 			before := time.Now().Add(-time.Second)
 
@@ -89,6 +98,40 @@ func TestGroupSolution_Success(t *testing.T) {
 				"decided_at in DB must match response")
 		})
 	}
+}
+
+func TestGroupSolution_UsesGroupSchemeLock(t *testing.T) {
+	clearEventTables(t)
+	insertTestGroup(t, testGroupID, domain.GroupSchemeFarm)
+	insertTestGroup(t, testRingGroupID, domain.GroupSchemeRing)
+
+	ctx := t.Context()
+	assemblyTx, err := testPool.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = assemblyTx.Rollback(ctx) }()
+	require.NoError(t, repository.NewPgGroupAssemblyRepository(assemblyTx).LockAssembly(ctx, domain.GroupSchemeFarm))
+
+	solutionTx := func(ctx context.Context, resolve func(service.GroupSolutionRepositories) error) error {
+		return pgx.BeginFunc(ctx, testPool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '250ms'"); err != nil {
+				return err
+			}
+			return resolve(solutionRepositories(tx))
+		})
+	}
+	groups := service.NewGroupService(nil, nil, solutionTx)
+
+	_, err = groups.Resolve(ctx, uuid.MustParse(testRingGroupID), domain.GroupStatusApproved, "ring decision")
+	require.NoError(t, err, "the farm lock must leave the ring available")
+
+	_, err = groups.Resolve(ctx, uuid.MustParse(testGroupID), domain.GroupStatusApproved, "farm decision")
+	var pgErr *pgconn.PgError
+	require.ErrorAs(t, err, &pgErr)
+	require.Equal(t, "55P03", pgErr.Code, "the farm decision must wait for the assembly lock")
+
+	require.NoError(t, assemblyTx.Commit(ctx))
+	_, err = groups.Resolve(ctx, uuid.MustParse(testGroupID), domain.GroupStatusApproved, "farm decision")
+	require.NoError(t, err)
 }
 
 func TestGroupSolution_Error(t *testing.T) {
@@ -134,7 +177,7 @@ func TestGroupSolution_Error(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			clearEventTables(t)
-			insertTestGroup(t)
+			insertTestGroup(t, testGroupID, domain.GroupSchemeFarm)
 
 			if tt.resolved {
 				resolveGroupStatus(t)
@@ -187,7 +230,7 @@ func patchSolution(t *testing.T, groupID, body string) *http.Response {
 	return resp
 }
 
-func insertTestGroup(t *testing.T) {
+func insertTestGroup(t *testing.T, groupID string, scheme domain.GroupScheme) {
 	t.Helper()
 
 	query := `
@@ -204,7 +247,7 @@ func insertTestGroup(t *testing.T) {
 		    risk_level
 		) VALUES (
 			$1,
-			'farm',
+			$2,
 			'new',
 			50,
 			'{}'::jsonb,
@@ -215,7 +258,7 @@ func insertTestGroup(t *testing.T) {
 			'medium'
 		)
 	`
-	_, err := testPool.Exec(t.Context(), query, testGroupID)
+	_, err := testPool.Exec(t.Context(), query, groupID, string(scheme))
 	require.NoError(t, err)
 }
 

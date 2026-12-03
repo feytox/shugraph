@@ -15,6 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 	"github.com/feytox/shugraph/backend/graph-api/internal/handler"
 )
 
@@ -125,6 +126,20 @@ func TestGroups_FarmGrowsUntilFrozen(t *testing.T) {
 	putLogins(t, "dev-farm", 3+24*60+2, "e")
 	require.Len(t, storedGroups(t), 1)
 	require.Equal(t, farmRisk(75, "high", 20, 5, 0), onlyGroup(t).Risk)
+}
+
+func TestGroups_FarmFreezesOnlyFarmGroups(t *testing.T) {
+	clearEventTables(t)
+	insertTestGroup(t, testGroupID, domain.GroupSchemeFarm)
+	insertTestGroup(t, testRingGroupID, domain.GroupSchemeRing)
+
+	putLogins(t, "dev-other", 0, "x")
+
+	frozen := make(map[string]bool)
+	for _, group := range storedGroups(t) {
+		frozen[group.Scheme] = group.IsFrozen
+	}
+	require.Equal(t, map[string]bool{"farm": true, "ring": false}, frozen)
 }
 
 func TestGroups_FarmRiskGrowsWhenCollectorAppears(t *testing.T) {

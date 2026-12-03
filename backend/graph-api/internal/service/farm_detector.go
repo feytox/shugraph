@@ -11,8 +11,8 @@ import (
 )
 
 type groupAssemblyRepository interface {
-	LockAssembly(ctx context.Context) error
-	FreezeStale(ctx context.Context, staleBefore time.Time) error
+	groupAssemblyLocker
+	FreezeStale(ctx context.Context, scheme domain.GroupScheme, staleBefore time.Time) error
 	Create(ctx context.Context, group domain.Group) error
 	AddEvidence(ctx context.Context, groupID uuid.UUID, evidence domain.GroupEvidence) error
 	RefreshStats(ctx context.Context, groupID uuid.UUID) (domain.GroupStats, error)
@@ -65,11 +65,12 @@ func (a farmDetector) AfterTransfer(ctx context.Context, event domain.TransferEv
 }
 
 func (a farmDetector) prepare(ctx context.Context, eventAt time.Time) error {
-	if err := a.groups.LockAssembly(ctx); err != nil {
+	const scheme = domain.GroupSchemeFarm
+	if err := a.groups.LockAssembly(ctx, scheme); err != nil {
 		return err
 	}
 
-	return a.groups.FreezeStale(ctx, eventAt.Add(-a.rules.Window))
+	return a.groups.FreezeStale(ctx, scheme, eventAt.Add(-a.rules.Window))
 }
 
 func (a farmDetector) assembleFarm(ctx context.Context, deviceID string, eventAt time.Time) error {

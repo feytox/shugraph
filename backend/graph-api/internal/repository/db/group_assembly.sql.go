@@ -48,11 +48,17 @@ const freezeStaleGroups = `-- name: FreezeStaleGroups :exec
 UPDATE groups
 SET is_frozen = TRUE
 WHERE NOT is_frozen
-  AND last_event_at < $1
+  AND scheme = $1
+  AND last_event_at < $2
 `
 
-func (q *Queries) FreezeStaleGroups(ctx context.Context, staleBefore time.Time) error {
-	_, err := q.db.Exec(ctx, freezeStaleGroups, staleBefore)
+type FreezeStaleGroupsParams struct {
+	Scheme      string    `db:"scheme"`
+	StaleBefore time.Time `db:"stale_before"`
+}
+
+func (q *Queries) FreezeStaleGroups(ctx context.Context, arg FreezeStaleGroupsParams) error {
+	_, err := q.db.Exec(ctx, freezeStaleGroups, arg.Scheme, arg.StaleBefore)
 	return err
 }
 

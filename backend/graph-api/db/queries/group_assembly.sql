@@ -5,6 +5,7 @@ SELECT pg_advisory_xact_lock(sqlc.arg(lock_key)::bigint);
 UPDATE groups
 SET is_frozen = TRUE
 WHERE NOT is_frozen
+  AND scheme = sqlc.arg(scheme)
   AND last_event_at < sqlc.arg(stale_before);
 
 -- name: InsertGroup :exec

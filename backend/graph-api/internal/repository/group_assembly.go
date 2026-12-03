@@ -13,8 +13,6 @@ import (
 	"github.com/feytox/shugraph/backend/graph-api/internal/repository/db"
 )
 
-const groupAssemblyLockKey int64 = 1
-
 type PgGroupAssemblyRepository struct {
 	queries *db.Queries
 }
@@ -23,17 +21,34 @@ func NewPgGroupAssemblyRepository(tx pgx.Tx) *PgGroupAssemblyRepository {
 	return &PgGroupAssemblyRepository{queries: db.New(tx)}
 }
 
-func (p *PgGroupAssemblyRepository) LockAssembly(ctx context.Context) error {
-	if err := p.queries.LockGroupAssembly(ctx, groupAssemblyLockKey); err != nil {
-		return fmt.Errorf("lock group assembly: %w", err)
+func (p *PgGroupAssemblyRepository) LockAssembly(ctx context.Context, scheme domain.GroupScheme) error {
+	var lockKey int64
+	switch scheme {
+	case domain.GroupSchemeFarm:
+		lockKey = 1
+	case domain.GroupSchemeAddress:
+		lockKey = 2
+	case domain.GroupSchemeChain:
+		lockKey = 3
+	case domain.GroupSchemeRing:
+		lockKey = 4
+	default:
+		return fmt.Errorf("unknown group scheme %q", scheme)
+	}
+
+	if err := p.queries.LockGroupAssembly(ctx, lockKey); err != nil {
+		return fmt.Errorf("lock group assembly for %s: %w", scheme, err)
 	}
 
 	return nil
 }
 
-func (p *PgGroupAssemblyRepository) FreezeStale(ctx context.Context, staleBefore time.Time) error {
-	if err := p.queries.FreezeStaleGroups(ctx, staleBefore); err != nil {
-		return fmt.Errorf("freeze stale groups: %w", err)
+func (p *PgGroupAssemblyRepository) FreezeStale(ctx context.Context, scheme domain.GroupScheme, staleBefore time.Time) error {
+	if err := p.queries.FreezeStaleGroups(ctx, db.FreezeStaleGroupsParams{
+		Scheme:      string(scheme),
+		StaleBefore: staleBefore,
+	}); err != nil {
+		return fmt.Errorf("freeze stale %s groups: %w", scheme, err)
 	}
 
 	return nil
