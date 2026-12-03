@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"time"
@@ -23,6 +24,7 @@ func NewPgGroupAssemblyRepository(tx pgx.Tx) *PgGroupAssemblyRepository {
 
 func (p *PgGroupAssemblyRepository) LockAssembly(ctx context.Context, scheme domain.GroupScheme) error {
 	var lockKey int64
+
 	switch scheme {
 	case domain.GroupSchemeFarm:
 		lockKey = 1
@@ -111,20 +113,26 @@ func (p *PgGroupAssemblyRepository) RefreshStats(ctx context.Context, groupID uu
 	}, nil
 }
 
-func (p *PgGroupAssemblyRepository) UpdateRisk(ctx context.Context, groupID uuid.UUID, risk domain.Risk) error {
+func (p *PgGroupAssemblyRepository) UpdateRiskAndFeatures(ctx context.Context, groupID uuid.UUID, risk domain.Risk, features domain.SchemeFeatures) error {
 	score, err := toInt4(risk.Score)
 	if err != nil {
 		return fmt.Errorf("update group risk score: %w", err)
 	}
 
-	err = p.queries.UpdateGroupRisk(ctx, db.UpdateGroupRiskParams{
+	encodedFeatures, err := json.Marshal(features)
+	if err != nil {
+		return fmt.Errorf("encode group features: %w", err)
+	}
+
+	err = p.queries.UpdateGroupRiskAndFeatures(ctx, db.UpdateGroupRiskAndFeaturesParams{
 		GroupID:   groupID,
 		RiskScore: score,
 		RiskParts: risk.Parts,
 		RiskLevel: string(risk.Level),
+		Features:  encodedFeatures,
 	})
 	if err != nil {
-		return fmt.Errorf("update group risk: %w", err)
+		return fmt.Errorf("update group risk and features: %w", err)
 	}
 
 	return nil

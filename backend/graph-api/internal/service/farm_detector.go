@@ -16,7 +16,7 @@ type groupAssemblyRepository interface {
 	Create(ctx context.Context, group domain.Group) error
 	AddEvidence(ctx context.Context, groupID uuid.UUID, evidence domain.GroupEvidence) error
 	RefreshStats(ctx context.Context, groupID uuid.UUID) (domain.GroupStats, error)
-	UpdateRisk(ctx context.Context, groupID uuid.UUID, risk domain.Risk) error
+	UpdateRiskAndFeatures(ctx context.Context, groupID uuid.UUID, risk domain.Risk, features domain.SchemeFeatures) error
 }
 
 type farmRepository interface {
@@ -110,7 +110,10 @@ func (a farmDetector) assembleFarm(ctx context.Context, deviceID string, eventAt
 		return err
 	}
 
-	return a.groups.UpdateRisk(ctx, groupID, a.rules.Risk.ScoreFarm(stats, facts))
+	risk := a.rules.Risk.ScoreFarm(stats, facts)
+	features := domain.SchemeFeatures{Farm: &domain.FarmFeatures{ClientsCount: facts.ClientsCount}}
+
+	return a.groups.UpdateRiskAndFeatures(ctx, groupID, risk, features)
 }
 
 func (a farmDetector) ensureFarmGroup(ctx context.Context, deviceID string, eventAt time.Time) (uuid.UUID, error) {

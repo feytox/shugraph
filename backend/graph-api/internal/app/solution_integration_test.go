@@ -108,7 +108,9 @@ func TestGroupSolution_UsesGroupSchemeLock(t *testing.T) {
 	ctx := t.Context()
 	assemblyTx, err := testPool.Begin(ctx)
 	require.NoError(t, err)
+
 	defer func() { _ = assemblyTx.Rollback(ctx) }()
+
 	require.NoError(t, repository.NewPgGroupAssemblyRepository(assemblyTx).LockAssembly(ctx, domain.GroupSchemeFarm))
 
 	solutionTx := func(ctx context.Context, resolve func(service.GroupSolutionRepositories) error) error {
@@ -116,6 +118,7 @@ func TestGroupSolution_UsesGroupSchemeLock(t *testing.T) {
 			if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '250ms'"); err != nil {
 				return err
 			}
+
 			return resolve(solutionRepositories(tx))
 		})
 	}
@@ -125,6 +128,7 @@ func TestGroupSolution_UsesGroupSchemeLock(t *testing.T) {
 	require.NoError(t, err, "the farm lock must leave the ring available")
 
 	_, err = groups.Resolve(ctx, uuid.MustParse(testGroupID), domain.GroupStatusApproved, "farm decision")
+
 	var pgErr *pgconn.PgError
 	require.ErrorAs(t, err, &pgErr)
 	require.Equal(t, "55P03", pgErr.Code, "the farm decision must wait for the assembly lock")

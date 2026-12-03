@@ -120,6 +120,19 @@ func TestGroups_FarmGrowsUntilFrozen(t *testing.T) {
 	require.Equal(t, []string{"acc-a", "acc-b", "acc-c", "acc-d"}, onlyGroup(t).Members)
 	require.Equal(t, farmRisk(75, "high", 20, 5, 0), onlyGroup(t).Risk)
 
+	var (
+		groupID        string
+		storedFeatures []byte
+	)
+	require.NoError(t, testPool.QueryRow(t.Context(), "SELECT id::text, features FROM groups").Scan(&groupID, &storedFeatures))
+	require.JSONEq(t, `{"farm":{"clients_count":4}}`, string(storedFeatures))
+
+	var card handler.Group
+	require.Equal(t, http.StatusOK, getJSON(t, groupsPath+"/"+groupID, &card))
+	require.Equal(t, &domain.FarmFeatures{ClientsCount: 4}, card.Features.Farm)
+	require.NotNil(t, card.RiskParts.Farm)
+	require.Equal(t, 5, card.RiskParts.Farm.Clients)
+
 	putLogins(t, "dev-other", 3+24*60+1, "x")
 	require.True(t, onlyGroup(t).IsFrozen)
 
@@ -139,6 +152,7 @@ func TestGroups_FarmFreezesOnlyFarmGroups(t *testing.T) {
 	for _, group := range storedGroups(t) {
 		frozen[group.Scheme] = group.IsFrozen
 	}
+
 	require.Equal(t, map[string]bool{"farm": true, "ring": false}, frozen)
 }
 

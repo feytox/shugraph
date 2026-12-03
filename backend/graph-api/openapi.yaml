@@ -13,6 +13,23 @@ components:
         - id
         - client_id
       type: object
+    AddressFeatures:
+      additionalProperties: false
+      properties:
+        burst_minutes:
+          format: int64
+          type: integer
+        clients_count:
+          format: int64
+          type: integer
+        devices_count:
+          format: int64
+          type: integer
+      required:
+        - clients_count
+        - devices_count
+        - burst_minutes
+      type: object
     AddressScheme:
       additionalProperties: false
       properties:
@@ -49,6 +66,19 @@ components:
             - "null"
       required:
         - notes
+      type: object
+    ChainFeatures:
+      additionalProperties: false
+      properties:
+        hops_count:
+          format: int64
+          type: integer
+        preserved_percent:
+          format: int64
+          type: integer
+      required:
+        - hops_count
+        - preserved_percent
       type: object
     ChainScheme:
       additionalProperties: false
@@ -145,6 +175,15 @@ components:
           format: uri
           type: string
       type: object
+    FarmFeatures:
+      additionalProperties: false
+      properties:
+        clients_count:
+          format: int64
+          type: integer
+      required:
+        - clients_count
+      type: object
     FarmScheme:
       additionalProperties: false
       properties:
@@ -173,6 +212,14 @@ components:
           format: int64
           minimum: 0
           type: integer
+        address:
+          $ref: "#/components/schemas/AddressFeatures"
+        chain:
+          $ref: "#/components/schemas/ChainFeatures"
+        farm:
+          $ref: "#/components/schemas/FarmFeatures"
+        ring:
+          $ref: "#/components/schemas/RingFeatures"
         span_minutes:
           description: Elapsed whole minutes between first and last evidence events.
           format: int64
@@ -532,6 +579,19 @@ components:
         - id
         - source
         - target
+      type: object
+    RingFeatures:
+      additionalProperties: false
+      properties:
+        preserved_percent:
+          format: int64
+          type: integer
+        rounds_count:
+          format: int64
+          type: integer
+      required:
+        - rounds_count
+        - preserved_percent
       type: object
     RingScheme:
       additionalProperties: false
