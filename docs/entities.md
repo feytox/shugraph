@@ -40,6 +40,7 @@ erDiagram
         enum status
         integer risk_score
         jsonb risk_parts
+        jsonb features
         timestamp detected_at
         timestamp first_event_at
         timestamp last_event_at
