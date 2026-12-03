@@ -10,14 +10,14 @@
   - [ci.md](rfc/01-zeroth-rfc/ci.md) - сборка, площадки и деплой
 - [data-flow.md](data-flow.md) - путь события от сценария до решения аналитика
 
-## API (Swagger)
+## API
 
-- [graph-api/openapi.yaml](../backend/graph-api/openapi.yaml) - спека graph-api, [открыть в Swagger Editor](https://editor.swagger.io/?url=https://raw.githubusercontent.com/feytox/shugraph/main/backend/graph-api/openapi.yaml)
-- [graph-admin-api/openapi.yaml](../backend/graph-admin-api/openapi.yaml) - спека graph-admin-api, [открыть в Swagger Editor](https://editor.swagger.io/?url=https://raw.githubusercontent.com/feytox/shugraph/main/backend/graph-admin-api/openapi.yaml)
+- graph-api: [интерактивная документация API](https://editor.swagger.io/?url=https://raw.githubusercontent.com/feytox/shugraph/main/backend/graph-api/openapi.yaml), [спека openapi.yaml](../backend/graph-api/openapi.yaml)
+- graph-admin-api: [интерактивная документация API](https://editor.swagger.io/?url=https://raw.githubusercontent.com/feytox/shugraph/main/backend/graph-admin-api/openapi.yaml), [спека openapi.yaml](../backend/graph-admin-api/openapi.yaml)
 
 Спеки генерируются из кода: `make openapi` в папке сервиса. Клиент graph-api в graph-admin-api тоже генерируется из спеки, руками не пишется.
 
-После `make up` Swagger UI доступен локально: http://localhost:8080/docs для graph-api и http://localhost:8081/docs для graph-admin-api.
+После `make up` интерактивная документация API доступна локально: http://localhost:8080/docs для graph-api и http://localhost:8081/docs для graph-admin-api.
 
 ## Схема БД
 
@@ -26,19 +26,7 @@
 
 ## Запуск локально
 
-Нужны Docker и `make`:
-
-```bash
-make up    # поднять Postgres, оба API и фронт
-make logs  # смотреть логи
-make down  # остановить
-```
-
-- Фронт аналитика: http://localhost:3000
-- graph-api: http://localhost:8080
-- graph-admin-api: http://localhost:8081
-
-Порты и пароли меняются в `.env` (шаблон `.env.example`). Подробнее: [ci.md](rfc/01-zeroth-rfc/ci.md#локальный-запуск), [README](../README.md#запуск-локально).
+Команды запуска, порты и пример сценария: [README](../README.md#запуск-локально). Устройство окружения: [ci.md](rfc/01-zeroth-rfc/ci.md#локальный-запуск).
 
 ## Деплой
 
