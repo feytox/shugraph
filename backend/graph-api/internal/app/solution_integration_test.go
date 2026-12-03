@@ -155,13 +155,6 @@ func TestGroupSolution_Error(t *testing.T) {
 			headers:        map[string]string{"Remote-Name": remoteName},
 			expectedStatus: http.StatusUnauthorized,
 		},
-		"without Remote-Name header": {
-			resolved:       false,
-			requestGroupID: testGroupID,
-			body:           `{"decision_comment": "Q", "status": "approved"}`,
-			headers:        map[string]string{"Remote-User": remoteUser},
-			expectedStatus: http.StatusUnprocessableEntity,
-		},
 	}
 
 	for name, tt := range tests {

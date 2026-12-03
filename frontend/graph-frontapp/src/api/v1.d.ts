@@ -775,8 +775,8 @@ export interface operations {
     "resolve-group": {
         parameters: {
             query?: never;
-            header: {
-                "Remote-Name": string;
+            header?: {
+                "Remote-Name"?: string;
                 "Remote-User"?: string;
             };
             path: {

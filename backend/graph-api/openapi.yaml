@@ -954,7 +954,6 @@ paths:
             type: string
         - in: header
           name: Remote-Name
-          required: true
           schema:
             type: string
         - in: header
