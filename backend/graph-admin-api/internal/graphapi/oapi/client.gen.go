@@ -575,7 +575,7 @@ type ListGroupsParamsStatus string
 
 // ResolveGroupParams defines parameters for ResolveGroup.
 type ResolveGroupParams struct {
-	RemoteName string  `json:"Remote-Name"`
+	RemoteName *string `json:"Remote-Name,omitempty"`
 	RemoteUser *string `json:"Remote-User,omitempty"`
 }
 
@@ -1291,14 +1291,16 @@ func NewResolveGroupRequestWithBody(server string, groupId openapi_types.UUID, p
 
 	if params != nil {
 
-		var headerParam0 string
+		if params.RemoteName != nil {
+			var headerParam0 string
 
-		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Remote-Name", params.RemoteName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return nil, err
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Remote-Name", *params.RemoteName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-Name", headerParam0)
 		}
-
-		req.Header.Set("Remote-Name", headerParam0)
 
 		if params.RemoteUser != nil {
 			var headerParam1 string
