@@ -1,3 +1,5 @@
+//go:build integration
+
 package app
 
 import (
@@ -8,24 +10,14 @@ import (
 	"testing"
 
 	"github.com/caarlos0/env/v11"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/config"
-	pgdb "github.com/feytox/shugraph/backend/graph-admin-api/internal/postgres"
 )
 
 func TestRunScenarioIntegration(t *testing.T) {
 	graphAPIStatus := &atomic.Int32{}
 	srv := startServer(t, startFakeGraphAPI(t, graphAPIStatus))
-
-	t.Run("readyz", func(t *testing.T) {
-		rec := request(t, srv, http.MethodGet, "/readyz")
-
-		assert.Equal(t, http.StatusOK, rec.Code)
-	})
 
 	t.Run("scenarios is run", func(t *testing.T) {
 		graphAPIStatus.Store(http.StatusOK)
@@ -57,28 +49,15 @@ func startFakeGraphAPI(t *testing.T, status *atomic.Int32) string {
 func startServer(t *testing.T, graphAPIURL string) *server {
 	t.Helper()
 
-	ctx := t.Context()
-
-	pg, err := postgres.Run(ctx, "postgres:18-alpine", postgres.BasicWaitStrategies())
-	testcontainers.CleanupContainer(t, pg)
-	require.NoError(t, err)
-
-	databaseURL, err := pg.ConnectionString(ctx, "sslmode=disable")
-	require.NoError(t, err)
-
 	cfg, err := env.ParseAsWithOptions[config.Serve](env.Options{Environment: map[string]string{
-		"DATABASE_URL":  databaseURL,
 		"GRAPH_API_URL": graphAPIURL,
 	}})
 	require.NoError(t, err)
 
 	log := slog.New(slog.DiscardHandler)
 
-	srv, err := newServer(ctx, cfg, log)
+	srv, err := newServer(cfg, log)
 	require.NoError(t, err)
-	t.Cleanup(srv.close)
-
-	require.NoError(t, pgdb.Migrate(ctx, srv.pool, log))
 
 	return srv
 }

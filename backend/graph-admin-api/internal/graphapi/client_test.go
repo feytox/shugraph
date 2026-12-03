@@ -41,6 +41,7 @@ func TestLoginEvent(t *testing.T) {
 	ctx := context.WithValue(t.Context(), middleware.RequestIDKey, "req-1")
 
 	var payload oapi.LoginPayload
+
 	err := json.Unmarshal([]byte(loginJSON), &payload)
 	require.NoError(t, err)
 
@@ -61,6 +62,7 @@ func TestLoginEventGraphAPIUnavailable(t *testing.T) {
 			t.Cleanup(graph.Close)
 
 			var payload oapi.LoginPayload
+
 			err := json.Unmarshal([]byte(loginJSON), &payload)
 			require.NoError(t, err)
 
