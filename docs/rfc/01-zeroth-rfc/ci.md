@@ -25,7 +25,7 @@
 У stage-площадки своя чистая база, поэтому экспериментальные миграции не мешают другим веткам. Число площадок ограничено: при превышении деплой падает и показывает список существующих.
 
 - **Адреса**: prod на `shugraph.feytox.ru`, stage на `pr-<номер>.shugraph.feytox.ru`, например `pr-42.shugraph.feytox.ru`. Домен на Cloudflare (только DNS), две A-записи: `shugraph` и wildcard `*.shugraph`. IP ВМ меняется при каждом запуске, поэтому при включении обновляем обе.
-- **HTTPS**: на первом спринте только HTTP. Потом cert-manager с wildcard-сертификатом от Let's Encrypt через DNS-01 в Cloudflare.
+- **HTTPS**. cert-manager выпускает сертификат Let's Encrypt для prod и всех PR-площадок через DNS-01 в Cloudflare. Traefik перенаправляет HTTP на HTTPS. [Настройка сертификата](../../../infra/deploy/docs/https.md).
 - **Фронты**: статика в nginx внутри кластера, на одном хосте с API, поэтому CORS не нужен. Позже prod-фронт, возможно, перенесём в Object Storage.
 - **Postgres**: StatefulSet в каждом namespace, внутри по базе на сервис (см. [backend.md](backend.md)). Данные лежат на диске ВМ и переживают выключение.
 
