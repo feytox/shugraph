@@ -18,6 +18,7 @@ SG_ID=$(yc vpc security-group get --name shucluster-group --format json 2> /dev/
   --network-name default \
   --rule "direction=ingress,port=22,protocol=tcp,v4-cidrs=[0.0.0.0/0]" \
   --rule "direction=ingress,port=80,protocol=tcp,v4-cidrs=[0.0.0.0/0]" \
+  --rule "direction=ingress,port=443,protocol=tcp,v4-cidrs=[0.0.0.0/0]" \
   --rule "direction=egress,port=any,protocol=any,v4-cidrs=[0.0.0.0/0]" \
   --format json | jq -r .id)
 
