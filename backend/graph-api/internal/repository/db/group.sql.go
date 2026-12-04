@@ -14,7 +14,7 @@ import (
 )
 
 const getGroup = `-- name: GetGroup :one
-SELECT id, scheme, status, risk_score, risk_parts, detected_at, first_event_at, last_event_at, accounts_count, total_amount, is_frozen, decision_comment, decided_at, risk_level
+SELECT id, scheme, status, risk_score, risk_parts, detected_at, first_event_at, last_event_at, accounts_count, total_amount, is_frozen, decision_comment, decided_at, risk_level, decided_by_login, decided_by_name
 FROM groups
 WHERE id = $1
 `
@@ -37,6 +37,8 @@ func (q *Queries) GetGroup(ctx context.Context, id uuid.UUID) (Group, error) {
 		&i.DecisionComment,
 		&i.DecidedAt,
 		&i.RiskLevel,
+		&i.DecidedByLogin,
+		&i.DecidedByName,
 	)
 	return i, err
 }
@@ -175,19 +177,29 @@ UPDATE groups
 SET is_frozen = TRUE,
     status = $1,
     decision_comment = $2,
+    decided_by_name = $3,
+    decided_by_login = $4,
     decided_at = NOW()
-WHERE id = $3 AND status = 'new'
-RETURNING id, scheme, status, risk_score, risk_parts, detected_at, first_event_at, last_event_at, accounts_count, total_amount, is_frozen, decision_comment, decided_at, risk_level
+WHERE id = $5 AND status = 'new'
+RETURNING id, scheme, status, risk_score, risk_parts, detected_at, first_event_at, last_event_at, accounts_count, total_amount, is_frozen, decision_comment, decided_at, risk_level, decided_by_login, decided_by_name
 `
 
 type UpdateGroupSolutionParams struct {
 	Status          string      `db:"status"`
 	DecisionComment pgtype.Text `db:"decision_comment"`
+	Name            pgtype.Text `db:"name"`
+	Login           pgtype.Text `db:"login"`
 	GroupID         uuid.UUID   `db:"group_id"`
 }
 
 func (q *Queries) UpdateGroupSolution(ctx context.Context, arg UpdateGroupSolutionParams) (Group, error) {
-	row := q.db.QueryRow(ctx, updateGroupSolution, arg.Status, arg.DecisionComment, arg.GroupID)
+	row := q.db.QueryRow(ctx, updateGroupSolution,
+		arg.Status,
+		arg.DecisionComment,
+		arg.Name,
+		arg.Login,
+		arg.GroupID,
+	)
 	var i Group
 	err := row.Scan(
 		&i.ID,
@@ -204,6 +216,8 @@ func (q *Queries) UpdateGroupSolution(ctx context.Context, arg UpdateGroupSoluti
 		&i.DecisionComment,
 		&i.DecidedAt,
 		&i.RiskLevel,
+		&i.DecidedByLogin,
+		&i.DecidedByName,
 	)
 	return i, err
 }

@@ -45,6 +45,8 @@ type Group struct {
 	DecisionComment pgtype.Text        `db:"decision_comment"`
 	DecidedAt       pgtype.Timestamptz `db:"decided_at"`
 	RiskLevel       string             `db:"risk_level"`
+	DecidedByLogin  pgtype.Text        `db:"decided_by_login"`
+	DecidedByName   pgtype.Text        `db:"decided_by_name"`
 }
 
 type GroupEvent struct {
