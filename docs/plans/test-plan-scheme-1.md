@@ -1,6 +1,6 @@
 # Тест-план: схема «ферма»
 
-Проверки ручные, на prod: http://shugraph.feytox.ru/ · Swagger: http://shugraph.feytox.ru/admin-api/docs.
+Ручные проверки на [prod](https://shugraph.feytox.ru/). [Swagger](https://shugraph.feytox.ru/admin-api/docs).
 
 Сценарии запускаем из Swagger graph-admin-api (`POST /admin-api/v1/scenarios/{id}/run?delay_s=0`). У сценариев фиксированные `event_id`: повторный запуск на грязной БД новых групп не создаст. Для чистого прогона нужна очистка БД (Ф13 пока не в UI).
 

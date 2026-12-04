@@ -123,6 +123,15 @@ services:
         condition: service_healthy
       graph-admin-api:
         condition: service_healthy
+      graph-admin-frontapp:
+        condition: service_started
+    restart: unless-stopped
+
+  graph-admin-frontapp:
+    build:
+      context: ./frontend
+      dockerfile: graph-admin-frontapp/Dockerfile
+    image: shugraph-graph-admin-frontapp:local
     restart: unless-stopped
 
 volumes:
