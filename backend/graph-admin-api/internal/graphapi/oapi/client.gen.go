@@ -237,6 +237,13 @@ type Account struct {
 	Id       string `json:"id"`
 }
 
+// AddressFeatures defines model for AddressFeatures.
+type AddressFeatures struct {
+	BurstMinutes int64 `json:"burst_minutes"`
+	ClientsCount int64 `json:"clients_count"`
+	DevicesCount int64 `json:"devices_count"`
+}
+
 // AddressScheme defines model for AddressScheme.
 type AddressScheme struct {
 	Burst   int64 `json:"burst"`
@@ -249,6 +256,12 @@ type AddressScheme struct {
 // AllNoteOutputBody defines model for AllNoteOutputBody.
 type AllNoteOutputBody struct {
 	Notes *[]Note `json:"notes"`
+}
+
+// ChainFeatures defines model for ChainFeatures.
+type ChainFeatures struct {
+	HopsCount        int64 `json:"hops_count"`
+	PreservedPercent int64 `json:"preserved_percent"`
 }
 
 // ChainScheme defines model for ChainScheme.
@@ -314,6 +327,11 @@ type ErrorModel struct {
 	Type *string `json:"type,omitempty"`
 }
 
+// FarmFeatures defines model for FarmFeatures.
+type FarmFeatures struct {
+	ClientsCount int64 `json:"clients_count"`
+}
+
 // FarmScheme defines model for FarmScheme.
 type FarmScheme struct {
 	Clients   int64 `json:"clients"`
@@ -324,7 +342,11 @@ type FarmScheme struct {
 
 // Feature defines model for Feature.
 type Feature struct {
-	AccountsCount int64 `json:"accounts_count"`
+	AccountsCount int64            `json:"accounts_count"`
+	Address       *AddressFeatures `json:"address,omitempty"`
+	Chain         *ChainFeatures   `json:"chain,omitempty"`
+	Farm          *FarmFeatures    `json:"farm,omitempty"`
+	Ring          *RingFeatures    `json:"ring,omitempty"`
 
 	// SpanMinutes Elapsed whole minutes between first and last evidence events.
 	SpanMinutes int64 `json:"span_minutes"`
@@ -482,6 +504,12 @@ type OwnershipEdge struct {
 	Id     string `json:"id"`
 	Source string `json:"source"`
 	Target string `json:"target"`
+}
+
+// RingFeatures defines model for RingFeatures.
+type RingFeatures struct {
+	PreservedPercent int64 `json:"preserved_percent"`
+	RoundsCount      int64 `json:"rounds_count"`
 }
 
 // RingScheme defines model for RingScheme.
