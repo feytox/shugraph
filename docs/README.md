@@ -2,6 +2,7 @@
 
 ## Оглавление
 
+- [workflow.md](workflow.md) - цикл задачи в YouTrack и правила проверок перед ревью и мержем
 - [definitions.md](definitions.md) - общий словарь проекта
 - [tz.md](tz.md) - техническое задание
 - [entities.md](entities.md) - сущности и модель данных
@@ -28,3 +29,4 @@ RFC:
 Планы спринтов:
 
 - [plans/sprint-2.md](plans/sprint-2.md) - план спринта 2
+- [plans/test-plan-scheme-1.md](plans/test-plan-scheme-1.md) - тест-план схемы 1: ручная проверка на prod

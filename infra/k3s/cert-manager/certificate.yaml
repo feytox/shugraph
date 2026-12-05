@@ -1,0 +1,30 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt-dns
+  namespace: kube-system
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-dns-account
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cert-manager-cloudflare
+              key: api-token
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: shugraph
+  namespace: kube-system
+spec:
+  secretName: shugraph-tls
+  issuerRef:
+    name: letsencrypt-dns
+    kind: Issuer
+  dnsNames:
+    - shugraph.feytox.ru
+    - "*.shugraph.feytox.ru"

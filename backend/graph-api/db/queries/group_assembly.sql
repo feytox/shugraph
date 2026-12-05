@@ -5,6 +5,7 @@ SELECT pg_advisory_xact_lock(sqlc.arg(lock_key)::bigint);
 UPDATE groups
 SET is_frozen = TRUE
 WHERE NOT is_frozen
+  AND scheme = sqlc.arg(scheme)
   AND last_event_at < sqlc.arg(stale_before);
 
 -- name: InsertGroup :exec
@@ -42,9 +43,10 @@ FROM (
 WHERE g.id = sqlc.arg(group_id)
 RETURNING g.first_event_at, g.last_event_at, g.accounts_count, g.total_amount;
 
--- name: UpdateGroupRisk :exec
+-- name: UpdateGroupRiskAndFeatures :exec
 UPDATE groups
 SET risk_score = sqlc.arg(risk_score),
     risk_parts = sqlc.arg(risk_parts),
-    risk_level = sqlc.arg(risk_level)
+    risk_level = sqlc.arg(risk_level),
+    features = sqlc.arg(features)
 WHERE id = sqlc.arg(group_id);
