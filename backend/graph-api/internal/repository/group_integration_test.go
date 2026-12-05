@@ -110,6 +110,7 @@ func requireGroup4(t *testing.T, got domain.Group) {
 		Scheme:        domain.GroupSchemeRing,
 		Status:        domain.GroupStatusDeclined,
 		RiskScore:     40,
+		Features:      []byte("{}"),
 		RiskLevel:     domain.RiskLevelLow,
 		DetectedAt:    detectedAt,
 		FirstEventAt:  detectedAt.Add(-10 * time.Minute),

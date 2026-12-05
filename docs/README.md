@@ -46,6 +46,7 @@
 
 ## Остальная документация
 
+- [workflow.md](workflow.md) - цикл задачи в YouTrack и правила проверок перед ревью и мержем
 - [definitions.md](definitions.md) - общий словарь проекта
 - [tz.md](tz.md) - техническое задание
 - [features.md](features.md) - фичи продукта

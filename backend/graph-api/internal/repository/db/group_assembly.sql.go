@@ -48,11 +48,17 @@ const freezeStaleGroups = `-- name: FreezeStaleGroups :exec
 UPDATE groups
 SET is_frozen = TRUE
 WHERE NOT is_frozen
-  AND last_event_at < $1
+  AND scheme = $1
+  AND last_event_at < $2
 `
 
-func (q *Queries) FreezeStaleGroups(ctx context.Context, staleBefore time.Time) error {
-	_, err := q.db.Exec(ctx, freezeStaleGroups, staleBefore)
+type FreezeStaleGroupsParams struct {
+	Scheme      string    `db:"scheme"`
+	StaleBefore time.Time `db:"stale_before"`
+}
+
+func (q *Queries) FreezeStaleGroups(ctx context.Context, arg FreezeStaleGroupsParams) error {
+	_, err := q.db.Exec(ctx, freezeStaleGroups, arg.Scheme, arg.StaleBefore)
 	return err
 }
 
@@ -138,26 +144,29 @@ func (q *Queries) RefreshGroupStats(ctx context.Context, groupID uuid.UUID) (Ref
 	return i, err
 }
 
-const updateGroupRisk = `-- name: UpdateGroupRisk :exec
+const updateGroupRiskAndFeatures = `-- name: UpdateGroupRiskAndFeatures :exec
 UPDATE groups
 SET risk_score = $1,
     risk_parts = $2,
-    risk_level = $3
-WHERE id = $4
+    risk_level = $3,
+    features = $4
+WHERE id = $5
 `
 
-type UpdateGroupRiskParams struct {
+type UpdateGroupRiskAndFeaturesParams struct {
 	RiskScore int32     `db:"risk_score"`
 	RiskParts []byte    `db:"risk_parts"`
 	RiskLevel string    `db:"risk_level"`
+	Features  []byte    `db:"features"`
 	GroupID   uuid.UUID `db:"group_id"`
 }
 
-func (q *Queries) UpdateGroupRisk(ctx context.Context, arg UpdateGroupRiskParams) error {
-	_, err := q.db.Exec(ctx, updateGroupRisk,
+func (q *Queries) UpdateGroupRiskAndFeatures(ctx context.Context, arg UpdateGroupRiskAndFeaturesParams) error {
+	_, err := q.db.Exec(ctx, updateGroupRiskAndFeatures,
 		arg.RiskScore,
 		arg.RiskParts,
 		arg.RiskLevel,
+		arg.Features,
 		arg.GroupID,
 	)
 	return err

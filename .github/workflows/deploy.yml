@@ -17,6 +17,9 @@ on:
       graph-frontapp:
         type: boolean
         default: true
+      graph-admin-frontapp:
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -79,7 +82,8 @@ jobs:
           all=$(jq -nc '[
             {name: "graph-api", context: "backend/graph-api", dockerfile: "backend/graph-api/Dockerfile"},
             {name: "graph-admin-api", context: "backend/graph-admin-api", dockerfile: "backend/graph-admin-api/Dockerfile"},
-            {name: "graph-frontapp", context: "frontend", dockerfile: "frontend/graph-frontapp/Dockerfile"}
+            {name: "graph-frontapp", context: "frontend", dockerfile: "frontend/graph-frontapp/Dockerfile"},
+            {name: "graph-admin-frontapp", context: "frontend", dockerfile: "frontend/graph-admin-frontapp/Dockerfile"}
           ]')
           services=$(jq -c --argjson in "$INPUTS" --argjson new "$NEW" 'map(select($new or $in[.name] == true))' <<< "$all")
           if [[ $services == "[]" ]]; then
@@ -172,7 +176,7 @@ jobs:
     concurrency:
       group: vm
       queue: max
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
       VM_ID: ${{ vars.VM_ID }}
       NAMESPACE: ${{ needs.plan.outputs.namespace }}
@@ -246,7 +250,19 @@ jobs:
           cloudflare-zone-id: ${{ vars.CLOUDFLARE_ZONE_ID }}
           domain: ${{ vars.DOMAIN }}
 
+      - name: Install cert-manager
+        if: inputs.environment == 'prod'
+        run: helmfile -f infra/k3s/cert-manager/helmfile.yaml sync
+
+      - name: Apply TLS certificate
+        if: inputs.environment == 'prod'
+        run: |
+          kubectl -n kube-system get secret cert-manager-cloudflare -o name
+          kubectl apply -f infra/k3s/cert-manager/certificate.yaml
+          kubectl -n kube-system wait certificate/shugraph --for=condition=Ready --timeout=5m
+
       - name: Apply cluster config
+        if: inputs.environment == 'prod'
         run: kubectl apply -f infra/k3s/
 
       - name: Deploy
@@ -279,7 +295,7 @@ jobs:
             done
           fi
           gh api "repos/{owner}/{repo}/deployments/$ID/statuses" -f state="$STATE" -f log_url="$RUN_URL" \
-            -f environment_url="http://$HOST/" > /dev/null
+            -f environment_url="https://$HOST/" > /dev/null
 
       - name: Summary
         env:
@@ -290,7 +306,7 @@ jobs:
           {
             echo "Задеплоено на \`$ENVIRONMENT\`: $(jq -r 'map(.name) | join(", ")' <<< "$SERVICES"), коммит \`$GITHUB_SHA\`"
             echo
-            echo "Адрес: http://$HOST/, IP ВМ: \`$IP\`"
+            echo "Адрес: https://$HOST/, IP ВМ: \`$IP\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Schedule autodown
