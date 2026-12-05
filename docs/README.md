@@ -30,7 +30,8 @@
 
 ## Деплой
 
-- [infra/deploy/README.md](../infra/deploy/README.md) - площадки, workflow `deploy`, stage-площадки, миграции и пароли Postgres
+- [infra/deploy/README.md](../infra/deploy/README.md) - входная страница документации по деплою: площадки, workflow `deploy`, stage-площадки, миграции и пароли Postgres
+- [Сертификат HTTPS](../infra/deploy/docs/https.md) - настройка сертификата для prod и stage
 - [infra/vm/README.md](../infra/vm/README.md) - ВМ в Яндекс Облаке
 - prod: https://shugraph.feytox.ru
 

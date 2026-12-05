@@ -11,6 +11,7 @@ make down  # остановить
 ```
 
 - Фронт аналитика: http://localhost:3000
+- Админка: http://localhost:3000/admin/ (пока каркас)
 - graph-api: http://localhost:8080
 - graph-admin-api: http://localhost:8081
 
