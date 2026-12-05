@@ -1,14 +1,57 @@
 # Документация
 
-## Оглавление
+Всё, что нужно для знакомства с проектом и сдачи: архитектура, API, схема БД, запуск и деплой. Остальные документы - ниже.
+
+## Архитектура
+
+- [RFC 01: нулевой RFC](rfc/01-zeroth-rfc/README.md) - общая схема системы, цели и границы спринтов
+  - [backend.md](rfc/01-zeroth-rfc/backend.md) - стек и устройство graph-api и graph-admin-api, хранение данных
+  - [frontend.md](rfc/01-zeroth-rfc/frontend.md) - стек и устройство фронтендов
+  - [ci.md](rfc/01-zeroth-rfc/ci.md) - сборка, площадки и деплой
+- [data-flow.md](data-flow.md) - путь события от сценария до решения аналитика
+
+## API
+
+- graph-api: [интерактивная документация API](https://editor.swagger.io/?url=https://raw.githubusercontent.com/feytox/shugraph/main/backend/graph-api/openapi.yaml), [спека openapi.yaml](../backend/graph-api/openapi.yaml)
+- graph-admin-api: [интерактивная документация API](https://editor.swagger.io/?url=https://raw.githubusercontent.com/feytox/shugraph/main/backend/graph-admin-api/openapi.yaml), [спека openapi.yaml](../backend/graph-admin-api/openapi.yaml)
+
+Спеки генерируются из кода: `make openapi` в папке сервиса. Клиент graph-api в graph-admin-api тоже генерируется из спеки, руками не пишется.
+
+После `make up` интерактивная документация API доступна локально: http://localhost:8080/docs для graph-api и http://localhost:8081/docs для graph-admin-api.
+
+## Схема БД
+
+- [entities.md](entities.md) - сущности и модель данных
+- Миграции: [graph-api](../backend/graph-api/db/migrations/), [graph-admin-api](../backend/graph-admin-api/db/migrations/)
+
+## Запуск локально
+
+Команды запуска, порты и пример сценария: [README](../README.md#запуск-локально). Устройство окружения: [ci.md](rfc/01-zeroth-rfc/ci.md#локальный-запуск).
+
+## Деплой
+
+- [infra/deploy/README.md](../infra/deploy/README.md) - входная страница документации по деплою: площадки, workflow `deploy`, stage-площадки, миграции и пароли Postgres
+- [Сертификат HTTPS](../infra/deploy/docs/https.md) - настройка сертификата для prod и stage
+- [infra/vm/README.md](../infra/vm/README.md) - ВМ в Яндекс Облаке
+- prod: https://shugraph.feytox.ru
+
+## Цели спринтов
+
+- Спринт 1: [цели первого спринта](rfc/01-zeroth-rfc/README.md#цели-первого-спринта)
+- Спринт 2: [план](plans/sprint-2.md), [кратко для экспертов](plans/sprint-2-for-experts.md)
+- Спринт 3: [план](plans/sprint-3.md), [кратко для экспертов](plans/sprint-3-for-experts.md)
+
+## Тест-планы
+
+- [plans/test-plan-scheme-1.md](plans/test-plan-scheme-1.md) - тест-план схемы 1: ручная проверка на prod
+
+## Остальная документация
 
 - [workflow.md](workflow.md) - цикл задачи в YouTrack и правила проверок перед ревью и мержем
 - [definitions.md](definitions.md) - общий словарь проекта
 - [tz.md](tz.md) - техническое задание
-- [entities.md](entities.md) - сущности и модель данных
 - [features.md](features.md) - фичи продукта
 - [input-events.md](input-events.md) - входные события сценариев
-- [data-flow.md](data-flow.md) - поток данных от события до решения аналитика
 - [schemes/README.md](schemes/README.md) - мошеннические схемы и правила их обнаружения (SRD)
   - [schemes/device-farm.md](schemes/device-farm.md) - схема 1: одно устройство на толпу
   - [schemes/shared-address.md](schemes/shared-address.md) - схема 2: один адрес на толпу
@@ -21,12 +64,3 @@
   - [cards/shared-address.md](cards/shared-address.md) - схема 2: один адрес на толпу
   - [cards/fast-chain.md](cards/fast-chain.md) - схема 3: быстрая цепочка
   - [cards/ring.md](cards/ring.md) - схема 4: кольцо
-
-RFC:
-
-- [RFC 01: нулевой RFC](rfc/01-zeroth-rfc/README.md)
-
-Планы спринтов:
-
-- [plans/sprint-2.md](plans/sprint-2.md) - план спринта 2
-- [plans/test-plan-scheme-1.md](plans/test-plan-scheme-1.md) - тест-план схемы 1: ручная проверка на prod
