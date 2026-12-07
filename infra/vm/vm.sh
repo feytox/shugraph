@@ -2,7 +2,7 @@
 # Включает и выключает ВМ с k3s.
 #   up    запускает ВМ, ждёт готовности k3s и печатает IP
 #   down  останавливает ВМ
-# Нужны yc с ролью compute.operator на ВМ и jq, для up ещё ssh.
+# Нужны yc с ролью compute.editor на ВМ и jq, для up ещё ssh.
 # VM_ID: ID ВМ. Если не задан, скрипт берёт переменную VM_ID окружения vm на GitHub через gh.
 # SSH_KEY: ключ для up, по умолчанию ~/.ssh/shugraph-ci.
 set -euo pipefail
@@ -43,7 +43,29 @@ stop() {
   wait_status STOPPED
 }
 
-address() { vm | jq -r '.network_interfaces[0].primary_v4_address.one_to_one_nat.address'; }
+address() { vm | jq -r '.network_interfaces[0].primary_v4_address.one_to_one_nat.address // empty'; }
+
+wait_address() {
+  local want=$1 ip
+  for _ in $(seq 30); do
+    ip=$(address)
+    if [[ $want == empty && -z $ip ]] || [[ $want == present && -n $ip ]]; then
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Публичный IP не стал $want за минуту" >&2
+  return 1
+}
+
+reissue_nat() {
+  if [[ -n $(address) ]]; then
+    yc compute instance remove-one-to-one-nat --id "$VM_ID" --network-interface-index 0 --async > /dev/null || true
+    wait_address empty
+  fi
+  yc compute instance add-one-to-one-nat --id "$VM_ID" --network-interface-index 0 --nat-ip-version ipv4 --async > /dev/null || true
+  wait_address present
+}
 
 sshd_stable() {
   local ok=0 deadline=$((SECONDS + SSHD_WAIT))
@@ -87,15 +109,17 @@ up() {
   local ip reissue
   for reissue in $(seq 0 "$MAX_REISSUES"); do
     ip=$(address)
+    if [[ -z $ip ]]; then
+      reissue_nat
+      ip=$(address)
+    fi
     sshd_stable "$ip" && break
     if (( reissue == MAX_REISSUES )); then
-      echo "SSH на ВМ недоступен после $MAX_REISSUES перезапусков, последний IP $ip" >&2
+      echo "SSH на ВМ недоступен после $MAX_REISSUES смен адреса, последний IP $ip" >&2
       return 1
     fi
-    echo "$(date -u +%T) IP $ip недоступен: sshd не ответил $SSHD_CHECKS раз подряд за $SSHD_WAIT с, перезапускаю ВМ" >&2
-    stop
-    start
-    wait_status RUNNING
+    echo "$(date -u +%T) IP $ip недоступен: sshd не ответил $SSHD_CHECKS раз подряд за $SSHD_WAIT с, меняю NAT" >&2
+    reissue_nat
   done
 
   wait_k3s "$ip"
