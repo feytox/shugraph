@@ -61,10 +61,11 @@ yc vpc subnet create --name default-ru-central1-e --zone ru-central1-e --network
    ```bash
    ./create-vm.sh
    ```
-3. Создать сервисный аккаунт для CI с правом управлять этой ВМ (запуск, остановка и смена NAT):
+3. Создать сервисный аккаунт для CI с правом управлять этой ВМ (запуск, остановка и смена NAT) и её публичным IP:
    ```bash
    yc iam service-account create --name shugraph-ci
    yc compute instance add-access-binding --name shucluster-vm --role compute.editor --service-account-name shugraph-ci
+   yc resource-manager folder add-access-binding --id "$(yc config get folder-id)" --role vpc.publicAdmin --service-account-name shugraph-ci
    yc iam key create --service-account-name shugraph-ci --output key.json > /dev/null
    ```
 4. Положить ключи в секреты окружения `vm`, ID ВМ в его переменную `VM_ID` и удалить `key.json`. Это может сделать только владелец репозитория, секреты обычным коллабораторам недоступны:

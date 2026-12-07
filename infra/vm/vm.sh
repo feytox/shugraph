@@ -2,7 +2,7 @@
 # Включает и выключает ВМ с k3s.
 #   up    запускает ВМ, ждёт готовности k3s и печатает IP
 #   down  останавливает ВМ
-# Нужны yc с ролью compute.editor на ВМ и jq, для up ещё ssh.
+# Нужны yc с ролями compute.editor на ВМ и vpc.publicAdmin на каталог, jq и ssh для up.
 # VM_ID: ID ВМ. Если не задан, скрипт берёт переменную VM_ID окружения vm на GitHub через gh.
 # SSH_KEY: ключ для up, по умолчанию ~/.ssh/shugraph-ci.
 set -euo pipefail
