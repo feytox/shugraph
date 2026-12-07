@@ -81,18 +81,18 @@ sshd_stable() {
 }
 
 wait_k3s() {
-  local ip=$1 err rc
+  local ip=$1 out rc
   local ssh=(timeout 30 ssh -i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10
     -o ServerAliveInterval=5 -o ServerAliveCountMax=2 "$SSH_USER@$ip")
   for _ in $(seq 30); do
     rc=0
-    err=$("${ssh[@]}" 'sudo k3s kubectl wait --for=condition=Ready node --all --timeout=10s' 2>&1) || rc=$?
+    out=$("${ssh[@]}" 'sudo k3s kubectl wait --for=condition=Ready node --all --timeout=10s && sudo k3s kubectl get nodes' 2>&1) || rc=$?
     if (( rc == 0 )); then
-      "${ssh[@]}" 'sudo k3s kubectl get nodes'
+      printf '%s\n' "$out"
       return 0
     fi
-    (( rc == 124 )) && err="команда на ВМ не завершилась за 30 секунд"
-    echo "$(date -u +%T) k3s на $ip не готов: ${err##*$'\n'}" >&2
+    (( rc == 124 )) && out="команда на ВМ не завершилась за 30 секунд"
+    echo "$(date -u +%T) k3s на $ip не готов: ${out##*$'\n'}" >&2
     sleep 10
   done
   echo "k3s не стал Ready за 10 минут" >&2
