@@ -48,6 +48,9 @@ erDiagram
         boolean is_frozen
         string? decision_comment
         timestamp? decided_at
+        string? decided_by_login
+        string? decided_by_name
+        
     }
     GROUP_MEMBERS {
         uuid group_id PK, FK
