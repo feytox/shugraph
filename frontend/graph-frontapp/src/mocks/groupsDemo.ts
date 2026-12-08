@@ -8,6 +8,10 @@ dayjs.extend(utc);
 const evolvingGroupNumber = 25;
 const evolvingStartAmount = 12345;
 const evolvingTransferAmount = 10000;
+const demoDecisionAuthor = {
+  decided_by_login: 'analyst',
+  decided_by_name: 'Аналитик',
+} as const;
 const generatedGroupId = (number: number) =>
   `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 
@@ -124,9 +128,13 @@ export function createGroupsDemo() {
       return item && findMockGroup(item)?.graph;
     },
     saveSolution(item: GroupItem, input: GroupSolutionInput): GroupSolutionResponse {
-      const solution = {
+      const solution: GroupSolutionResponse = {
         status: input.status,
-        decision: { comment: input.decision_comment, decided_at: dayjs.utc().toISOString() },
+        decision: {
+          comment: input.decision_comment,
+          decided_at: dayjs.utc().toISOString(),
+          ...demoDecisionAuthor,
+        },
       };
       decisions.set(item.id, { item: { ...item, status: solution.status }, solution });
       return solution;
