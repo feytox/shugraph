@@ -20,6 +20,14 @@ on:
       graph-admin-frontapp:
         type: boolean
         default: true
+      update-authelia:
+        description: Обновить Authelia (stage)
+        type: boolean
+        default: false
+      update-cert-manager:
+        description: Обновить cert-manager (stage)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -251,11 +259,11 @@ jobs:
           domain: ${{ vars.DOMAIN }}
 
       - name: Install cert-manager
-        if: inputs.environment == 'prod'
+        if: inputs.environment == 'prod' || inputs.update-cert-manager
         run: helmfile -f infra/k3s/cert-manager/helmfile.yaml sync
 
       - name: Apply TLS certificate
-        if: inputs.environment == 'prod'
+        if: inputs.environment == 'prod' || inputs.update-cert-manager
         run: |
           kubectl -n kube-system get secret cert-manager-cloudflare -o name
           kubectl apply -f infra/k3s/cert-manager/certificate.yaml
@@ -266,17 +274,11 @@ jobs:
         run: kubectl apply -f infra/k3s/
 
       - name: Install Authelia
+        if: inputs.environment == 'prod' || inputs.update-authelia
         env:
           DOMAIN: ${{ vars.DOMAIN }}
-          ENVIRONMENT: ${{ inputs.environment }}
           AUTHELIA_USERS: ${{ secrets.AUTHELIA_USERS }}
         run: |
-          if [[ $ENVIRONMENT == stage ]]; then
-            installed=$(helm list -n authelia --deployed --filter '^authelia$' --short)
-            if [[ -n $installed ]]; then
-              exit 0
-            fi
-          fi
           if [[ -z "$AUTHELIA_USERS" ]]; then
             echo "::error::Set AUTHELIA_USERS in the vm environment"
             exit 1
