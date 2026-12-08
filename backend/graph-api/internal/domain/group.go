@@ -17,6 +17,15 @@ const (
 	GroupSchemeRing    GroupScheme = "ring"
 )
 
+func AllGroupSchemes() []GroupScheme {
+	return []GroupScheme{
+		GroupSchemeFarm,
+		GroupSchemeAddress,
+		GroupSchemeChain,
+		GroupSchemeRing,
+	}
+}
+
 type GroupRules struct {
 	Window time.Duration
 	Farm   FarmRules

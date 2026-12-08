@@ -29,14 +29,5 @@ DELETE FROM groups;
 -- name: DeleteAllEvents :execrows
 DELETE FROM events;
 
--- name: DeleteAllAccounts :exec
-DELETE FROM accounts;
-
--- name: DeleteAllClients :exec
-DELETE FROM clients;
-
--- name: DeleteAllDevices :exec
-DELETE FROM devices;
-
--- name: DeleteAllNetworkAddresses :exec
-DELETE FROM network_addresses;
+-- name: TruncateGraphEntities :exec
+TRUNCATE accounts, clients, devices, network_addresses CASCADE;

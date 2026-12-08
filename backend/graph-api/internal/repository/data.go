@@ -57,20 +57,8 @@ func (p *PgDataRepository) Reset(ctx context.Context) (domain.DataCleanupResult,
 		return domain.DataCleanupResult{}, fmt.Errorf("delete all events: %w", err)
 	}
 
-	if err := p.queries.DeleteAllAccounts(ctx); err != nil {
-		return domain.DataCleanupResult{}, fmt.Errorf("delete all accounts: %w", err)
-	}
-
-	if err := p.queries.DeleteAllClients(ctx); err != nil {
-		return domain.DataCleanupResult{}, fmt.Errorf("delete all clients: %w", err)
-	}
-
-	if err := p.queries.DeleteAllDevices(ctx); err != nil {
-		return domain.DataCleanupResult{}, fmt.Errorf("delete all devices: %w", err)
-	}
-
-	if err := p.queries.DeleteAllNetworkAddresses(ctx); err != nil {
-		return domain.DataCleanupResult{}, fmt.Errorf("delete all network addresses: %w", err)
+	if err := p.queries.TruncateGraphEntities(ctx); err != nil {
+		return domain.DataCleanupResult{}, fmt.Errorf("truncate graph entities: %w", err)
 	}
 
 	return domain.DataCleanupResult{

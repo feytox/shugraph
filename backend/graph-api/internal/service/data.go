@@ -7,13 +7,6 @@ import (
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 )
 
-var allSchemes = []domain.GroupScheme{
-	domain.GroupSchemeFarm,
-	domain.GroupSchemeAddress,
-	domain.GroupSchemeChain,
-	domain.GroupSchemeRing,
-}
-
 type dataRepository interface {
 	Cleanup(ctx context.Context, period domain.CleanupPeriod) (domain.DataCleanupResult, error)
 	Reset(ctx context.Context) (domain.DataCleanupResult, error)
@@ -88,7 +81,7 @@ func lockAllForDataMutation(ctx context.Context, locker dataLocker) error {
 		return fmt.Errorf("lock ingestion exclusively: %w", err)
 	}
 
-	for _, scheme := range allSchemes {
+	for _, scheme := range domain.AllGroupSchemes() {
 		if err := locker.LockAssembly(ctx, scheme); err != nil {
 			return fmt.Errorf("lock scheme %s: %w", scheme, err)
 		}
