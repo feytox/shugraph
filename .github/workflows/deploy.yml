@@ -265,6 +265,34 @@ jobs:
         if: inputs.environment == 'prod'
         run: kubectl apply -f infra/k3s/
 
+      - name: Install Authelia
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          AUTHELIA_USERS: ${{ secrets.AUTHELIA_USERS }}
+        run: |
+          if [[ $ENVIRONMENT == stage ]]; then
+            installed=$(helm list -n authelia --deployed --filter '^authelia$' --short)
+            if [[ -n $installed ]]; then
+              exit 0
+            fi
+          fi
+          if [[ -z "$AUTHELIA_USERS" ]]; then
+            echo "::error::Set AUTHELIA_USERS in the vm environment"
+            exit 1
+          fi
+
+          kubectl create namespace authelia --dry-run=client -o yaml |
+            kubectl apply --server-side -f -
+
+          kubectl create secret generic authelia-users \
+            --namespace authelia \
+            --from-file=users.yml=/dev/stdin \
+            --dry-run=client -o yaml <<< "$AUTHELIA_USERS" |
+            kubectl apply --server-side -f -
+
+          helmfile -f infra/k3s/authelia/helmfile.yaml.gotmpl sync
+
       - name: Deploy
         working-directory: infra/deploy
         env:
