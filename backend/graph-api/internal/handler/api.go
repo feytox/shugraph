@@ -24,6 +24,7 @@ type Deps struct {
 	Notes    NoteService
 	Events   EventService
 	Groups   GroupService
+	Data     DataService
 	Database Pinger
 	Log      *slog.Logger
 }
@@ -51,6 +52,7 @@ func registerAPI(router chi.Router, deps Deps) huma.API {
 
 	registerEvents(api, &eventHandlers{events: deps.Events, log: deps.Log})
 	registerGroups(api, &groupHandlers{groups: deps.Groups, log: deps.Log})
+	registerAdminData(api, &dataHandlers{data: deps.Data, log: deps.Log})
 
 	return api
 }

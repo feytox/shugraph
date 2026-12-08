@@ -106,6 +106,24 @@ func (q *Queries) LockGroupAssembly(ctx context.Context, lockKey int64) error {
 	return err
 }
 
+const lockIngestionExclusive = `-- name: LockIngestionExclusive :exec
+SELECT pg_advisory_xact_lock(0)
+`
+
+func (q *Queries) LockIngestionExclusive(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockIngestionExclusive)
+	return err
+}
+
+const lockIngestionShared = `-- name: LockIngestionShared :exec
+SELECT pg_advisory_xact_lock_shared(0)
+`
+
+func (q *Queries) LockIngestionShared(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockIngestionShared)
+	return err
+}
+
 const refreshGroupStats = `-- name: RefreshGroupStats :one
 UPDATE groups g
 SET first_event_at = s.first_event_at,

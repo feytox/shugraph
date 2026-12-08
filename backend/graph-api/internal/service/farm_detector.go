@@ -12,6 +12,7 @@ import (
 
 type groupAssemblyRepository interface {
 	groupAssemblyLocker
+	LockIngestionShared(ctx context.Context) error
 	FreezeStale(ctx context.Context, scheme domain.GroupScheme, staleBefore time.Time) error
 	Create(ctx context.Context, group domain.Group) error
 	AddEvidence(ctx context.Context, groupID uuid.UUID, evidence domain.GroupEvidence) error

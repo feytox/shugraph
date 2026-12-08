@@ -86,6 +86,7 @@ func run(m *testing.M) int {
 	eventService := service.NewEventService(inTx(testPool, pgx.TxOptions{}, eventRepositories), groupsCfg.Rules())
 	groupService := service.NewGroupService(repository.NewPgGroupRepository(testPool), inTx(testPool, snapshotTx, groupRepositories),
 		inTx(testPool, pgx.TxOptions{}, solutionRepositories))
+	dataService := service.NewDataService(inTx(testPool, pgx.TxOptions{}, dataRepositories))
 
 	errMigrate := pgdb.Migrate(ctx, testPool, slog.Default())
 	if errMigrate != nil {
@@ -97,6 +98,7 @@ func run(m *testing.M) int {
 		Notes:    noteService,
 		Events:   eventService,
 		Groups:   groupService,
+		Data:     dataService,
 		Database: testPool,
 		Log:      slog.Default(),
 	}))
