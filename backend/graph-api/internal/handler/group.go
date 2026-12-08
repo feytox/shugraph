@@ -63,6 +63,7 @@ func registerGroups(api huma.API, h *groupHandlers) {
 		Method:      http.MethodPatch,
 		Path:        "/api/v1/groups/{group_id}/solution",
 		Tags:        []string{groupsTag},
+		Middlewares: huma.Middlewares{authMiddleware},
 		Errors: []int{
 			http.StatusBadRequest,
 			http.StatusUnauthorized,
@@ -205,7 +206,6 @@ type GetGraphOutput struct{ Body GroupGraph }
 
 type GroupSolutionInput struct {
 	GroupID    uuid.UUID `path:"group_id" format:"uuid"`
-	RemoteName string    `header:"Remote-Name"`
 	RemoteUser string    `header:"Remote-User"`
 	Body       struct {
 		Status          GroupStatusType `json:"status" enum:"approved,declined"`
@@ -270,10 +270,6 @@ func (h *groupHandlers) getGraph(ctx context.Context, in *GroupIDInput) (*GetGra
 }
 
 func (h *groupHandlers) applySolution(ctx context.Context, i *GroupSolutionInput) (*GroupSolutionOutput, error) {
-	if i.RemoteUser == "" {
-		return nil, huma.Error401Unauthorized("Missing remote user")
-	}
-
 	resolvedGroup, err := h.groups.Resolve(ctx,
 		i.GroupID,
 		domain.GroupSolution{
@@ -281,7 +277,7 @@ func (h *groupHandlers) applySolution(ctx context.Context, i *GroupSolutionInput
 			Comment: i.Body.DecisionComment,
 			Author: domain.DecisionAuthor{
 				Login: i.RemoteUser,
-				Name:  i.RemoteName,
+				Name:  ctx.Value(remoteNameKey).(string),
 			},
 		},
 	)

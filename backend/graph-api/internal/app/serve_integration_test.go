@@ -149,7 +149,7 @@ func TestEndpoint_User(t *testing.T) {
 		expectedBody   *whoamiResponse
 	}{
 		{
-			name: "Success_ValidHeders",
+			name: "Success_ValidHeaders",
 			headers: map[string]string{
 				"Remote-User":   remoteUser,
 				"Remote-Name":   remoteName,
@@ -168,6 +168,7 @@ func TestEndpoint_User(t *testing.T) {
 			expectedStatus: http.StatusOK,
 			expectedBody: &whoamiResponse{
 				Login:  remoteUser,
+				Name:   remoteUser,
 				Groups: []string{},
 			},
 		},
@@ -209,21 +210,6 @@ func TestEndpoint_User(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run("Success_GetAll", func(t *testing.T) {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, serverURL+"/api/v1/notes", nil)
-		require.NoError(t, err)
-
-		resp, err := http.DefaultClient.Do(req)
-		require.NoError(t, err)
-
-		require.Equal(t, http.StatusOK, resp.StatusCode)
-
-		errBody := resp.Body.Close()
-		if errBody != nil {
-			slog.Error("Can not close response body", "err", errBody)
-		}
-	})
 }
 
 func TestEndpoint_Notes(t *testing.T) {

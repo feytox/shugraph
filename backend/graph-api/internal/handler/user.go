@@ -8,8 +8,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 )
 
+const remoteNameKey = "Remote-Name"
+
 type UserInput struct {
-	RemoteName   string `header:"Remote-Name"`
 	RemoteUser   string `header:"Remote-User"`
 	RemoteGroups string `header:"Remote-Groups"`
 }
@@ -18,7 +19,7 @@ type UserOutput struct {
 	Body struct {
 		Login  string   `json:"login"`
 		Name   string   `json:"name"`
-		Groups []string `json:"groups"`
+		Groups []string `json:"groups" nullable:"false"`
 	}
 }
 
@@ -29,14 +30,11 @@ func registerUser(api huma.API) {
 		Method:      http.MethodGet,
 		Path:        "/api/v1/whoami",
 		Tags:        []string{"User"},
+		Middlewares: huma.Middlewares{authMiddleware},
 		Errors: []int{
 			http.StatusUnauthorized,
 		},
 	}, func(ctx context.Context, i *UserInput) (*UserOutput, error) {
-		if strings.TrimSpace(i.RemoteUser) == "" {
-			return nil, huma.Error401Unauthorized("Remote-User header is required")
-		}
-
 		groups := make([]string, 0)
 
 		if i.RemoteGroups != "" {
@@ -45,16 +43,26 @@ func registerUser(api huma.API) {
 			}
 		}
 
-		name := i.RemoteName
-		if name == "" {
-			name = i.RemoteUser
-		}
-
 		out := &UserOutput{}
 		out.Body.Login = i.RemoteUser
-		out.Body.Name = name
+		out.Body.Name = ctx.Value(remoteNameKey).(string)
 		out.Body.Groups = groups
 
 		return out, nil
 	})
+}
+
+func authMiddleware(ctx huma.Context, next func(huma.Context)) {
+	remoteUser := ctx.Header("Remote-User")
+	if remoteUser == "" {
+		ctx.SetStatus(http.StatusUnauthorized)
+		return
+	}
+	name := ctx.Header("Remote-Name")
+	if name == "" {
+		name = remoteUser
+	}
+
+	ctx = huma.WithValue(ctx, remoteNameKey, name)
+	next(ctx)
 }

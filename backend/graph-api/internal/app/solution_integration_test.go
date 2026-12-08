@@ -22,14 +22,16 @@ const (
 	remoteName          = "Ivan"
 )
 
+type Decision struct {
+	Comment        string    `json:"comment"`
+	DecidedAt      time.Time `json:"decided_at"`
+	DecidedByLogin string    `json:"decided_by_login"`
+	DecidedByName  string    `json:"decided_by_name"`
+}
+
 type solutionResponse struct {
-	Status   string `json:"status"`
-	Decision struct {
-		Comment        string    `json:"comment"`
-		DecidedAt      time.Time `json:"decided_at"`
-		DecidedByLogin string    `json:"decided_by_login"`
-		DecidedByName  string    `json:"decided_by_name"`
-	} `json:"decision"`
+	Status   string   `json:"status"`
+	Decision Decision `json:"decision"`
 }
 
 func TestGroupSolution_Success(t *testing.T) {
@@ -101,6 +103,12 @@ func TestGroupSolution_Success(t *testing.T) {
 			require.Equal(t, remoteName, dbDecidedByName)
 			require.True(t, got.Decision.DecidedAt.Equal(dbDecidedAt),
 				"decided_at in DB must match response")
+
+			groupDecision := getGroupDecision(t, testGroupID)
+
+			require.Equal(t, tt.expectedComment, groupDecision.Decision.Comment)
+			require.Equal(t, remoteUser, groupDecision.Decision.DecidedByLogin)
+			require.Equal(t, remoteName, groupDecision.Decision.DecidedByName)
 		})
 	}
 }
@@ -133,6 +141,13 @@ func TestGroupSolution_Error(t *testing.T) {
 			body:           `{"decision_comment": "", "status": "approved"}`,
 			headers:        map[string]string{"Remote-User": remoteUser, "Remote-Name": remoteName},
 			expectedStatus: http.StatusUnprocessableEntity,
+		},
+		"empty comment and empty remote-user": {
+			resolved:       false,
+			requestGroupID: testGroupID,
+			body:           `{"decision_comment": "", "status": "approved"}`,
+			headers:        map[string]string{"Remote-Name": remoteName},
+			expectedStatus: http.StatusUnauthorized,
 		},
 		"wrong status": {
 			resolved:       false,
@@ -195,6 +210,20 @@ func TestGroupSolution_Error(t *testing.T) {
 			}
 		})
 	}
+}
+
+func getGroupDecision(t *testing.T, groupID string) *solutionResponse {
+	t.Helper()
+
+	path := serverURL + groupsPath + "/" + groupID
+	resp, err := http.Get(path)
+
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var decision solutionResponse
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&decision))
+
+	return &decision
 }
 
 func patchSolution(t *testing.T, groupID, body string, headers map[string]string) *http.Response {
