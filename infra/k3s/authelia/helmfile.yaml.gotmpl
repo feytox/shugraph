@@ -18,11 +18,17 @@ releases:
           access_control:
             default_policy: deny
             rules:
-              - domain_regex: '^(pr-[0-9]+\.)?{{ $domain | regexQuoteMeta }}$'
-                resources:
-                  - '^/admin(/|$)'
-                  - '^/admin-api(/|$)'
+              - domain_regex: &applicationHosts '^(pr-[0-9]+\.)?{{ $domain | regexQuoteMeta }}$'
+                resources: &adminPaths
+                  - '^/admin([/?]|$)'
+                  - '^/admin-api([/?]|$)'
+                  - '^/api/v1/admin([/?]|$)'
                 subject: group:admins
+                policy: one_factor
+              - domain_regex: *applicationHosts
+                resources: *adminPaths
+                policy: deny
+              - domain_regex: *applicationHosts
                 policy: one_factor
           session:
             cookies:
