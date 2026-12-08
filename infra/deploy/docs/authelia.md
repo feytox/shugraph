@@ -33,3 +33,5 @@
    ```bash
    gh workflow run deploy.yml --ref <ветка> -f environment=stage -f update-authelia=true
    ```
+
+   При изменении `AUTHELIA_USERS` под Authelia перезапускается, чтобы перечитать файл: вход на пару секунд станет недоступен, открытые сессии сохраняются. Если секрет не менялся, перезапуска нет.

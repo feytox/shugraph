@@ -28,7 +28,6 @@ configMap:
     file:
       enabled: true
       path: /secrets/authelia-users/users.yml
-      watch: true
     password_change:
       disable: true
     password_reset:
