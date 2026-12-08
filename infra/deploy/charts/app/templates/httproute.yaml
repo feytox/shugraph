@@ -20,6 +20,12 @@ spec:
         - path:
             type: PathPrefix
             value: {{ .Values.route.pathPrefix }}
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: forward-auth
       backendRefs:
         - name: {{ .Release.Name }}
           port: {{ .Values.port }}

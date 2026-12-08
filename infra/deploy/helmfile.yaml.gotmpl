@@ -20,6 +20,10 @@ releases:
     chart: ./charts/quota
     installed: {{ eq .Environment.Name "stage" }}
 
+  - name: forward-auth
+    namespace: {{ .Values.namespace }}
+    chart: ./charts/forward-auth
+
   - name: postgres
     namespace: {{ .Values.namespace }}
     chart: ./charts/postgres
@@ -29,7 +33,7 @@ releases:
   - name: graph-api
     namespace: {{ .Values.namespace }}
     chart: ./charts/app
-    needs: [postgres]
+    needs: [forward-auth, postgres]
     values:
       - priorityClassName: {{ .Values.priorityClassName }}
         image:
@@ -53,7 +57,7 @@ releases:
   - name: graph-admin-api
     namespace: {{ .Values.namespace }}
     chart: ./charts/app
-    needs: [postgres]
+    needs: [forward-auth, postgres]
     values:
       - priorityClassName: {{ .Values.priorityClassName }}
         image:
@@ -78,6 +82,7 @@ releases:
   - name: graph-frontapp
     namespace: {{ .Values.namespace }}
     chart: ./charts/app
+    needs: [forward-auth]
     values:
       - priorityClassName: {{ .Values.priorityClassName }}
         image:
@@ -100,6 +105,7 @@ releases:
   - name: graph-admin-frontapp
     namespace: {{ .Values.namespace }}
     chart: ./charts/app
+    needs: [forward-auth]
     values:
       - priorityClassName: {{ .Values.priorityClassName }}
         image:

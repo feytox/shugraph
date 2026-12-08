@@ -1,0 +1,5 @@
+apiVersion: v2
+name: forward-auth
+description: Shared Authelia middleware for application routes in a namespace
+type: application
+version: 0.1.0
