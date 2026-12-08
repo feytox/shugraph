@@ -45,25 +45,40 @@ stop() {
 
 address() { vm | jq -r '.network_interfaces[0].primary_v4_address.one_to_one_nat.address // empty'; }
 
+address_is() {
+  local ip
+  ip=$(address)
+  [[ $1 == empty && -z $ip ]] || [[ $1 == present && -n $ip ]]
+}
+
 wait_address() {
-  local want=$1 ip
+  local want=$1
   for _ in $(seq 30); do
-    ip=$(address)
-    if [[ $want == empty && -z $ip ]] || [[ $want == present && -n $ip ]]; then
-      return 0
-    fi
+    address_is "$want" && return 0
     sleep 2
   done
   echo "Публичный IP не стал $want за минуту" >&2
   return 1
 }
 
+retry_nat() {
+  local op=$1 want=$2
+  shift 2
+  for _ in $(seq 12); do
+    yc compute instance "$op" --id "$VM_ID" --network-interface-index 0 "$@" --async > /dev/null && return
+    address_is "$want" && return 0
+    sleep 5
+  done
+  echo "Операция $op не прошла за минуту" >&2
+  return 1
+}
+
 reissue_nat() {
   if [[ -n $(address) ]]; then
-    yc compute instance remove-one-to-one-nat --id "$VM_ID" --network-interface-index 0 --async > /dev/null || true
+    retry_nat remove-one-to-one-nat empty
     wait_address empty
   fi
-  yc compute instance add-one-to-one-nat --id "$VM_ID" --network-interface-index 0 --nat-ip-version ipv4 --async > /dev/null || true
+  retry_nat add-one-to-one-nat present --nat-ip-version ipv4
   wait_address present
 }
 
