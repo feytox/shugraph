@@ -1,15 +1,15 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
 import { DEFAULT_SCENARIOS, problem } from '@/mocks/handlers';
 import { server } from '@/mocks/server';
-import { renderScreen, waitForScreen } from '@/test/renderScreen';
+import { renderScreen } from '@/test/renderScreen';
 
 async function openReadyScreen() {
   renderScreen();
-  await waitForScreen(() =>
-    expect(screen.getByRole('list', { name: 'Список сценариев' })).toBeVisible()
-  );
+  const list = await screen.findByRole('list', { name: 'Список сценариев' });
+  expect(list).toBeVisible();
+  return list;
 }
 
 function getScenarioRow(scenarioId: string) {
@@ -23,6 +23,20 @@ function getScenarioRow(scenarioId: string) {
   return row;
 }
 
+function spyRunRequests() {
+  const calls: Array<{ scenarioId: string; delay: string | null }> = [];
+  server.use(
+    http.post('*/admin-api/v1/scenarios/:scenarioId/run', ({ params, request }) => {
+      calls.push({
+        scenarioId: String(params.scenarioId),
+        delay: new URL(request.url).searchParams.get('delay_s'),
+      });
+      return new HttpResponse(null, { status: 202 });
+    })
+  );
+  return calls;
+}
+
 function expectNotificationTone(text: string, color: 'green' | 'red') {
   const notification = screen.getByText(text).closest('[role="alert"]');
   expect(notification).not.toBeNull();
@@ -31,7 +45,7 @@ function expectNotificationTone(text: string, color: 'green' | 'red') {
 }
 
 it('показывает список сценариев, задержку по умолчанию 1 и ссылку в рабочее место аналитика', async () => {
-  await openReadyScreen();
+  const list = await openReadyScreen();
 
   const analystLink = screen.getByRole('link', { name: 'Рабочее место аналитика' });
   expect(analystLink).toHaveAttribute('href', '/');
@@ -39,7 +53,6 @@ it('показывает список сценариев, задержку по 
   const delayInput = screen.getByLabelText('Задержка между событиями (сек)');
   expect(delayInput).toHaveValue('1');
 
-  const list = screen.getByRole('list', { name: 'Список сценариев' });
   const rows = within(list).getAllByRole('listitem');
   expect(rows).toHaveLength(DEFAULT_SCENARIOS.length);
 
@@ -51,37 +64,19 @@ it('показывает список сценариев, задержку по 
 });
 
 it('запускает сценарий с задержкой по умолчанию delay_s=1', async () => {
-  const calls: Array<{ scenarioId: string; delay: string | null }> = [];
-  server.use(
-    http.post('*/admin-api/v1/scenarios/:scenarioId/run', ({ params, request }) => {
-      calls.push({
-        scenarioId: String(params.scenarioId),
-        delay: new URL(request.url).searchParams.get('delay_s'),
-      });
-      return new HttpResponse(null, { status: 202 });
-    })
-  );
+  const calls = spyRunRequests();
 
   await openReadyScreen();
 
   const row = getScenarioRow('device_farm');
   fireEvent.click(within(row).getByRole('button', { name: 'Запустить' }));
 
-  await waitForScreen(() => expectNotificationTone('Сценарий device_farm запущен', 'green'));
+  await waitFor(() => expectNotificationTone('Сценарий device_farm запущен', 'green'));
   expect(calls).toEqual([{ scenarioId: 'device_farm', delay: '1' }]);
 });
 
 it('запускает сценарий с выбранной задержкой delay_s=0 и ограничивает максимум до 5', async () => {
-  const calls: Array<{ scenarioId: string; delay: string | null }> = [];
-  server.use(
-    http.post('*/admin-api/v1/scenarios/:scenarioId/run', ({ params, request }) => {
-      calls.push({
-        scenarioId: String(params.scenarioId),
-        delay: new URL(request.url).searchParams.get('delay_s'),
-      });
-      return new HttpResponse(null, { status: 202 });
-    })
-  );
+  const calls = spyRunRequests();
 
   await openReadyScreen();
 
@@ -90,7 +85,7 @@ it('запускает сценарий с выбранной задержкой
   expect(delayInput).toHaveValue('0');
 
   fireEvent.click(within(getScenarioRow('device_farm')).getByRole('button', { name: 'Запустить' }));
-  await waitForScreen(() => expectNotificationTone('Сценарий device_farm запущен', 'green'));
+  await waitFor(() => expectNotificationTone('Сценарий device_farm запущен', 'green'));
 
   fireEvent.change(delayInput, { target: { value: '9' } });
   expect(screen.getByText('Укажите задержку от 0 до 5 секунд')).toBeVisible();
@@ -100,7 +95,7 @@ it('запускает сценарий с выбранной задержкой
   expect(delayInput).toHaveValue('5');
 
   fireEvent.click(within(getScenarioRow('ring')).getByRole('button', { name: 'Запустить' }));
-  await waitForScreen(() => expectNotificationTone('Сценарий ring запущен', 'green'));
+  await waitFor(() => expectNotificationTone('Сценарий ring запущен', 'green'));
 
   expect(calls).toEqual([
     { scenarioId: 'device_farm', delay: '0' },
@@ -132,9 +127,11 @@ it('переводит нажатую кнопку в состояние заг�
     name: 'Запустить',
   });
 
+  // Two synchronous clicks before re-render + one click while loading must trigger only a single POST.
+  fireEvent.click(targetButton);
   fireEvent.click(targetButton);
 
-  await waitForScreen(() => expect(targetButton).toHaveAttribute('data-loading', 'true'));
+  await waitFor(() => expect(targetButton).toHaveAttribute('data-loading', 'true'));
   expect(targetButton).toBeDisabled();
   expect(otherButton).toBeEnabled();
 
@@ -143,9 +140,11 @@ it('переводит нажатую кнопку в состояние заг�
 
   resolveRun();
 
-  await waitForScreen(() => expectNotificationTone('Сценарий device_farm запущен', 'green'));
-  expect(targetButton).not.toHaveAttribute('data-loading');
-  expect(targetButton).toBeEnabled();
+  await waitFor(() => expectNotificationTone('Сценарий device_farm запущен', 'green'));
+  await waitFor(() => {
+    expect(targetButton).not.toHaveAttribute('data-loading');
+    expect(targetButton).toBeEnabled();
+  });
 });
 
 it('показывает красное уведомление с detail при ошибке запуска сценария', async () => {
@@ -160,7 +159,7 @@ it('показывает красное уведомление с detail при 
   const row = getScenarioRow('device_farm');
   fireEvent.click(within(row).getByRole('button', { name: 'Запустить' }));
 
-  await waitForScreen(() => expectNotificationTone('Scenario not found', 'red'));
+  await waitFor(() => expectNotificationTone('Scenario not found', 'red'));
 });
 
 it('показывает запасное красное уведомление если ответ ошибки без detail', async () => {
@@ -176,7 +175,7 @@ it('показывает запасное красное уведомление 
   const row = getScenarioRow('device_farm');
   fireEvent.click(within(row).getByRole('button', { name: 'Запустить' }));
 
-  await waitForScreen(() => expectNotificationTone('Не удалось запустить сценарий', 'red'));
+  await waitFor(() => expectNotificationTone('Не удалось запустить сценарий', 'red'));
 });
 
 it('показывает запасное сообщение при ошибке сети во время запуска сценария', async () => {
@@ -187,7 +186,7 @@ it('показывает запасное сообщение при ошибке
   const row = getScenarioRow('device_farm');
   fireEvent.click(within(row).getByRole('button', { name: 'Запустить' }));
 
-  await waitForScreen(() => expectNotificationTone('Не удалось запустить сценарий', 'red'));
+  await waitFor(() => expectNotificationTone('Не удалось запустить сценарий', 'red'));
 });
 
 it('блокирует запуск при очищенной задержке и разблокирует после ввода числа', async () => {
@@ -210,7 +209,7 @@ it('показывает текст при пустом списке сцена�
 
   renderScreen();
 
-  await waitForScreen(() => expect(screen.getByText('Список сценариев пуст')).toBeVisible());
+  expect(await screen.findByText('Список сценариев пуст')).toBeVisible();
 });
 
 it('показывает сообщение об ошибке загрузки списка и позволяет повторить запрос', async () => {
@@ -223,8 +222,8 @@ it('показывает сообщение об ошибке загрузки �
 
   renderScreen();
 
-  await waitForScreen(() =>
-    expect(screen.getByRole('alert')).toHaveTextContent('Не удалось загрузить список сценариев')
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Не удалось загрузить список сценариев'
   );
 
   fail = false;
@@ -232,8 +231,6 @@ it('показывает сообщение об ошибке загрузки �
     screen.getByRole('button', { name: 'Повторить: Не удалось загрузить список сценариев' })
   );
 
-  await waitForScreen(() =>
-    expect(screen.getByRole('list', { name: 'Список сценариев' })).toBeVisible()
-  );
+  expect(await screen.findByRole('list', { name: 'Список сценариев' })).toBeVisible();
   expect(screen.getByText('device_farm')).toBeVisible();
 });

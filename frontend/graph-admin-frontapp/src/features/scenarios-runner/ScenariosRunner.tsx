@@ -25,24 +25,35 @@ export function ScenariosRunner() {
 
   return (
     <Paper withBorder p="md" radius="sm">
-      <Stack gap="md">
-        <Title order={2} size="h4">
-          Сценарии
-        </Title>
+      <Stack gap="sm">
+        <div className={classes.header}>
+          <Title order={2} size="h4">
+            Сценарии
+          </Title>
 
-        <NumberInput
-          label="Задержка между событиями (сек)"
-          description="От 0 до 5 секунд"
-          min={MIN_DELAY_SECONDS}
-          max={MAX_DELAY_SECONDS}
-          step={1}
-          allowDecimal={false}
-          allowNegative={false}
-          value={delay}
-          onChange={setDelay}
-          error={delayValid ? undefined : 'Укажите задержку от 0 до 5 секунд'}
-          className={classes.delayField}
-        />
+          <NumberInput
+            size="xs"
+            label="Задержка между событиями (сек)"
+            description="От 0 до 5"
+            min={MIN_DELAY_SECONDS}
+            max={MAX_DELAY_SECONDS}
+            step={1}
+            allowDecimal={false}
+            allowNegative={false}
+            value={delay}
+            onChange={setDelay}
+            error={delayValid ? undefined : 'Укажите задержку от 0 до 5 секунд'}
+            inputWrapperOrder={['label', 'input', 'description', 'error']}
+            classNames={{
+              root: classes.delayRoot,
+              label: classes.delayLabel,
+              wrapper: classes.delayWrapper,
+              input: classes.delayInput,
+              description: classes.delayDescription,
+              error: classes.delayError,
+            }}
+          />
+        </div>
 
         {scenarios.isPending && (
           <Group role="status" gap="xs">
@@ -92,7 +103,7 @@ function ScenarioRow({
 
   return (
     <li className={classes.row}>
-      <Text fw={500} className={classes.name}>
+      <Text fw={500} size="sm" className={classes.name}>
         {scenarioId}
       </Text>
       <Button

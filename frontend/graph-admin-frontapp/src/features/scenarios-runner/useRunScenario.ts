@@ -1,22 +1,14 @@
 import { notifications } from '@mantine/notifications';
-import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { apiClient } from '@/api/client';
 
 const runErrorFallback = 'Не удалось запустить сценарий';
 
 export function useRunScenario(scenarioId: string) {
-  const queryClient = useQueryClient();
-  const mutationKey = ['run-scenario', scenarioId] as const;
-
-  const latestStatus = useMutationState({
-    filters: { mutationKey, exact: true },
-    select: ({ state }) => state.status,
-  }).at(-1);
-
-  const pending = latestStatus === 'pending';
+  const inFlightRef = useRef(false);
 
   const mutation = useMutation({
-    mutationKey,
     mutationFn: async (delaySeconds: number) => {
       const { error, response } = await apiClient
         .POST('/admin-api/v1/scenarios/{scenario_id}/run', {
@@ -49,14 +41,19 @@ export function useRunScenario(scenarioId: string) {
         message: error.message || runErrorFallback,
       });
     },
+    onSettled: () => {
+      inFlightRef.current = false;
+    },
   });
 
   return {
-    pending,
+    pending: mutation.isPending,
     run(delaySeconds: number) {
-      if (!queryClient.isMutating({ mutationKey, exact: true })) {
-        mutation.mutate(delaySeconds);
+      if (inFlightRef.current || mutation.isPending) {
+        return;
       }
+      inFlightRef.current = true;
+      mutation.mutate(delaySeconds);
     },
   };
 }

@@ -7,7 +7,7 @@ import classes from '@/App.module.css';
 export function App() {
   return (
     <MantineProvider theme={theme}>
-      <Notifications position="top-right" />
+      <Notifications position="bottom-right" />
       <div className={classes.page}>
         <header className={classes.header}>
           <Container size="md" py="sm">
