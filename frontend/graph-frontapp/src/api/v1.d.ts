@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/admin/data/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cleanup investigation data for a period */
+        post: operations["cleanup-data"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/data/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset all investigation and graph data */
+        post: operations["reset-data"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/logins/{event_id}": {
         parameters: {
             query?: never;
@@ -205,9 +239,27 @@ export interface components {
             /** Format: int64 */
             speed: number;
         };
+        CleanupDataInputBody: {
+            /**
+             * Format: date-time
+             * @description Начало периода (UTC, включительно)
+             */
+            from?: string;
+            /**
+             * Format: date-time
+             * @description Конец периода (UTC, включительно)
+             */
+            to?: string;
+        };
         CreateNoteInputBody: {
             /** @description Текст заметки */
             text: string;
+        };
+        DataCleanupOutputBody: {
+            /** Format: int64 */
+            deleted_events: number;
+            /** Format: int64 */
+            deleted_groups: number;
         };
         Decision: {
             comment: string;
@@ -491,6 +543,86 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "cleanup-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupDataInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataCleanupOutputBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "reset-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataCleanupOutputBody"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "login-event": {
         parameters: {
             query?: never;
