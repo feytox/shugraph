@@ -63,11 +63,13 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger) (*server
 
 	notes := service.NewNoteService(graph, repository.NewPgNoteRepository(pool))
 	scenarios := service.NewScenarioService(graph, repository.NewScenarioReadOnlyRepository(scenariosfs.FS), log)
+	data := service.NewDataService(graph)
 	httpServer := &http.Server{
 		Addr: net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),
 		Handler: handler.New(handler.Deps{
 			Notes:     notes,
 			Scenarios: scenarios,
+			Data:      data,
 			Database:  pool,
 			Log:       log,
 		}),
