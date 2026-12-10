@@ -32,20 +32,23 @@
 
   --hero-edge: #e0b83e;
   --hero-node: #ffdd2d;
+  --hero-accent: #ffdd2d;
+  --hero-stroke: transparent;
 
-  --account: #8ab4ff;
-  --device: #b6a6ff;
-  --address: #54ddd0;
-  --client: #ffb777;
-  --transfer: #72d8b2;
-  --login: #a29a91;
-  --owner: #777;
-  --new: #8db8ff;
-  --approved: #ff9c90;
-  --declined: #7ce4a8;
-  --risk-low: #b9b9b9;
-  --risk-medium: #ffb477;
-  --risk-high: #ff9b96;
+  --account: #228be6;
+  --device: #fd7e14;
+  --address: #be4bdb;
+  --client: #12b886;
+  --transfer: #8c95a3;
+  --transfer-label: #d6dbe3;
+  --login: #565e6b;
+  --owner: #4a505c;
+  --new: #74c0fc;
+  --approved: #ff8787;
+  --declined: #69db7c;
+  --risk-low: #868e96;
+  --risk-medium: #fd7e14;
+  --risk-high: #fa5252;
   --danger: #ff6b63;
   --danger-soft: rgba(255, 107, 99, 0.12);
 
@@ -76,28 +79,34 @@
   --outline: #191c21;
   --dot: #d6dce6;
 
-  --hero-edge: #ad8835;
-  --hero-node: #a56f05;
+  --hero-edge: #6f7785;
+  --hero-node: #4a5260;
+  --hero-accent: #ffdd2d;
+  --hero-stroke: #343a44;
 
-  --account: #285ba9;
-  --device: #6442ad;
-  --address: #116e68;
-  --client: #a4511e;
-  --transfer: #176d53;
-  --login: #6d6258;
-  --owner: #6b6b6b;
-  --new: #2556a8;
-  --approved: #ab3b31;
-  --declined: #1f663f;
-  --risk-low: #555;
-  --risk-medium: #934b13;
-  --risk-high: #a82925;
+  --account: #228be6;
+  --device: #fd7e14;
+  --address: #be4bdb;
+  --client: #12b886;
+  --transfer: #868e96;
+  --transfer-label: #495057;
+  --login: #ced4da;
+  --owner: #adb5bd;
+  --new: #1971c2;
+  --approved: #e03131;
+  --declined: #2f9e44;
+  --risk-low: #868e96;
+  --risk-medium: #fd7e14;
+  --risk-high: #fa5252;
   --danger: #c7322a;
   --danger-soft: rgba(199, 50, 42, 0.08);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after { transition: none !important; }
 
 body {
   margin: 0;
@@ -178,7 +187,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   color: var(--yellow);
 }
 
-[data-theme='light'] .shu-mark { color: var(--ink); }
+[data-theme='light'] .shu-mark {
+  color: var(--yellow);
+  background: #191c21;
+  border-radius: 5px;
+  padding: 2.5px;
+}
 
 /* ---------- Clean Controls ---------- */
 
@@ -220,33 +234,25 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   border-color: var(--yellow-hover);
 }
 
-.toggle {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  border-radius: 9px;
-  background: var(--field);
-  border: 1px solid var(--line);
-}
-
-.toggle button {
-  height: 28px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 6px;
+.btn-quiet {
   background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
-  transition: color 120ms ease, background-color 120ms ease;
+  border-color: transparent;
 }
-
-.toggle button:hover { color: var(--ink); }
-.toggle button[aria-pressed='true'] {
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+.btn-quiet:enabled:hover {
+  background: var(--field);
+  border-color: transparent;
 }
+.btn-icon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+}
+.btn-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.theme-toggle:enabled:hover { background: var(--theme-hover); }
 
 .panel {
   background: var(--panel);
@@ -592,8 +598,8 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 }
 
 .layout {
-  --groups-width: clamp(270px, 19vw, 328px);
-  --review-width: clamp(260px, 18vw, 292px);
+  --groups-width: 300px;
+  --review-width: 300px;
   display: grid;
   grid-template-columns: var(--groups-width) minmax(0, 1fr) var(--review-width);
   grid-template-rows: minmax(0, 1fr);
@@ -605,12 +611,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .layout > .graph-panel { grid-column: 2; grid-row: 1; }
 .layout > .review { grid-column: 3; grid-row: 1; border-inline-start: 1px solid var(--line); }
 
-.sidebar { padding: 18px 15px 15px; min-width: 0; }
-.sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 10px; }
-.sidebar h1 { font-family: var(--heading); font-size: 19px; font-weight: 750; letter-spacing: -0.015em; }
+.sidebar { padding: 0; min-width: 0; }
+.sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 16px 10px; }
+.sidebar h1 { font-family: var(--heading); font-size: 18px; font-weight: 700; letter-spacing: -0.015em; }
 .shell #filters-toggle[aria-expanded='true'] { background: var(--field); }
 .shell #filters-toggle.filtered { background: var(--active); }
-.filters { display: grid; gap: 8px; margin-bottom: 13px; }
+.filters { display: grid; gap: 8px; padding: 0 16px 12px; }
 .filters .field {
   display: flex;
   align-items: center;
@@ -625,12 +631,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   text-align: left;
   border: 0;
   border-radius: 0;
-  padding: 12px;
+  padding: 12px 16px;
   background: transparent;
   box-shadow: inset 0 -1px var(--line);
   display: grid;
   width: 100%;
-  gap: 6px;
+  gap: 8px;
   touch-action: manipulation;
   transition: background-color 160ms ease;
 }
@@ -640,18 +646,20 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 }
 .group:active { background: var(--hover); }
 .group:focus-visible { position: relative; z-index: 1; }
-.group-top { justify-content: space-between; }
-.group-top strong { font-family: var(--heading); font-size: 15px; font-weight: 750; }
-.group-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.group-top .risk { min-width: 0; padding-inline: 0; background: none; }
+.group-top { justify-content: space-between; flex-wrap: nowrap; gap: 8px; }
+.group-top strong { font-family: var(--heading); font-size: 15px; font-weight: 600; }
+.group-title { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: nowrap; }
 
 .status {
   display: inline-block;
+  flex-shrink: 0;
   width: max-content;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
   color: var(--status);
   background: color-mix(in srgb, var(--status) 14%, transparent);
 }
@@ -663,68 +671,92 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 30px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--risk) 13%, transparent);
-  color: var(--risk);
-  font: 700 12px/1.4 var(--mono);
+  flex-shrink: 0;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--risk);
+  color: #fff;
+  font: 700 12px/1 var(--mono);
+  white-space: nowrap;
 }
 .risk.low { --risk: var(--risk-low); }
 .risk.medium { --risk: var(--risk-medium); }
 .risk.high { --risk: var(--risk-high); }
-.group-meta { flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: 11px; }
-.group-meta :is(time, .amount) { font-family: var(--mono); white-space: nowrap; }
-.more { width: 100%; margin-top: 10px; }
-.empty-list { color: var(--muted); padding: 16px 4px; }
+.group-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.group-meta-main {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-meta time {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.more-wrap { padding: 12px 16px 16px; }
+.more { width: 100%; }
+.empty-list { color: var(--muted); padding: 16px; }
 
-.review { display: flex; flex-direction: column; padding: 16px; min-width: 0; overflow-wrap: anywhere; }
-.review-title { margin-bottom: 12px; color: var(--muted); font: 650 13px/1.4 var(--heading); }
+.review { display: block; padding: 0; min-width: 0; overflow-wrap: anywhere; }
+.review-title { margin: 0; padding: 16px 16px 10px; color: var(--ink); font: 700 18px/1.3 var(--heading); }
+.review-content { display: grid; gap: 12px; padding: 0 16px 10px; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.heading h3 { font: 750 22px/1.2 var(--heading); }
-.farm-summary { margin-top: 12px; }
-.farm-summary summary { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; list-style: none; }
+.heading h3 { font: 700 20px/1.2 var(--heading); }
+.farm-summary { margin: 0; }
+.farm-summary summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; font-size: 14px; line-height: 1.4; }
 .farm-summary summary::-webkit-details-marker { display: none; }
 .farm-summary summary svg { width: 18px; height: 18px; flex: none; }
 .farm-summary[open] summary svg { transform: rotate(180deg); }
-.farm-summary p { margin-top: 6px; color: var(--muted); }
-.review-facts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
-.review-facts > div { flex: 1 1 auto; padding: 6px; border-radius: 6px; background: var(--field); }
+.farm-summary p { margin-top: 4px; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.review-facts { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0; }
+.review-facts > div { flex: 1 1 auto; min-width: 0; padding: 6px 5px; border-radius: 6px; background: var(--field); }
 .review-facts dt, .review-dates { color: var(--muted); font-size: 11px; }
-.review-facts dd { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.review-section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-.review-section h4 { margin: 0 0 6px; font: 650 12px/1.4 var(--heading); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.review-content { margin-bottom: 16px; }
-.review-decision { display: grid; gap: 8px; margin-top: auto; }
+.review-facts dt { line-height: 1.3; white-space: nowrap; }
+.review-facts dd { font-size: 13px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.review-section { margin: 0; padding: 0; border: 0; }
+.review-section h4 { margin: 0 0 6px; font: 600 12px/1.4 var(--heading); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.review-decision { display: grid; gap: 8px; }
 .decision-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .decision-heading h4 { margin: 0; }
 .risk-parts { width: 100%; border-collapse: collapse; font-size: 13px; }
 .risk-parts td { padding-block: 5px; border-bottom: 1px solid var(--line); }
 .risk-parts tr:last-child td { border-bottom: 0; }
-.risk-parts td:last-child { padding-inline-start: 8px; text-align: right; font-weight: 650; }
+.risk-parts td:last-child { padding-inline-start: 12px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .risk-parts .zero td:last-child { color: var(--muted); }
-.review-dates { margin-top: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.review-dates { margin: 0; padding: 0 16px 10px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
 .detail-list { display: grid; gap: 7px; }
 .detail-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .detail-list dt, .utc { color: var(--muted); font-size: 12px; }
 .detail-list dd { font: 600 12px/1.4 var(--mono); text-align: right; }
 .decision-meta { margin-top: 6px; color: var(--muted); text-align: right; font-size: 12px; }
-.decision-comment { padding: 8px 10px; border-radius: 6px; background: var(--field); white-space: pre-wrap; }
+.decision-comment { padding: 8px 10px; border-radius: 6px; background: var(--field); font-size: 14px; white-space: pre-wrap; }
 .review textarea:focus-visible { outline: 2px solid var(--outline); outline-offset: 2px; }
 .review-form { display: grid; gap: 8px; }
 .review-form textarea {
   width: 100%;
-  min-height: 76px;
-  padding: 10px 12px;
+  min-height: 56px;
+  padding: 8px 10px;
   resize: vertical;
   border: 1px solid var(--line);
-  border-radius: var(--control-radius);
+  border-radius: 6px;
   background: var(--field);
   font: inherit;
   color: inherit;
 }
 .review-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.shell .review-actions .btn { padding-inline: 6px; justify-content: center; }
+.shell .review-actions .btn { min-height: 34px; padding: 6px 10px; justify-content: center; }
 
 .graph-panel { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
 #zoom-reset { position: absolute; right: 12px; bottom: 12px; z-index: 3; }
@@ -841,13 +873,17 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .legend .shape { width: 11px; height: 11px; }
 .legend .line { width: 22px; height: 2px; background: var(--owner); }
-.legend .login { background: repeating-linear-gradient(90deg, var(--login) 0 8px, transparent 8px 13px); }
-.legend .transfer { background: repeating-linear-gradient(90deg, var(--transfer) 0 5px, transparent 5px 9px); }
+.legend .login { background: repeating-linear-gradient(90deg, var(--login) 0 6px, transparent 6px 10px); }
+.legend .transfer { background: var(--transfer); }
 .utc { margin-left: auto; }
 
 @media (min-width: 1000px) and (min-height: 420px) {
   .shell { height: 100svh; }
-  .sidebar, .review { overflow: auto; }
+  .sidebar { overflow: auto; }
+}
+
+@media (min-width: 1000px) and (min-height: 420px) and (max-height: 799px) {
+  .review { overflow: auto; }
 }
 
 @media (max-height: 419px), (max-width: 999px) {
@@ -893,7 +929,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 <svg width="0" height="0" style="position: absolute" aria-hidden="true">
   <symbol id="shu-mark" viewBox="0.475 0.475 25.05 25.05">
-    <g fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round">
+    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
       <path d="M3 5v16 M13 5v6m0 4v6 M23 5v6m0 4v6
         M5 23h6m4 0h6 M4.42 4.42l7.16 7.16 M14.42 4.42l7.16 7.16"/>
       <circle cx="3" cy="3" r="1.85"/>
@@ -906,6 +942,15 @@ h1, h2, h3, p, dl, dd { margin: 0; }
       <circle cx="23" cy="23" r="1.85"/>
     </g>
   </symbol>
+  <symbol id="icon-sun" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <circle cx="10" cy="10" r="3.25"/>
+      <path d="M10 1.75v2m0 12.5v2M1.75 10h2m12.5 0h2M4.17 4.17l1.41 1.41m8.84 8.84 1.41 1.41m0-11.66-1.41 1.41m-8.84 8.84-1.41 1.41"/>
+    </g>
+  </symbol>
+  <symbol id="icon-moon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" d="M17.5 12.3A7.6 7.6 0 0 1 7.7 2.5a7.7 7.7 0 1 0 9.8 9.8Z"/>
+  </symbol>
 </svg>
 
 <!-- ==================== VIEW 1: ENTRY / LOGIN SCREEN ==================== -->
@@ -913,10 +958,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   <canvas class="hero-graph" id="hero-graph" aria-hidden="true"></canvas>
 
   <header class="auth-topbar">
-    <div class="toggle" role="group" aria-label="Тема оформления">
-      <button type="button" data-theme-choice="dark" aria-pressed="true">Тёмная</button>
-      <button type="button" data-theme-choice="light" aria-pressed="false">Светлая</button>
-    </div>
+    <button type="button" class="btn btn-icon btn-quiet theme-toggle" id="auth-theme" aria-label="Тёмная тема — включить светлую">
+      <svg data-theme-icon="sun" viewBox="0 0 20 20" aria-hidden="true" hidden><use href="#icon-sun"/></svg>
+      <svg data-theme-icon="moon" viewBox="0 0 20 20" aria-hidden="true"><use href="#icon-moon"/></svg>
+    </button>
   </header>
 
   <main class="auth-center">
@@ -1000,14 +1045,9 @@ h1, h2, h3, p, dl, dd { margin: 0; }
     </div>
 
     <div class="top-controls">
-      <button type="button" class="btn btn-icon btn-quiet" id="workspace-theme" aria-label="Включить светлую тему">
-        <svg id="theme-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
-          <circle cx="10" cy="10" r="3.25"/>
-          <path d="M10 1.75v2m0 12.5v2M1.75 10h2m12.5 0h2M4.17 4.17l1.41 1.41m8.84 8.84 1.41 1.41m0-11.66-1.41 1.41m-8.84 8.84-1.41 1.41"/>
-        </svg>
-        <svg id="theme-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" hidden>
-          <path d="M17.5 12.3A7.6 7.6 0 0 1 7.7 2.5a7.7 7.7 0 1 0 9.8 9.8Z"/>
-        </svg>
+      <button type="button" class="btn btn-icon btn-quiet theme-toggle" id="workspace-theme" aria-label="Тёмная тема — включить светлую">
+        <svg data-theme-icon="sun" viewBox="0 0 20 20" aria-hidden="true" hidden><use href="#icon-sun"/></svg>
+        <svg data-theme-icon="moon" viewBox="0 0 20 20" aria-hidden="true"><use href="#icon-moon"/></svg>
       </button>
       <label class="field">
         <span>Состояние прототипа</span>
@@ -1052,7 +1092,9 @@ h1, h2, h3, p, dl, dd { margin: 0; }
       </div>
       <div class="groups" id="groups" aria-label="Группы"></div>
       <p class="empty-list" id="empty-list" role="status" hidden>По выбранным фильтрам групп нет.</p>
-      <button class="btn more" id="more" type="button">Показать ещё</button>
+      <div class="more-wrap" id="more-wrap">
+        <button class="btn more" id="more" type="button">Показать ещё</button>
+      </div>
     </aside>
 
     <main class="panel graph-panel" aria-label="Граф связей">
@@ -1102,24 +1144,24 @@ h1, h2, h3, p, dl, dd { margin: 0; }
           <h4 id="risk-heading">Из чего риск</h4>
           <table class="risk-parts" aria-labelledby="risk-heading"><tbody id="risk-parts"></tbody></table>
         </section>
-      </div>
-      <section class="review-section review-decision" aria-labelledby="decision-heading">
-        <div class="decision-heading">
-          <h4 id="decision-heading">Решение</h4>
-          <span aria-live="polite"><span id="status" hidden></span></span>
-        </div>
-        <form class="review-form" id="review-form">
-          <textarea id="review-text" name="comment" aria-label="Комментарий" maxlength="1000" required></textarea>
-          <div class="review-actions">
-            <button class="btn btn-primary" type="submit" value="approved">Подтвердить</button>
-            <button class="btn btn-quiet" type="submit" value="declined">Отклонить</button>
+        <section class="review-section review-decision" aria-labelledby="decision-heading">
+          <div class="decision-heading">
+            <h4 id="decision-heading">Решение</h4>
+            <span aria-live="polite"><span id="status" hidden></span></span>
           </div>
-        </form>
-        <div id="saved-decision" tabindex="-1" hidden>
-          <p class="decision-comment" id="decision-comment"></p>
-          <p class="decision-meta"><time id="decision-date"></time></p>
-        </div>
-      </section>
+          <form class="review-form" id="review-form">
+            <textarea id="review-text" name="comment" aria-label="Комментарий" maxlength="1000" required></textarea>
+            <div class="review-actions">
+              <button class="btn btn-primary" type="submit" value="approved">Подтвердить</button>
+              <button class="btn btn-quiet" type="submit" value="declined">Отклонить</button>
+            </div>
+          </form>
+          <div id="saved-decision" tabindex="-1" hidden>
+            <p class="decision-comment" id="decision-comment"></p>
+            <p class="decision-meta"><time id="decision-date"></time></p>
+          </div>
+        </section>
+      </div>
       <p class="review-dates" id="review-dates"></p>
     </aside>
   </div>
@@ -1213,10 +1255,15 @@ let heroColors;
 function readHeroColors() {
   const css = getComputedStyle(heroCanvas);
   const node = css.getPropertyValue('--hero-node').trim();
+  const accent = css.getPropertyValue('--hero-accent').trim();
+  const stroke = css.getPropertyValue('--hero-stroke').trim();
   heroColors = {
     edge: css.getPropertyValue('--hero-edge').trim(),
     node,
     nodeRgb: parseHex(node),
+    accent,
+    accentRgb: parseHex(accent),
+    stroke: stroke && stroke !== 'transparent' ? stroke : null,
     page: parseHex(css.getPropertyValue('--page')),
   };
 }
@@ -1336,9 +1383,9 @@ function drawShapePath(ctx, kind, x, y, r) {
   }
 }
 
-function heroNodeFill(strength) {
+function heroNodeFill(strength, rgb = heroColors.nodeRgb) {
   // Keep the depth shading in the color so the fill still covers the links.
-  const channels = heroColors.page.map((base, i) => Math.round(base + (heroColors.nodeRgb[i] - base) * strength));
+  const channels = heroColors.page.map((base, i) => Math.round(base + (rgb[i] - base) * strength));
   return `rgb(${channels.join(', ')})`;
 }
 
@@ -1533,11 +1580,18 @@ function renderHeroGraph(nowMs) {
           const px = a.x + (b.x - a.x) * u;
           const py = a.y + (b.y - a.y) * u;
           const pPersp = a.persp + (b.persp - a.persp) * u;
+          const dotRadius = Math.max(2, 5 * pPersp);
           ctx.globalAlpha = 0.96 * depthAlpha * q;
-          ctx.fillStyle = heroColors.node;
+          ctx.fillStyle = heroColors.accent;
           ctx.beginPath();
-          ctx.arc(px, py, Math.max(2, 5 * pPersp), 0, Math.PI * 2);
+          ctx.arc(px, py, dotRadius, 0, Math.PI * 2);
           ctx.fill();
+          if (heroColors.stroke) {
+            ctx.strokeStyle = heroColors.stroke;
+            ctx.lineWidth = Math.max(0.9, 1.15 * pPersp);
+            ctx.stroke();
+            ctx.strokeStyle = heroColors.edge;
+          }
         }
       }
       ctx.setLineDash([]);
@@ -1546,9 +1600,19 @@ function renderHeroGraph(nowMs) {
       const sortedPts = [...pts].sort((a, b) => b.wz - a.wz);
       for (const node of sortedPts) {
         const q = centerQuietFor(node.x, node.y, node.wz);
-        ctx.fillStyle = heroNodeFill((node.hi ? 0.94 : 0.68) * depthAlpha * q);
+        const strength = (node.hi ? 0.94 : 0.68) * depthAlpha * q;
+        const useAccent = Boolean(heroColors.stroke && node.hi);
+        ctx.fillStyle = heroNodeFill(strength, useAccent ? heroColors.accentRgb : heroColors.nodeRgb);
         drawShapePath(ctx, node.kind, node.x, node.y, node.radius);
         ctx.fill();
+        if (useAccent) {
+          ctx.globalAlpha = Math.max(0.25, strength);
+          ctx.strokeStyle = heroColors.stroke;
+          ctx.lineWidth = Math.max(1, 1.2 * node.persp);
+          ctx.stroke();
+          ctx.strokeStyle = heroColors.edge;
+          ctx.globalAlpha = 1;
+        }
       }
     });
   }
@@ -1714,14 +1778,18 @@ $('logout-btn').onclick = () => {
 /* ---------- Theme Switcher ---------- */
 
 function applyTheme(choice) {
-  document.documentElement.dataset.theme = choice;
-  document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.themeChoice === choice));
-  });
+  const root = document.documentElement;
+  root.classList.add('theme-switching');
+  root.dataset.theme = choice;
   const light = choice === 'light';
-  $('theme-sun').toggleAttribute('hidden', light);
-  $('theme-moon').toggleAttribute('hidden', !light);
-  $('workspace-theme').setAttribute('aria-label', light ? 'Включить тёмную тему' : 'Включить светлую тему');
+  const label = light ? 'Светлая тема — включить тёмную' : 'Тёмная тема — включить светлую';
+  for (const button of document.querySelectorAll('.theme-toggle')) {
+    button.querySelector('[data-theme-icon="sun"]').toggleAttribute('hidden', !light);
+    button.querySelector('[data-theme-icon="moon"]').toggleAttribute('hidden', light);
+    button.setAttribute('aria-label', label);
+  }
+  void root.offsetWidth;
+  requestAnimationFrame(() => root.classList.remove('theme-switching'));
   readHeroColors();
   if (!$('auth-view').hidden && reducedMotion.matches) {
     renderHeroGraph(performance.now());
@@ -1731,9 +1799,8 @@ function applyTheme(choice) {
   }
 }
 
-$('workspace-theme').onclick = () => applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
-for (const button of document.querySelectorAll('[data-theme-choice]')) {
-  button.onclick = () => applyTheme(button.dataset.themeChoice);
+for (const button of document.querySelectorAll('.theme-toggle')) {
+  button.onclick = () => applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
 }
 
 /* ---------- Workspace Graph & Groups Logic ---------- */
@@ -1760,7 +1827,7 @@ function renderGroups(retainFocus) {
     button.type = 'button';
     button.setAttribute('aria-pressed', String(group === chosen));
     button.innerHTML = `<span class="group-top"><span class="group-title"><strong>${schemes[item.scheme]}</strong><span class="status ${item.status}">${statuses[item.status]}</span></span>${riskBadge(item)}</span>
-      <span class="group-meta"><span>${accountsLabel(item.features.accounts_count)}</span><span class="amount">${money(item.features.total_amount)}</span><time datetime="${item.last_event_at}" aria-label="${lastEvent(item.last_event_at)} UTC">${lastEvent(item.last_event_at)}</time></span>`;
+      <span class="group-meta"><span class="group-meta-main">${accountsLabel(item.features.accounts_count)} · ${money(item.features.total_amount)}</span><time datetime="${item.last_event_at}" aria-label="${lastEvent(item.last_event_at)} UTC">${lastEvent(item.last_event_at)}</time></span>`;
     button.addEventListener('click', () => {
       if (chosen === group) return;
       chosen = group;
@@ -1772,7 +1839,7 @@ function renderGroups(retainFocus) {
     $('groups').append(button);
     if (retainFocus && group === chosen) button.focus();
   }
-  $('more').hidden = matches.length <= visibleCount;
+  $('more-wrap').hidden = matches.length <= visibleCount;
   $('empty-list').hidden = matches.length > 0;
 }
 
@@ -2067,7 +2134,7 @@ function positions(width, height) {
       if (ring) {
         const angle = -Math.PI / 4 + i * Math.PI / 2;
         place(node, 0.5 + Math.cos(angle) * 0.32, 0.45 + Math.sin(angle) * 0.32);
-        place(client, 0.5 + Math.cos(angle) * 0.47, 0.45 + Math.sin(angle) * 0.49);
+        place(client, 0.5 + Math.cos(angle) * 0.44, 0.45 + Math.sin(angle) * 0.45);
       } else {
         const along = spread(i, accounts.length, 0.13, 0.87);
         place(node, narrow ? 0.38 : along, narrow ? along : 0.47);
@@ -2091,12 +2158,12 @@ function fitCamera(width, height, points = positions(width, height)) {
   const top = Math.min(...y);
   const bottom = Math.max(...y);
   const scale = Math.max(MIN_ZOOM, Math.min(1.2,
-    (width - 112) / Math.max(1, right - left),
-    (height - 96) / Math.max(1, bottom - top)));
+    (width - 168) / Math.max(1, right - left),
+    (height - 140) / Math.max(1, bottom - top)));
   return {
     scale,
     x: (width - (left + right) * scale) / 2,
-    y: (height - (top + bottom) * scale) / 2 - 8,
+    y: (height - (top + bottom) * scale) / 2 - 14,
   };
 }
 
@@ -2123,7 +2190,7 @@ function drawGraph() {
   const active = selectedNode;
   const neighbors = new Set([active]);
   const css = getComputedStyle(surface);
-  const colors = Object.fromEntries(['owner', 'login', 'transfer', 'canvas'].map((key) => [key, css.getPropertyValue(`--${key}`).trim()]));
+  const colors = Object.fromEntries(['owner', 'login', 'transfer', 'transfer-label', 'canvas'].map((key) => [key, css.getPropertyValue(`--${key}`).trim()]));
   const monoFont = css.getPropertyValue('--mono').trim() || 'Consolas, monospace';
   context.font = `11px ${monoFont}`;
   const occupied = [];
@@ -2152,7 +2219,7 @@ function drawGraph() {
       seen.set(key, index + 1);
       const related = !active || edge.source === active || edge.target === active;
       if (related) { neighbors.add(edge.source); neighbors.add(edge.target); }
-      context.globalAlpha = active ? (related ? 1 : 0.16) : kind === 'owner' ? 0.5 : 0.85;
+      context.globalAlpha = active ? (related ? 1 : 0.15) : kind === 'owner' ? 0.65 : 1;
       const direction = edge.source < edge.target ? 1 : -1;
       const bend = direction * (index - (totals.get(key) - 1) / 2) * 40;
       drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupied);
@@ -2181,8 +2248,8 @@ function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupi
   const midY = (a.y + y) / 2 + cos * bend;
   const transfers = kind === 'transfer';
   context.strokeStyle = colors[kind];
-  context.lineWidth = transfers ? 1.8 : kind === 'login' ? 1.6 : 1.1;
-  context.setLineDash(transfers ? [5, 4] : kind === 'login' ? [8, 5] : []);
+  context.lineWidth = transfers ? 2 : kind === 'login' ? 1.8 : 1.1;
+  context.setLineDash(kind === 'login' ? [6, 4] : []);
   context.beginPath();
   context.moveTo(a.x, a.y);
   context.quadraticCurveTo(midX, midY, x, y);
@@ -2191,11 +2258,13 @@ function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupi
 
   const tip = Math.atan2(y - midY, x - midX);
   context.setLineDash([]);
+  context.fillStyle = colors[kind];
   context.beginPath();
-  context.moveTo(x - 7 * Math.cos(tip - 0.48), y - 7 * Math.sin(tip - 0.48));
-  context.lineTo(x, y);
-  context.lineTo(x - 7 * Math.cos(tip + 0.48), y - 7 * Math.sin(tip + 0.48));
-  context.stroke();
+  context.moveTo(x, y);
+  context.lineTo(x - 8 * Math.cos(tip - 0.42), y - 8 * Math.sin(tip - 0.42));
+  context.lineTo(x - 8 * Math.cos(tip + 0.42), y - 8 * Math.sin(tip + 0.42));
+  context.closePath();
+  context.fill();
   const label = `${money(edge.amount)} · ${time(edge.occurred_at)}`;
   context.font = `${width < 570 ? 9 : 11}px ${monoFont}`;
   context.textAlign = 'center';
@@ -2212,7 +2281,7 @@ function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupi
   context.rotate(labelPosition.angle);
   context.fillStyle = colors.canvas;
   context.fillRect(-labelWidth / 2, -7, labelWidth, 14);
-  context.fillStyle = colors.transfer;
+  context.fillStyle = colors['transfer-label'];
   context.fillText(label, 0, 0);
   context.restore();
 }
