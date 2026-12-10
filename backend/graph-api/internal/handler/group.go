@@ -207,6 +207,7 @@ type GetGraphOutput struct{ Body GroupGraph }
 
 type GroupSolutionInput struct {
 	GroupID    uuid.UUID `path:"group_id" format:"uuid"`
+	RemoteName string    `header:"Remote-Name"`
 	RemoteUser string    `header:"Remote-User"`
 	Body       struct {
 		Status          GroupStatusType `json:"status" enum:"approved,declined"`

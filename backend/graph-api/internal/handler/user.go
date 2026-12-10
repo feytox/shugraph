@@ -11,6 +11,7 @@ import (
 const remoteNameKey = "Remote-Name"
 
 type UserInput struct {
+	RemoteName   string `header:"Remote-Name"`
 	RemoteUser   string `header:"Remote-User"`
 	RemoteGroups string `header:"Remote-Groups"`
 }

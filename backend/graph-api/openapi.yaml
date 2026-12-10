@@ -754,9 +754,7 @@ components:
         groups:
           items:
             type: string
-          type:
-            - array
-            - "null"
+          type: array
         login:
           type: string
         name:
