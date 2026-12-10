@@ -142,7 +142,6 @@ func (p *PgGroupRepository) ListTransfers(ctx context.Context, groupID uuid.UUID
 }
 
 func (p *PgGroupRepository) UpdateGroupSolution(ctx context.Context, groupID uuid.UUID, solution domain.GroupSolution) (domain.Group, error) {
-
 	updateGroup := db.UpdateGroupSolutionParams{
 		DecisionComment: pgtype.Text{String: solution.Comment, Valid: true},
 		Status:          string(solution.Status),

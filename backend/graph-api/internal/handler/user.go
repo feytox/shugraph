@@ -59,6 +59,7 @@ func authMiddleware(ctx huma.Context, next func(huma.Context)) {
 		ctx.SetStatus(http.StatusUnauthorized)
 		return
 	}
+
 	name := ctx.Header("Remote-Name")
 	if name == "" {
 		name = remoteUser

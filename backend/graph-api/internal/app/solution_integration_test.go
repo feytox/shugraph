@@ -271,13 +271,8 @@ func TestGroupSolution_Error(t *testing.T) {
 func getGroupDecision(t *testing.T, groupID string) *solutionResponse {
 	t.Helper()
 
-	path := serverURL + groupsPath + "/" + groupID
-	resp, err := http.Get(path)
-
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
 	var decision solutionResponse
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&decision))
+	require.Equal(t, http.StatusOK, getJSON(t, groupsPath+"/"+groupID, &decision))
 
 	return &decision
 }
