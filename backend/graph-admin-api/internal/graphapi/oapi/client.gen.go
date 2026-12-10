@@ -582,9 +582,9 @@ type TransferPayload struct {
 
 // UserOutputBody defines model for UserOutputBody.
 type UserOutputBody struct {
-	Groups *[]string `json:"groups"`
-	Login  string    `json:"login"`
-	Name   string    `json:"name"`
+	Groups []string `json:"groups"`
+	Login  string   `json:"login"`
+	Name   string   `json:"name"`
 }
 
 // ListGroupsParams defines parameters for ListGroups.

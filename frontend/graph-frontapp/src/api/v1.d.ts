@@ -502,7 +502,7 @@ export interface components {
             to_client_id: string;
         };
         UserOutputBody: {
-            groups: string[] | null;
+            groups: string[];
             login: string;
             name: string;
         };
