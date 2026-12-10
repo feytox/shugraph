@@ -40,6 +40,7 @@ erDiagram
         enum status
         integer risk_score
         jsonb risk_parts
+        jsonb features
         timestamp detected_at
         timestamp first_event_at
         timestamp last_event_at
@@ -134,6 +135,7 @@ erDiagram
 | `status`           | enum: `new` (новая) / `approved` (подтверждена) / `declined` (отклонена)       | по умолчанию `new`, дальше действия аналитика                                     | `approved`                                                |
 | `risk_score`       | integer                                                                        | вычисление                                                                        | `85`                                                      |
 | `risk_parts`       | jsonb                                                                          | вычисление (значения переменных формулы риска)                                    | `{"scheme": 55, "speed": 15, "hops": 10, "preserved": 5}` |
+| `features` | jsonb | признаки схемы, которые детектор сохраняет вместе с риском | `{"chain": {"hops_count": 4, "preserved_percent": 94}}` |
 | `detected_at`      | timestamp                                                                      | системное: время, когда группа найдена; не меняется                               | `2026-10-12T18:15:00Z`                                    |
 | `first_event_at`   | timestamp                                                                      | вычисляется в приложении на основе событий                                        | `2026-10-12T18:03:00Z`                                    |
 | `last_event_at`    | timestamp                                                                      | вычисляется в приложении на основе событий                                        | `2026-10-12T18:14:00Z`                                    |
@@ -193,4 +195,4 @@ erDiagram
 
 События из `group_events` замороженной группы не засчитываются в новую группу того же типа (SRD-10). Отдельного поля не нужно: проверка идёт по `groups.is_frozen` и `groups.scheme` через связь с `group_events`.
 
-Схемо-зависимые признаки отдельно не хранятся: разбор риска по слагаемым лежит в `groups.risk_parts`, сырьё для него - события группы (`group_events`)
+События группы (`group_events`) служат источником для расчёта. Баллы лежат в `groups.risk_parts`, а значения признаков схемы — в `groups.features`. API добавляет к ним общие поля `accounts_count`, `total_amount` и `span_minutes` внутри `features`.

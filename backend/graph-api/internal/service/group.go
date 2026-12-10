@@ -9,7 +9,7 @@ import (
 )
 
 type groupAssemblyLocker interface {
-	LockAssembly(ctx context.Context) error
+	LockAssembly(ctx context.Context, scheme domain.GroupScheme) error
 }
 
 type groupRepository interface {
@@ -109,12 +109,16 @@ func (s *GroupService) Resolve(ctx context.Context, id uuid.UUID, solution domai
 	var resolvedGroup domain.Group
 
 	if err := s.transactor(ctx, func(r GroupSolutionRepositories) error {
-		err := r.GroupAssemblyLocker.LockAssembly(ctx)
+		group, err := r.Groups.Get(ctx, id)
 		if err != nil {
-			return fmt.Errorf("take assembly lock: %w", err)
+			return err
 		}
 
-		group, err := r.Groups.Get(ctx, id)
+		if err := r.GroupAssemblyLocker.LockAssembly(ctx, group.Scheme); err != nil {
+			return err
+		}
+
+		group, err = r.Groups.Get(ctx, id)
 		if err != nil {
 			return err
 		}

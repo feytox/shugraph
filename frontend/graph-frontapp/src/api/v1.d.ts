@@ -183,6 +183,14 @@ export interface components {
             client_id: string;
             id: string;
         };
+        AddressFeatures: {
+            /** Format: int64 */
+            burst_minutes: number;
+            /** Format: int64 */
+            clients_count: number;
+            /** Format: int64 */
+            devices_count: number;
+        };
         AddressScheme: {
             /** Format: int64 */
             burst: number;
@@ -197,6 +205,12 @@ export interface components {
         };
         AllNoteOutputBody: {
             notes: components["schemas"]["Note"][] | null;
+        };
+        ChainFeatures: {
+            /** Format: int64 */
+            hops_count: number;
+            /** Format: int64 */
+            preserved_percent: number;
         };
         ChainScheme: {
             /** Format: int64 */
@@ -260,6 +274,10 @@ export interface components {
              */
             type: string;
         };
+        FarmFeatures: {
+            /** Format: int64 */
+            clients_count: number;
+        };
         FarmScheme: {
             /** Format: int64 */
             clients: number;
@@ -273,6 +291,10 @@ export interface components {
         Feature: {
             /** Format: int64 */
             accounts_count: number;
+            address?: components["schemas"]["AddressFeatures"];
+            chain?: components["schemas"]["ChainFeatures"];
+            farm?: components["schemas"]["FarmFeatures"];
+            ring?: components["schemas"]["RingFeatures"];
             /**
              * Format: int64
              * @description Elapsed whole minutes between first and last evidence events.
@@ -405,6 +427,12 @@ export interface components {
             id: string;
             source: string;
             target: string;
+        };
+        RingFeatures: {
+            /** Format: int64 */
+            preserved_percent: number;
+            /** Format: int64 */
+            rounds_count: number;
         };
         RingScheme: {
             /** Format: int64 */

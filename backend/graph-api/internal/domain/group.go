@@ -39,6 +39,33 @@ type GroupStats struct {
 	TotalAmount   int64
 }
 
+type SchemeFeatures struct {
+	Farm    *FarmFeatures    `json:"farm,omitempty"`
+	Address *AddressFeatures `json:"address,omitempty"`
+	Chain   *ChainFeatures   `json:"chain,omitempty"`
+	Ring    *RingFeatures    `json:"ring,omitempty"`
+}
+
+type FarmFeatures struct {
+	ClientsCount int `json:"clients_count"`
+}
+
+type AddressFeatures struct {
+	ClientsCount int `json:"clients_count"`
+	DevicesCount int `json:"devices_count"`
+	BurstMinutes int `json:"burst_minutes"`
+}
+
+type ChainFeatures struct {
+	HopsCount        int `json:"hops_count"`
+	PreservedPercent int `json:"preserved_percent"`
+}
+
+type RingFeatures struct {
+	RoundsCount      int `json:"rounds_count"`
+	PreservedPercent int `json:"preserved_percent"`
+}
+
 type RiskLevel string
 
 const (
@@ -67,6 +94,7 @@ type Group struct {
 	Status        GroupStatus
 	RiskScore     int
 	RiskParts     json.RawMessage
+	Features      json.RawMessage
 	RiskLevel     RiskLevel
 	DetectedAt    time.Time
 	FirstEventAt  time.Time

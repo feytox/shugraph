@@ -14,7 +14,7 @@ import (
 )
 
 const getGroup = `-- name: GetGroup :one
-SELECT id, scheme, status, risk_score, risk_parts, detected_at, first_event_at, last_event_at, accounts_count, total_amount, is_frozen, decision_comment, decided_at, risk_level, decided_by_login, decided_by_name
+SELECT id, scheme, status, risk_score, risk_parts, detected_at, first_event_at, last_event_at, accounts_count, total_amount, is_frozen, decision_comment, decided_at, risk_level, features, decided_by_login, decided_by_name
 FROM groups
 WHERE id = $1
 `
@@ -37,6 +37,7 @@ func (q *Queries) GetGroup(ctx context.Context, id uuid.UUID) (Group, error) {
 		&i.DecisionComment,
 		&i.DecidedAt,
 		&i.RiskLevel,
+		&i.Features,
 		&i.DecidedByLogin,
 		&i.DecidedByName,
 	)
@@ -180,8 +181,8 @@ SET is_frozen = TRUE,
     decided_by_name = $3,
     decided_by_login = $4,
     decided_at = NOW()
-WHERE id = $5 AND status = 'new'
-RETURNING id, scheme, status, risk_score, risk_parts, detected_at, first_event_at, last_event_at, accounts_count, total_amount, is_frozen, decision_comment, decided_at, risk_level, decided_by_login, decided_by_name
+WHERE id = $3 AND status = 'new'
+RETURNING id, scheme, status, risk_score, risk_parts, detected_at, first_event_at, last_event_at, accounts_count, total_amount, is_frozen, decision_comment, decided_at, risk_level
 `
 
 type UpdateGroupSolutionParams struct {
@@ -216,8 +217,6 @@ func (q *Queries) UpdateGroupSolution(ctx context.Context, arg UpdateGroupSoluti
 		&i.DecisionComment,
 		&i.DecidedAt,
 		&i.RiskLevel,
-		&i.DecidedByLogin,
-		&i.DecidedByName,
 	)
 	return i, err
 }

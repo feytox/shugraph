@@ -166,6 +166,7 @@ func groupFromRecord(record db.Group) domain.Group {
 		Status:        domain.GroupStatus(record.Status),
 		RiskScore:     int(record.RiskScore),
 		RiskParts:     record.RiskParts,
+		Features:      record.Features,
 		RiskLevel:     domain.RiskLevel(record.RiskLevel),
 		DetectedAt:    record.DetectedAt,
 		FirstEventAt:  record.FirstEventAt,

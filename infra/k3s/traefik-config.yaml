@@ -12,4 +12,12 @@ spec:
       listeners:
         web:
           namespacePolicy:
+            from: Same
+        websecure:
+          port: 8443
+          protocol: HTTPS
+          namespacePolicy:
             from: All
+          mode: Terminate
+          certificateRefs:
+            - name: shugraph-tls
