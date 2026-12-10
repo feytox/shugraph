@@ -195,12 +195,17 @@ it('блокирует запуск при очищенной задержке �
   const delayInput = screen.getByLabelText('Задержка между событиями (сек)');
   const button = within(getScenarioRow('device_farm')).getByRole('button', { name: 'Запустить' });
 
+  expect(screen.getByText('От 0 до 5')).toBeVisible();
+
   fireEvent.change(delayInput, { target: { value: '' } });
 
+  expect(screen.queryByText('От 0 до 5')).not.toBeInTheDocument();
   expect(screen.getByText('Укажите задержку от 0 до 5 секунд')).toBeVisible();
   expect(button).toBeDisabled();
 
   fireEvent.change(delayInput, { target: { value: '3' } });
+  expect(screen.getByText('От 0 до 5')).toBeVisible();
+  expect(screen.queryByText('Укажите задержку от 0 до 5 секунд')).not.toBeInTheDocument();
   expect(button).toBeEnabled();
 });
 

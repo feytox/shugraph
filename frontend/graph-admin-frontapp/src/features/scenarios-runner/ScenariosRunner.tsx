@@ -34,7 +34,7 @@ export function ScenariosRunner() {
           <NumberInput
             size="xs"
             label="Задержка между событиями (сек)"
-            description="От 0 до 5"
+            description={delayValid ? 'От 0 до 5' : undefined}
             min={MIN_DELAY_SECONDS}
             max={MAX_DELAY_SECONDS}
             step={1}
