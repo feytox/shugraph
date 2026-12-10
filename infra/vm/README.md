@@ -20,7 +20,7 @@
 - Прерываемая ВМ выключается сама минимум раз в сутки. Данные на диске сохраняются, k3s поднимается сам при запуске.
 - Включение и выключение: workflow `up` и `down` или локально `./vm.sh up|down` (если есть ключ). ID ВМ оба берут из переменной `VM_ID` окружения `vm` на GitHub, поэтому после пересоздания ВМ код менять не нужно.
 - В конце `up` и `deploy` запускается workflow `autodown`: через час он выключает ВМ, новый запуск сбрасывает таймер. Упавший `up` или `deploy` тоже ставит таймер, потому что ВМ к моменту ошибки могла уже включиться. Чтобы ВМ поработала дольше, отмени запуск `autodown` в Actions. Задержка задаётся `DELAY_MINUTES` в `autodown.yml`. Локальный `./vm.sh up` таймер не запускает.
-- Часть адресов YC снаружи доступна лишь частично. Если SSH на новом адресе не отвечает стабильно 120 с, `up` перезапускает ВМ ради другого адреса, не больше 7 раз, и пишет об этом в лог.
+- Часть адресов YC снаружи доступна лишь частично. Если SSH на новом адресе не отвечает стабильно 120 с, `up` перевыпускает публичный IP (one-to-one NAT) без перезапуска ВМ, не больше 7 раз, и пишет об этом в лог.
 - После включения workflow `up` и `deploy` направляют `shugraph.feytox.ru` и `*.shugraph.feytox.ru` на IP ВМ скриптом `dns.sh` (TTL 60 с). Локальный `./vm.sh up` DNS не трогает, при необходимости: `CLOUDFLARE_API_TOKEN=<токен> CLOUDFLARE_ZONE_ID=<id> DOMAIN=shugraph.feytox.ru ./dns.sh <ip>`.
 - Каждую ночь в 01:00 по МСК `down` выключает ВМ по расписанию.
 
@@ -61,10 +61,11 @@ yc vpc subnet create --name default-ru-central1-e --zone ru-central1-e --network
    ```bash
    ./create-vm.sh
    ```
-3. Создать сервисный аккаунт для CI с правом только запускать и останавливать эту ВМ:
+3. Создать сервисный аккаунт для CI с правом управлять этой ВМ (запуск, остановка и смена NAT) и её публичным IP:
    ```bash
    yc iam service-account create --name shugraph-ci
-   yc compute instance add-access-binding --name shucluster-vm --role compute.operator --service-account-name shugraph-ci
+   yc compute instance add-access-binding --name shucluster-vm --role compute.editor --service-account-name shugraph-ci
+   yc resource-manager folder add-access-binding --id "$(yc config get folder-id)" --role vpc.publicAdmin --service-account-name shugraph-ci
    yc iam key create --service-account-name shugraph-ci --output key.json > /dev/null
    ```
 4. Положить ключи в секреты окружения `vm`, ID ВМ в его переменную `VM_ID` и удалить `key.json`. Это может сделать только владелец репозитория, секреты обычным коллабораторам недоступны:
