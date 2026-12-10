@@ -98,6 +98,7 @@ const (
 )
 
 type Feature struct {
+	domain.SchemeFeatures
 	AccountsCount int   `json:"accounts_count" minimum:"0"`
 	SpanMinutes   int   `json:"span_minutes" minimum:"0" doc:"Elapsed whole minutes between first and last evidence events."`
 	TotalAmount   int64 `json:"total_amount" minimum:"0" doc:"Turnover in kopecks: sum of all evidence transfers, including repeated rounds."`
@@ -299,6 +300,15 @@ func groupItem(group domain.Group) (GroupItem, error) {
 		return GroupItem{}, fmt.Errorf("group %s: %w", group.ID, err)
 	}
 
+	features := Feature{
+		AccountsCount: group.AccountsCount,
+		SpanMinutes:   group.SpanMinutes(),
+		TotalAmount:   group.TotalAmount,
+	}
+	if err := json.Unmarshal(group.Features, &features.SchemeFeatures); err != nil {
+		return GroupItem{}, fmt.Errorf("group %s: decode features: %w", group.ID, err)
+	}
+
 	return GroupItem{
 		ID:           group.ID.String(),
 		Scheme:       GroupSchemeType(group.Scheme),
@@ -309,11 +319,7 @@ func groupItem(group domain.Group) (GroupItem, error) {
 		DetectedAt:   group.DetectedAt,
 		FirstEventAt: group.FirstEventAt,
 		LastEventAt:  group.LastEventAt,
-		Features: Feature{
-			AccountsCount: group.AccountsCount,
-			SpanMinutes:   group.SpanMinutes(),
-			TotalAmount:   group.TotalAmount,
-		},
+		Features:     features,
 	}, nil
 }
 

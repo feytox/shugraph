@@ -38,6 +38,18 @@ components:
         - devices
         - burst
       type: object
+    AllNoteOutputBody:
+      additionalProperties: false
+      properties:
+        notes:
+          items:
+            $ref: "#/components/schemas/Note"
+          type:
+            - array
+            - "null"
+      required:
+        - notes
+      type: object
     ChainScheme:
       additionalProperties: false
       properties:
@@ -58,6 +70,16 @@ components:
         - speed
         - hops
         - preserved
+      type: object
+    CreateNoteInputBody:
+      additionalProperties: false
+      properties:
+        text:
+          description: Текст заметки
+          minLength: 1
+          type: string
+      required:
+        - text
       type: object
     Decision:
       additionalProperties: false
@@ -477,6 +499,21 @@ components:
         - client_id
         - device_id
         - address_id
+      type: object
+    Note:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        id:
+          type: string
+        text:
+          type: string
+      required:
+        - id
+        - text
+        - created_at
       type: object
     OwnershipEdge:
       additionalProperties: false
@@ -937,6 +974,61 @@ paths:
       summary: Confirm or decline a new group
       tags:
         - Groups
+  /api/v1/notes:
+    get:
+      operationId: get-all-notes
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllNoteOutputBody"
+          description: OK
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Retrieve all notes
+      tags:
+        - Notes
+    post:
+      operationId: create-note
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNoteInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Bad Request
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Create a new note
+      tags:
+        - Notes
   /healthz:
     get:
       operationId: health

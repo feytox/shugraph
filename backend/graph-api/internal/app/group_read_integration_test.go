@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 	"github.com/feytox/shugraph/backend/graph-api/internal/handler"
 )
 
@@ -29,12 +30,15 @@ func TestGroupRead_ScenarioGroupInListAndCard(t *testing.T) {
 	clearEventTables(t)
 	playScenario(t, sc)
 
-	var id uuid.UUID
+	var (
+		id             uuid.UUID
+		detectedAt     time.Time
+		storedFeatures []byte
+	)
 
-	var detectedAt time.Time
-
-	err := testPool.QueryRow(t.Context(), "SELECT id, detected_at FROM groups").Scan(&id, &detectedAt)
+	err := testPool.QueryRow(t.Context(), "SELECT id, detected_at, features FROM groups").Scan(&id, &detectedAt, &storedFeatures)
 	require.NoError(t, err)
+	require.JSONEq(t, `{"farm":{"clients_count":3}}`, string(storedFeatures))
 
 	stored := expectedGroups(t, sc)[0]
 	expected := handler.GroupItem{
@@ -48,9 +52,10 @@ func TestGroupRead_ScenarioGroupInListAndCard(t *testing.T) {
 		FirstEventAt: stored.FirstEventAt,
 		LastEventAt:  stored.LastEventAt,
 		Features: handler.Feature{
-			AccountsCount: stored.AccountsCount,
-			SpanMinutes:   28,
-			TotalAmount:   stored.TotalAmount,
+			SchemeFeatures: domain.SchemeFeatures{Farm: &domain.FarmFeatures{ClientsCount: 3}},
+			AccountsCount:  stored.AccountsCount,
+			SpanMinutes:    28,
+			TotalAmount:    stored.TotalAmount,
 		},
 	}
 
