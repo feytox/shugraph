@@ -49,5 +49,7 @@ func registerAPI(router chi.Router, deps Deps) huma.API {
 	registerEvents(api, &eventHandlers{events: deps.Events, log: deps.Log})
 	registerGroups(api, &groupHandlers{groups: deps.Groups, log: deps.Log})
 
+	registerUser(api)
+
 	return api
 }
