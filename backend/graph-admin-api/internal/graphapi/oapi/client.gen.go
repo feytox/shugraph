@@ -269,8 +269,10 @@ type ChainScheme struct {
 
 // Decision defines model for Decision.
 type Decision struct {
-	Comment   string    `json:"comment"`
-	DecidedAt time.Time `json:"decided_at"`
+	Comment        string    `json:"comment"`
+	DecidedAt      time.Time `json:"decided_at"`
+	DecidedByLogin string    `json:"decided_by_login"`
+	DecidedByName  string    `json:"decided_by_name"`
 }
 
 // ErrorDetail defines model for ErrorDetail.
@@ -560,6 +562,13 @@ type TransferPayload struct {
 	ToClientId    string    `json:"to_client_id"`
 }
 
+// UserOutputBody defines model for UserOutputBody.
+type UserOutputBody struct {
+	Groups []string `json:"groups"`
+	Login  string   `json:"login"`
+	Name   string   `json:"name"`
+}
+
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
 	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
@@ -573,6 +582,19 @@ type ListGroupsParams struct {
 
 // ListGroupsParamsStatus defines parameters for ListGroups.
 type ListGroupsParamsStatus string
+
+// ResolveGroupParams defines parameters for ResolveGroup.
+type ResolveGroupParams struct {
+	RemoteName *string `json:"Remote-Name,omitempty"`
+	RemoteUser *string `json:"Remote-User,omitempty"`
+}
+
+// WhoamiParams defines parameters for Whoami.
+type WhoamiParams struct {
+	RemoteName   *string `json:"Remote-Name,omitempty"`
+	RemoteUser   *string `json:"Remote-User,omitempty"`
+	RemoteGroups *string `json:"Remote-Groups,omitempty"`
+}
 
 // LoginEventJSONRequestBody defines body for LoginEvent for application/json ContentType.
 type LoginEventJSONRequestBody = LoginPayload
@@ -705,14 +727,19 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-	ResolveGroupWithBody(ctx context.Context, groupId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ResolveGroupWithBody(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResolveGroup Confirm or decline a new group
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-	ResolveGroup(ctx context.Context, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ResolveGroup(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// Whoami Returns the current user login, name, groups
+	//
+	// Corresponds with GET /api/v1/whoami (the `Whoami` operationId).
+	Whoami(ctx context.Context, params *WhoamiParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Health Check that the process is alive
 	//
@@ -843,8 +870,8 @@ func (c *Client) GetGroupGraph(ctx context.Context, groupId openapi_types.UUID, 
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-func (c *Client) ResolveGroupWithBody(ctx context.Context, groupId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewResolveGroupRequestWithBody(c.Server, groupId, contentType, body)
+func (c *Client) ResolveGroupWithBody(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveGroupRequestWithBody(c.Server, groupId, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -860,8 +887,23 @@ func (c *Client) ResolveGroupWithBody(ctx context.Context, groupId openapi_types
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-func (c *Client) ResolveGroup(ctx context.Context, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewResolveGroupRequest(c.Server, groupId, body)
+func (c *Client) ResolveGroup(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveGroupRequest(c.Server, groupId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// Whoami Returns the current user login, name, groups
+//
+// Corresponds with GET /api/v1/whoami (the `Whoami` operationId).
+func (c *Client) Whoami(ctx context.Context, params *WhoamiParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWhoamiRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1143,18 +1185,18 @@ func NewGetGroupGraphRequest(server string, groupId openapi_types.UUID) (*http.R
 }
 
 // NewResolveGroupRequest calls the generic ResolveGroup builder with application/json body
-func NewResolveGroupRequest(server string, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody) (*http.Request, error) {
+func NewResolveGroupRequest(server string, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewResolveGroupRequestWithBody(server, groupId, "application/json", bodyReader)
+	return NewResolveGroupRequestWithBody(server, groupId, params, "application/json", bodyReader)
 }
 
 // NewResolveGroupRequestWithBody constructs an http.Request for the ResolveGroup method, with any body, and a specified content type
-func NewResolveGroupRequestWithBody(server string, groupId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+func NewResolveGroupRequestWithBody(server string, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -1185,6 +1227,96 @@ func NewResolveGroupRequestWithBody(server string, groupId openapi_types.UUID, c
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.RemoteName != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Remote-Name", *params.RemoteName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-Name", headerParam0)
+		}
+
+		if params.RemoteUser != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Remote-User", *params.RemoteUser, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-User", headerParam1)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewWhoamiRequest constructs an http.Request for the Whoami method
+func NewWhoamiRequest(server string, params *WhoamiParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/whoami")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.RemoteName != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Remote-Name", *params.RemoteName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-Name", headerParam0)
+		}
+
+		if params.RemoteUser != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Remote-User", *params.RemoteUser, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-User", headerParam1)
+		}
+
+		if params.RemoteGroups != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "Remote-Groups", *params.RemoteGroups, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-Groups", headerParam2)
+		}
+
+	}
 
 	return req, nil
 }
@@ -1341,14 +1473,21 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-	ResolveGroupWithBodyWithResponse(ctx context.Context, groupId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error)
+	ResolveGroupWithBodyWithResponse(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error)
 
 	// ResolveGroupWithResponse Confirm or decline a new group
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-	ResolveGroupWithResponse(ctx context.Context, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error)
+	ResolveGroupWithResponse(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error)
+
+	// WhoamiWithResponse Returns the current user login, name, groups
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/whoami (the `Whoami` operationId).
+	WhoamiWithResponse(ctx context.Context, params *WhoamiParams, reqEditors ...RequestEditorFn) (*WhoamiResponse, error)
 
 	// HealthWithResponse Check that the process is alive
 	//
@@ -1682,6 +1821,8 @@ type ResolveGroupResponse struct {
 	JSON200 *GroupSolutionOutputBody
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *ErrorModel
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ErrorModel
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *ErrorModel
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
@@ -1700,6 +1841,11 @@ func (r ResolveGroupResponse) GetJSON200() *GroupSolutionOutputBody {
 // GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
 func (r ResolveGroupResponse) GetApplicationproblemJSON400() *ErrorModel {
 	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ResolveGroupResponse) GetApplicationproblemJSON401() *ErrorModel {
+	return r.ApplicationproblemJSON401
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
@@ -1745,6 +1891,68 @@ func (r ResolveGroupResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ResolveGroupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WhoamiResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UserOutputBody
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ErrorModel
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *ErrorModel
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WhoamiResponse) GetJSON200() *UserOutputBody {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r WhoamiResponse) GetApplicationproblemJSON401() *ErrorModel {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r WhoamiResponse) GetApplicationproblemJSON422() *ErrorModel {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r WhoamiResponse) GetApplicationproblemJSON500() *ErrorModel {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r WhoamiResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WhoamiResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WhoamiResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WhoamiResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -1950,8 +2158,8 @@ func (c *ClientWithResponses) GetGroupGraphWithResponse(ctx context.Context, gro
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-func (c *ClientWithResponses) ResolveGroupWithBodyWithResponse(ctx context.Context, groupId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error) {
-	rsp, err := c.ResolveGroupWithBody(ctx, groupId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) ResolveGroupWithBodyWithResponse(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error) {
+	rsp, err := c.ResolveGroupWithBody(ctx, groupId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -1963,12 +2171,25 @@ func (c *ClientWithResponses) ResolveGroupWithBodyWithResponse(ctx context.Conte
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-func (c *ClientWithResponses) ResolveGroupWithResponse(ctx context.Context, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error) {
-	rsp, err := c.ResolveGroup(ctx, groupId, body, reqEditors...)
+func (c *ClientWithResponses) ResolveGroupWithResponse(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error) {
+	rsp, err := c.ResolveGroup(ctx, groupId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseResolveGroupResponse(rsp)
+}
+
+// WhoamiWithResponse Returns the current user login, name, groups
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/whoami (the `Whoami` operationId).
+func (c *ClientWithResponses) WhoamiWithResponse(ctx context.Context, params *WhoamiParams, reqEditors ...RequestEditorFn) (*WhoamiResponse, error) {
+	rsp, err := c.Whoami(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWhoamiResponse(rsp)
 }
 
 // HealthWithResponse Check that the process is alive
@@ -2272,6 +2493,13 @@ func ParseResolveGroupResponse(rsp *http.Response) (*ResolveGroupResponse, error
 		}
 		response.ApplicationproblemJSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorModel
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -2285,6 +2513,53 @@ func ParseResolveGroupResponse(rsp *http.Response) (*ResolveGroupResponse, error
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWhoamiResponse parses an HTTP response from a WhoamiWithResponse call
+func ParseWhoamiResponse(rsp *http.Response) (*WhoamiResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WhoamiResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserOutputBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest ErrorModel
