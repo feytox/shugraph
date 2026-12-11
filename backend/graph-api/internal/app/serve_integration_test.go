@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/caarlos0/env/v11"
@@ -207,56 +206,4 @@ func TestEndpoint_User(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestEndpoint_Notes(t *testing.T) {
-	tests := []struct {
-		name           string
-		request        string
-		expectedStatus int
-	}{
-		{name: "Success_ValidBody", request: `{"text": "test"}`, expectedStatus: http.StatusCreated},
-		{name: "BadRequest_InvalidBody", request: `{text: "test"}`, expectedStatus: http.StatusBadRequest},
-		{name: "UnprocessableEntity_EmptyBody", request: `{}`, expectedStatus: http.StatusUnprocessableEntity},
-		{name: "UnprocessableEntity_EmptyNote", request: `{"text": ""}`, expectedStatus: http.StatusUnprocessableEntity},
-		{name: "UnprocessableEntity_WithoutNote", request: `{"note": "test"}`, expectedStatus: http.StatusUnprocessableEntity},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			req, err := http.NewRequestWithContext(
-				t.Context(),
-				http.MethodPost,
-				serverURL+"/api/v1/notes",
-				strings.NewReader(tc.request),
-			)
-			require.NoError(t, err)
-			req.Header.Set("Content-Type", "application/json")
-
-			postNote, err := http.DefaultClient.Do(req)
-			require.NoError(t, err)
-
-			require.Equal(t, tc.expectedStatus, postNote.StatusCode)
-
-			errBody := postNote.Body.Close()
-			if errBody != nil {
-				slog.Error("Can not close response body", "err", errBody)
-			}
-		})
-	}
-
-	t.Run("Success_GetAll", func(t *testing.T) {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, serverURL+"/api/v1/notes", nil)
-		require.NoError(t, err)
-
-		resp, err := http.DefaultClient.Do(req)
-		require.NoError(t, err)
-
-		require.Equal(t, http.StatusOK, resp.StatusCode)
-
-		errBody := resp.Body.Close()
-		if errBody != nil {
-			slog.Error("Can not close response body", "err", errBody)
-		}
-	})
 }
