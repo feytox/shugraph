@@ -241,4 +241,3 @@ func TestRiskRules_ScoreAddress(t *testing.T) {
 		})
 	}
 }
-

@@ -74,6 +74,7 @@ func (g AddressGroup) AccountIDs() []string {
 func (r GroupRules) AddressEvidence(group AddressGroup, transfers []AddressTransfer) (GroupEvidence, bool) {
 	members := group.members()
 	collectors := collectorAccounts(members, transfers, r.Address.MinCollectorSenders)
+
 	if len(collectors) == 0 {
 		return GroupEvidence{}, false
 	}
