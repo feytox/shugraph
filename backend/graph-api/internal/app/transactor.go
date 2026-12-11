@@ -22,9 +22,10 @@ func inTx[R any](pool *pgxpool.Pool, opts pgx.TxOptions, repositories func(pgx.T
 
 func eventRepositories(tx pgx.Tx) service.EventRepositories {
 	return service.EventRepositories{
-		Events: repository.NewPgEventRepository(tx),
-		Groups: repository.NewPgGroupAssemblyRepository(tx),
-		Farms:  repository.NewPgFarmRepository(tx),
+		Events:    repository.NewPgEventRepository(tx),
+		Groups:    repository.NewPgGroupAssemblyRepository(tx),
+		Farms:     repository.NewPgFarmRepository(tx),
+		Addresses: repository.NewPgAddressRepository(tx),
 	}
 }
 
