@@ -2,7 +2,7 @@
 # Включает и выключает ВМ с k3s.
 #   up    запускает ВМ, ждёт готовности k3s и печатает IP
 #   down  останавливает ВМ
-# Нужны yc с ролью compute.operator на ВМ и jq, для up ещё ssh.
+# Нужны yc с ролями compute.editor на ВМ и vpc.publicAdmin на каталог, jq и ssh для up.
 # VM_ID: ID ВМ. Если не задан, скрипт берёт переменную VM_ID окружения vm на GitHub через gh.
 # SSH_KEY: ключ для up, по умолчанию ~/.ssh/shugraph-ci.
 set -euo pipefail
@@ -43,7 +43,44 @@ stop() {
   wait_status STOPPED
 }
 
-address() { vm | jq -r '.network_interfaces[0].primary_v4_address.one_to_one_nat.address'; }
+address() { vm | jq -r '.network_interfaces[0].primary_v4_address.one_to_one_nat.address // empty'; }
+
+address_is() {
+  local ip
+  ip=$(address)
+  [[ $1 == empty && -z $ip ]] || [[ $1 == present && -n $ip ]]
+}
+
+wait_address() {
+  local want=$1
+  for _ in $(seq 30); do
+    address_is "$want" && return 0
+    sleep 2
+  done
+  echo "Публичный IP не стал $want за минуту" >&2
+  return 1
+}
+
+retry_nat() {
+  local op=$1 want=$2
+  shift 2
+  for _ in $(seq 12); do
+    yc compute instance "$op" --id "$VM_ID" --network-interface-index 0 "$@" --async > /dev/null && return
+    address_is "$want" && return 0
+    sleep 5
+  done
+  echo "Операция $op не прошла за минуту" >&2
+  return 1
+}
+
+reissue_nat() {
+  if [[ -n $(address) ]]; then
+    retry_nat remove-one-to-one-nat empty
+    wait_address empty
+  fi
+  retry_nat add-one-to-one-nat present --nat-ip-version ipv4
+  wait_address present
+}
 
 sshd_stable() {
   local ok=0 deadline=$((SECONDS + SSHD_WAIT))
@@ -59,18 +96,18 @@ sshd_stable() {
 }
 
 wait_k3s() {
-  local ip=$1 err rc
+  local ip=$1 out rc
   local ssh=(timeout 30 ssh -i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10
     -o ServerAliveInterval=5 -o ServerAliveCountMax=2 "$SSH_USER@$ip")
   for _ in $(seq 30); do
     rc=0
-    err=$("${ssh[@]}" 'sudo k3s kubectl wait --for=condition=Ready node --all --timeout=10s' 2>&1) || rc=$?
+    out=$("${ssh[@]}" 'sudo k3s kubectl wait --for=condition=Ready node --all --timeout=10s && sudo k3s kubectl get nodes' 2>&1) || rc=$?
     if (( rc == 0 )); then
-      "${ssh[@]}" 'sudo k3s kubectl get nodes'
+      printf '%s\n' "$out"
       return 0
     fi
-    (( rc == 124 )) && err="команда на ВМ не завершилась за 30 секунд"
-    echo "$(date -u +%T) k3s на $ip не готов: ${err##*$'\n'}" >&2
+    (( rc == 124 )) && out="команда на ВМ не завершилась за 30 секунд"
+    echo "$(date -u +%T) k3s на $ip не готов: ${out##*$'\n'}" >&2
     sleep 10
   done
   echo "k3s не стал Ready за 10 минут" >&2
@@ -87,15 +124,17 @@ up() {
   local ip reissue
   for reissue in $(seq 0 "$MAX_REISSUES"); do
     ip=$(address)
+    if [[ -z $ip ]]; then
+      reissue_nat
+      ip=$(address)
+    fi
     sshd_stable "$ip" && break
     if (( reissue == MAX_REISSUES )); then
-      echo "SSH на ВМ недоступен после $MAX_REISSUES перезапусков, последний IP $ip" >&2
+      echo "SSH на ВМ недоступен после $MAX_REISSUES смен адреса, последний IP $ip" >&2
       return 1
     fi
-    echo "$(date -u +%T) IP $ip недоступен: sshd не ответил $SSHD_CHECKS раз подряд за $SSHD_WAIT с, перезапускаю ВМ" >&2
-    stop
-    start
-    wait_status RUNNING
+    echo "$(date -u +%T) IP $ip недоступен: sshd не ответил $SSHD_CHECKS раз подряд за $SSHD_WAIT с, меняю NAT" >&2
+    reissue_nat
   done
 
   wait_k3s "$ip"
