@@ -11,6 +11,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteAllAccounts = `-- name: DeleteAllAccounts :exec
+DELETE FROM accounts
+`
+
+func (q *Queries) DeleteAllAccounts(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteAllAccounts)
+	return err
+}
+
+const deleteAllClients = `-- name: DeleteAllClients :exec
+DELETE FROM clients
+`
+
+func (q *Queries) DeleteAllClients(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteAllClients)
+	return err
+}
+
+const deleteAllDevices = `-- name: DeleteAllDevices :exec
+DELETE FROM devices
+`
+
+func (q *Queries) DeleteAllDevices(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteAllDevices)
+	return err
+}
+
 const deleteAllEvents = `-- name: DeleteAllEvents :execrows
 DELETE FROM events
 `
@@ -33,6 +60,15 @@ func (q *Queries) DeleteAllGroups(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteAllNetworkAddresses = `-- name: DeleteAllNetworkAddresses :exec
+DELETE FROM network_addresses
+`
+
+func (q *Queries) DeleteAllNetworkAddresses(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteAllNetworkAddresses)
+	return err
 }
 
 const deleteUnlinkedEventsInPeriod = `-- name: DeleteUnlinkedEventsInPeriod :execrows
@@ -86,13 +122,4 @@ func (q *Queries) DeleteUnresolvedGroupsInPeriod(ctx context.Context, arg Delete
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const truncateGraphEntities = `-- name: TruncateGraphEntities :exec
-TRUNCATE accounts, clients, devices, network_addresses CASCADE
-`
-
-func (q *Queries) TruncateGraphEntities(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, truncateGraphEntities)
-	return err
 }

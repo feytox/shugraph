@@ -75,6 +75,27 @@ func TestDataCleanup_PreservesResolvedGroupAndDeletesUnresolved(t *testing.T) {
 	require.Equal(t, expectedGroupEvents, rows["events"])
 }
 
+func TestDataCleanup_PeriodDeletesOnlyMatchingGroup(t *testing.T) {
+	clearEventTables(t)
+
+	putLogins(t, "dev-in-period", 0, "in-c1", "in-c2", "in-c3")
+	putLogins(t, "dev-out-period", 120, "out-c1", "out-c2", "out-c3")
+	require.Len(t, storedGroups(t), 2)
+
+	var res dataCleanupResponse
+
+	status := postAdminJSON(t, adminCleanupPath, map[string]time.Time{
+		"from": eventTime,
+		"to":   eventTime.Add(10 * time.Minute),
+	}, &res)
+	require.Equal(t, http.StatusOK, status)
+	require.Equal(t, int64(1), res.DeletedGroups)
+	require.Equal(t, int64(3), res.DeletedEvents)
+
+	require.Len(t, storedGroups(t), 1)
+	require.Equal(t, 3, countEventRows(t)["events"])
+}
+
 func TestDataCleanup_OutsidePeriodAndInvalidPeriod(t *testing.T) {
 	clearEventTables(t)
 
