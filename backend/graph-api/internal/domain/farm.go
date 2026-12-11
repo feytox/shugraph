@@ -19,11 +19,13 @@ type FarmLogin struct {
 	ClientID   string
 }
 
-type FarmTransfer struct {
+type TransferLink struct {
 	EventID       string
 	FromAccountID string
 	ToAccountID   string
 }
+
+type FarmTransfer = TransferLink
 
 type Farm struct {
 	Window TimeWindow
@@ -99,6 +101,10 @@ func (f Farm) members() accountSet {
 }
 
 func (r FarmRules) collectors(members accountSet, transfers []FarmTransfer) accountSet {
+	return collectorAccounts(members, transfers, r.MinCollectorSenders)
+}
+
+func collectorAccounts(members accountSet, transfers []TransferLink, minSenders int) accountSet {
 	senders := make(map[string]accountSet)
 
 	for _, transfer := range transfers {
@@ -116,7 +122,7 @@ func (r FarmRules) collectors(members accountSet, transfers []FarmTransfer) acco
 	collectors := make(accountSet)
 
 	for account, from := range senders {
-		if len(from) >= r.MinCollectorSenders {
+		if len(from) >= minSenders {
 			collectors[account] = struct{}{}
 		}
 	}

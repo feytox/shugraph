@@ -33,10 +33,14 @@ type HTTP struct {
 }
 
 type Groups struct {
-	Window                  time.Duration `env:"GROUP_WINDOW" envDefault:"24h"`
-	FarmMinClients          int           `env:"FARM_MIN_CLIENTS" envDefault:"3"`
-	FarmMinCollectorSenders int           `env:"FARM_MIN_COLLECTOR_SENDERS" envDefault:"2"`
-	Risk                    Risk
+	Window                     time.Duration `env:"GROUP_WINDOW" envDefault:"24h"`
+	FarmMinClients             int           `env:"FARM_MIN_CLIENTS" envDefault:"3"`
+	FarmMinCollectorSenders    int           `env:"FARM_MIN_COLLECTOR_SENDERS" envDefault:"2"`
+	AddressMinClients          int           `env:"ADDRESS_MIN_CLIENTS" envDefault:"4"`
+	AddressMinDevices          int           `env:"ADDRESS_MIN_DEVICES" envDefault:"2"`
+	AddressBurstWindow         time.Duration `env:"ADDRESS_BURST_WINDOW" envDefault:"60m"`
+	AddressMinCollectorSenders int           `env:"ADDRESS_MIN_COLLECTOR_SENDERS" envDefault:"2"`
+	Risk                       Risk
 }
 
 func (g Groups) Rules() domain.GroupRules {
@@ -45,6 +49,12 @@ func (g Groups) Rules() domain.GroupRules {
 		Farm: domain.FarmRules{
 			MinClients:          g.FarmMinClients,
 			MinCollectorSenders: g.FarmMinCollectorSenders,
+		},
+		Address: domain.AddressRules{
+			MinClients:          g.AddressMinClients,
+			MinDevices:          g.AddressMinDevices,
+			BurstWindow:         g.AddressBurstWindow,
+			MinCollectorSenders: g.AddressMinCollectorSenders,
 		},
 		Risk: g.Risk.Rules(),
 	}

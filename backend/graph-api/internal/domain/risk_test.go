@@ -32,6 +32,24 @@ var riskMDRules = RiskRules{
 		},
 		CollectorPoints: 10,
 	},
+	Address: AddressRiskRules{
+		SchemePoints: 40,
+		ClientsPoints: RiskSteps[int]{
+			{From: 4, Value: 0},
+			{From: 5, Value: 10},
+			{From: 7, Value: 15},
+		},
+		DevicesPoints: RiskSteps[int]{
+			{From: 2, Value: 0},
+			{From: 3, Value: 5},
+			{From: 5, Value: 10},
+		},
+		BurstPoints: RiskSteps[int]{
+			{From: 0, Value: 10},
+			{From: 11, Value: 5},
+			{From: 31, Value: 0},
+		},
+	},
 }
 
 func statsWithSpan(span time.Duration) GroupStats {
@@ -177,3 +195,50 @@ func TestRiskSteps_Levels(t *testing.T) {
 		require.Equal(t, tt.wantLevel, riskMDRules.Levels.At(tt.score), "score %d", tt.score)
 	}
 }
+
+func TestRiskRules_ScoreAddress(t *testing.T) {
+	tests := []struct {
+		name      string
+		span      time.Duration
+		facts     AddressFacts
+		wantScore int
+		wantLevel RiskLevel
+		wantParts string
+	}{
+		{
+			name:      "scenario shared_address",
+			span:      40 * time.Minute,
+			facts:     AddressFacts{ClientsCount: 4, DevicesCount: 3, BurstMinutes: 10},
+			wantScore: 65,
+			wantLevel: RiskLevelMedium,
+			wantParts: `{"scheme": 40, "speed": 10, "clients": 0, "devices": 5, "burst": 10}`,
+		},
+		{
+			name:      "scenario farm_and_address",
+			span:      45 * time.Minute,
+			facts:     AddressFacts{ClientsCount: 4, DevicesCount: 2, BurstMinutes: 10},
+			wantScore: 60,
+			wantLevel: RiskLevelMedium,
+			wantParts: `{"scheme": 40, "speed": 10, "clients": 0, "devices": 0, "burst": 10}`,
+		},
+		{
+			name:      "high scale and slow burst",
+			span:      5 * time.Minute,
+			facts:     AddressFacts{ClientsCount: 7, DevicesCount: 5, BurstMinutes: 35},
+			wantScore: 85,
+			wantLevel: RiskLevelHigh,
+			wantParts: `{"scheme": 40, "speed": 20, "clients": 15, "devices": 10, "burst": 0}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			risk := riskMDRules.ScoreAddress(statsWithSpan(tt.span), tt.facts)
+
+			require.Equal(t, tt.wantScore, risk.Score)
+			require.Equal(t, tt.wantLevel, risk.Level)
+			require.JSONEq(t, tt.wantParts, string(risk.Parts))
+		})
+	}
+}
+

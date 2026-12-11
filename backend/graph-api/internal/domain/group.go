@@ -18,9 +18,10 @@ const (
 )
 
 type GroupRules struct {
-	Window time.Duration
-	Farm   FarmRules
-	Risk   RiskRules
+	Window  time.Duration
+	Farm    FarmRules
+	Address AddressRules
+	Risk    RiskRules
 }
 
 type TimeWindow struct {
