@@ -4,112 +4,160 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/caarlos0/env/v11"
-	"github.com/stretchr/testify/assert"
+	"github.com/feytox/shugraph/backend/graph-admin-api/internal/domain"
+	"github.com/feytox/shugraph/backend/graph-admin-api/internal/graphapi/oapi"
+	scenariosfs "github.com/feytox/shugraph/backend/graph-admin-api/scenarios"
 	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/config"
-	pgdb "github.com/feytox/shugraph/backend/graph-admin-api/internal/postgres"
 )
 
-func TestProxyNoteIntegration(t *testing.T) {
+type receivedRequest struct {
+	method  string
+	path    string
+	body    []byte
+	readErr error
+}
+
+func TestRunScenarioIntegration(t *testing.T) {
+	scenarioName := "ring"
+	expected := loadExpectedEvents(t, scenarioName)
+
 	graphAPIStatus := &atomic.Int32{}
-	srv := startServer(t, startFakeGraphAPI(t, graphAPIStatus))
+	graphAPI, received := startFakeGraphAPI(t, graphAPIStatus, len(expected))
 
-	t.Run("readyz", func(t *testing.T) {
-		rec := request(t, srv, http.MethodGet, "/readyz", "")
+	srv := startServer(t, graphAPI.URL)
+	t.Cleanup(srv.scenarioStopper.Stop)
 
-		assert.Equal(t, http.StatusOK, rec.Code)
-	})
-
-	t.Run("note is saved", func(t *testing.T) {
+	t.Run("scenarios is run", func(t *testing.T) {
 		graphAPIStatus.Store(http.StatusCreated)
 
-		rec := request(t, srv, http.MethodPost, "/admin-api/v1/notes/proxy", `{"text":"hello"}`)
-		require.Equal(t, http.StatusCreated, rec.Code)
+		rec := request(t, srv, http.MethodPost, "/admin-api/v1/scenarios/"+scenarioName+"/run?delay_s=0")
+		require.Equal(t, http.StatusAccepted, rec.Code)
 
-		var resp struct {
-			ID int64 `json:"id"`
+		for _, want := range expected {
+			select {
+			case got := <-received:
+				require.NoError(t, validateRequest(got, want))
+			case <-time.After(10 * time.Second):
+				require.Fail(t, "timed out waiting for scenario events")
+			}
 		}
-		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
 
-		var graphNoteID, text string
-
-		err := srv.pool.QueryRow(t.Context(), "SELECT graph_note_id, text FROM proxied_notes WHERE id = $1", resp.ID).Scan(&graphNoteID, &text)
-
-		require.NoError(t, err)
-		assert.Equal(t, "note-1", graphNoteID)
-		assert.Equal(t, "hello", text)
+		require.Empty(t, received)
 	})
 
-	t.Run("graph-api failure is not saved", func(t *testing.T) {
-		graphAPIStatus.Store(http.StatusServiceUnavailable)
-
-		before := countNotes(t, srv)
-
-		rec := request(t, srv, http.MethodPost, "/admin-api/v1/notes/proxy", `{"text":"lost"}`)
-
-		assert.Equal(t, http.StatusBadGateway, rec.Code)
-		assert.Equal(t, before, countNotes(t, srv))
+	t.Run("non exist scenario send not found", func(t *testing.T) {
+		rec := request(t, srv, http.MethodPost, "/admin-api/v1/scenarios/nonexistent_scenario/run")
+		require.Equal(t, http.StatusNotFound, rec.Code)
+		require.Empty(t, received)
 	})
 }
 
-func startFakeGraphAPI(t *testing.T, status *atomic.Int32) string {
+func startFakeGraphAPI(t *testing.T, status *atomic.Int32, expectedCount int) (*httptest.Server, <-chan receivedRequest) {
 	t.Helper()
 
-	graph := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	received := make(chan receivedRequest, expectedCount)
+
+	graph := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		body, readErr := io.ReadAll(req.Body)
+
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(int(status.Load()))
-		_, _ = io.WriteString(w, `{"id":"note-1","text":"hello","created_at":"2026-10-16T10:00:00Z"}`)
+
+		select {
+		case received <- receivedRequest{
+			method:  req.Method,
+			path:    req.URL.Path,
+			body:    body,
+			readErr: readErr,
+		}:
+		default:
+		}
 	}))
 	t.Cleanup(graph.Close)
 
-	return graph.URL
+	return graph, received
+}
+
+func validateRequest(got receivedRequest, expected expectedEvent) error {
+	if got.readErr != nil {
+		return fmt.Errorf("event %q: read body: %w", expected.EventID, got.readErr)
+	}
+
+	if got.method != http.MethodPut {
+		return fmt.Errorf("event %q: expected %s method, got %s", expected.EventID, http.MethodPut, got.method)
+	}
+
+	if got.path != expected.Path {
+		return fmt.Errorf("event %q: expected path %s, got %s", expected.EventID, expected.Path, got.path)
+	}
+
+	switch expected.Type {
+	case domain.EventTypeLogin:
+		return matchPayload(got.body, expected.EventID, *expected.Login, func(p oapi.LoginPayload) oapi.LoginPayload {
+			p.OccurredAt = p.OccurredAt.UTC()
+			return p
+		})
+	case domain.EventTypeTransfer:
+		return matchPayload(got.body, expected.EventID, *expected.Transfer, func(p oapi.TransferPayload) oapi.TransferPayload {
+			p.OccurredAt = p.OccurredAt.UTC()
+			return p
+		})
+	default:
+		return fmt.Errorf("event %q: unknown expected type %q", expected.EventID, expected.Type)
+	}
+}
+
+func matchPayload[T comparable](body []byte, eventID string, want T, normalize func(T) T) error {
+	var actual T
+
+	err := json.Unmarshal(body, &actual)
+	if err != nil {
+		return fmt.Errorf("event %q: unmarshal payload: %w", eventID, err)
+	}
+
+	actual = normalize(actual)
+	want = normalize(want)
+
+	if actual != want {
+		return fmt.Errorf("event %q: wrong payload:\ngot:  %+v\nwant: %+v", eventID, actual, want)
+	}
+
+	return nil
 }
 
 func startServer(t *testing.T, graphAPIURL string) *server {
 	t.Helper()
 
-	ctx := t.Context()
-
-	pg, err := postgres.Run(ctx, "postgres:18-alpine", postgres.BasicWaitStrategies())
-	testcontainers.CleanupContainer(t, pg)
-	require.NoError(t, err)
-
-	databaseURL, err := pg.ConnectionString(ctx, "sslmode=disable")
-	require.NoError(t, err)
-
 	cfg, err := env.ParseAsWithOptions[config.Serve](env.Options{Environment: map[string]string{
-		"DATABASE_URL":  databaseURL,
 		"GRAPH_API_URL": graphAPIURL,
 	}})
 	require.NoError(t, err)
 
 	log := slog.New(slog.DiscardHandler)
 
-	srv, err := newServer(ctx, cfg, log)
+	srv, err := newServer(cfg, log)
 	require.NoError(t, err)
-	t.Cleanup(srv.close)
-
-	require.NoError(t, pgdb.Migrate(ctx, srv.pool, log))
 
 	return srv
 }
 
-func request(t *testing.T, srv *server, method, path, body string) *httptest.ResponseRecorder {
+func request(t *testing.T, srv *server, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
 	req.Header.Set("Content-Type", "application/json")
 
 	rec := httptest.NewRecorder()
@@ -118,11 +166,67 @@ func request(t *testing.T, srv *server, method, path, body string) *httptest.Res
 	return rec
 }
 
-func countNotes(t *testing.T, srv *server) int {
+type expectedEvent struct {
+	EventID  string
+	Path     string
+	Type     string
+	Login    *oapi.LoginPayload
+	Transfer *oapi.TransferPayload
+}
+
+func loadExpectedEvents(t *testing.T, scenarioName string) []expectedEvent {
 	t.Helper()
 
-	var count int
-	require.NoError(t, srv.pool.QueryRow(t.Context(), "SELECT count(*) FROM proxied_notes").Scan(&count))
+	raw, err := fs.ReadFile(scenariosfs.FS, scenarioName+".json")
+	require.NoError(t, err)
 
-	return count
+	var scenario struct {
+		Events []json.RawMessage `json:"events"`
+	}
+
+	err = json.Unmarshal(raw, &scenario)
+	require.NoError(t, err)
+
+	expected := make([]expectedEvent, 0, len(scenario.Events))
+
+	for _, rawEvent := range scenario.Events {
+		var meta struct {
+			EventID string `json:"event_id"`
+			Type    string `json:"type"`
+		}
+
+		err = json.Unmarshal(rawEvent, &meta)
+		require.NoError(t, err)
+
+		switch meta.Type {
+		case domain.EventTypeLogin:
+			var payload oapi.LoginPayload
+
+			err = json.Unmarshal(rawEvent, &payload)
+			require.NoError(t, err)
+
+			expected = append(expected, expectedEvent{
+				EventID: meta.EventID,
+				Path:    fmt.Sprintf("/api/v1/events/logins/%s", meta.EventID),
+				Type:    meta.Type,
+				Login:   &payload,
+			})
+		case domain.EventTypeTransfer:
+			var payload oapi.TransferPayload
+
+			err = json.Unmarshal(rawEvent, &payload)
+			require.NoError(t, err)
+
+			expected = append(expected, expectedEvent{
+				EventID:  meta.EventID,
+				Path:     fmt.Sprintf("/api/v1/events/transfers/%s", meta.EventID),
+				Type:     meta.Type,
+				Transfer: &payload,
+			})
+		default:
+			require.Failf(t, "unexpected event type", "event_id=%s type=%s", meta.EventID, meta.Type)
+		}
+	}
+
+	return expected
 }

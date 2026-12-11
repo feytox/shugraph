@@ -106,24 +106,6 @@ export interface paths {
         patch: operations["resolve-group"];
         trace?: never;
     };
-    "/api/v1/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Retrieve all notes */
-        get: operations["get-all-notes"];
-        put?: never;
-        /** Create a new note */
-        post: operations["create-note"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/whoami": {
         parameters: {
             query?: never;
@@ -203,9 +185,6 @@ export interface components {
             /** Format: int64 */
             speed: number;
         };
-        AllNoteOutputBody: {
-            notes: components["schemas"]["Note"][] | null;
-        };
         ChainFeatures: {
             /** Format: int64 */
             hops_count: number;
@@ -221,10 +200,6 @@ export interface components {
             scheme: number;
             /** Format: int64 */
             speed: number;
-        };
-        CreateNoteInputBody: {
-            /** @description Текст заметки */
-            text: string;
         };
         Decision: {
             comment: string;
@@ -415,12 +390,6 @@ export interface components {
             device_id: string;
             /** Format: date-time */
             occurred_at: string;
-        };
-        Note: {
-            /** Format: date-time */
-            created_at: string;
-            id: string;
-            text: string;
         };
         OwnershipEdge: {
             /** @description Unique type-prefixed edge ID. */
@@ -856,86 +825,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "get-all-notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AllNoteOutputBody"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "create-note": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateNoteInputBody"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Note"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
                 headers: {
                     [name: string]: unknown;
                 };

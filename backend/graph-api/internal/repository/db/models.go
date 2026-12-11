@@ -71,12 +71,6 @@ type NetworkAddress struct {
 	AddressID string `db:"address_id"`
 }
 
-type Note struct {
-	ID        uuid.UUID `db:"id"`
-	Text      string    `db:"text"`
-	CreatedAt time.Time `db:"created_at"`
-}
-
 type Transfer struct {
 	EventID       string `db:"event_id"`
 	FromAccountID string `db:"from_account_id"`
