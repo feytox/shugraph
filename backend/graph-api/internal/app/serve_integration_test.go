@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -129,6 +130,83 @@ func TestEndpoints_Health(t *testing.T) {
 			errBody := resp.Body.Close()
 			if errBody != nil {
 				slog.Error("Can not close response body", "err", errBody)
+			}
+		})
+	}
+}
+
+type whoamiResponse struct {
+	Login  string   `json:"login"`
+	Name   string   `json:"name"`
+	Groups []string `json:"groups"`
+}
+
+func TestEndpoint_User(t *testing.T) {
+	tests := []struct {
+		name           string
+		headers        map[string]string
+		expectedStatus int
+		expectedBody   *whoamiResponse
+	}{
+		{
+			name: "Success_ValidHeaders",
+			headers: map[string]string{
+				"Remote-User":   remoteUser,
+				"Remote-Name":   remoteName,
+				"Remote-Groups": "admins,analysts",
+			},
+			expectedStatus: http.StatusOK,
+			expectedBody: &whoamiResponse{
+				Login:  remoteUser,
+				Name:   remoteName,
+				Groups: []string{"admins", "analysts"},
+			},
+		},
+		{
+			name:           "Success_OnlyUserHeader",
+			headers:        map[string]string{"Remote-User": remoteUser},
+			expectedStatus: http.StatusOK,
+			expectedBody: &whoamiResponse{
+				Login:  remoteUser,
+				Name:   remoteUser,
+				Groups: []string{},
+			},
+		},
+		{
+			name:           "Success_WithoutHeaders",
+			headers:        map[string]string{},
+			expectedStatus: http.StatusUnauthorized,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(
+				t.Context(),
+				http.MethodGet,
+				serverURL+"/api/v1/whoami",
+				nil,
+			)
+			require.NoError(t, err)
+
+			req.Header.Set("Content-Type", "application/json")
+
+			for k, v := range tc.headers {
+				req.Header.Set(k, v)
+			}
+
+			getUser, err := http.DefaultClient.Do(req)
+			require.NoError(t, err)
+
+			defer func() { _ = getUser.Body.Close() }()
+
+			require.Equal(t, tc.expectedStatus, getUser.StatusCode)
+
+			if tc.expectedStatus == http.StatusOK {
+				var got whoamiResponse
+
+				require.NoError(t, json.NewDecoder(getUser.Body).Decode(&got))
+				require.Equal(t, tc.expectedBody, &got)
 			}
 		})
 	}
