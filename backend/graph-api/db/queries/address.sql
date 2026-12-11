@@ -63,7 +63,7 @@ SELECT count(*)::int AS clients_count,
            JOIN login_events l2 ON l2.event_id = ge2.event_id
            WHERE ge2.group_id = sqlc.arg(group_id)
        ), 0)::int AS devices_count,
-       COALESCE(FLOOR(EXTRACT(EPOCH FROM (max(first_at) - min(first_at))) / 60), 0)::int AS burst_minutes
+       COALESCE(FLOOR(EXTRACT(EPOCH FROM (max(first_at) - min(first_at))))::bigint / 60, 0)::int AS burst_minutes
 FROM (
     SELECT min(e.occurred_at) AS first_at
     FROM group_events ge

@@ -25,9 +25,8 @@ type AddressLogin struct {
 type AddressTransfer = TransferLink
 
 type AddressGroup struct {
-	Window       TimeWindow
-	BurstMinutes int
-	Logins       []AddressLogin
+	Window TimeWindow
+	Logins []AddressLogin
 }
 
 type clientFirstLogin struct {
@@ -35,9 +34,11 @@ type clientFirstLogin struct {
 	FirstAt  time.Time
 }
 
-func (r GroupRules) DetectAddress(logins []AddressLogin, at time.Time) (AddressGroup, bool) {
+func (r GroupRules) DetectAddress(logins []AddressLogin, at time.Time) []AddressGroup {
 	firstLogins := earliestClientLogins(logins)
 	end := 0
+
+	var groups []AddressGroup
 
 	for start, first := range firstLogins {
 		burstWindow := TimeWindow{Start: first.FirstAt, End: first.FirstAt.Add(r.Address.BurstWindow)}
@@ -55,16 +56,13 @@ func (r GroupRules) DetectAddress(logins []AddressLogin, at time.Time) (AddressG
 			continue
 		}
 
-		burstMinutes := wholeMinutesBetween(first.FirstAt, firstLogins[end-1].FirstAt)
-
-		return AddressGroup{
-			Window:       groupWindow,
-			BurstMinutes: burstMinutes,
-			Logins:       matched,
-		}, true
+		groups = append(groups, AddressGroup{
+			Window: groupWindow,
+			Logins: matched,
+		})
 	}
 
-	return AddressGroup{}, false
+	return groups
 }
 
 func (g AddressGroup) AccountIDs() []string {

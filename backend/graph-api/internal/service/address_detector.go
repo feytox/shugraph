@@ -74,18 +74,31 @@ func (a addressDetector) assembleAddress(ctx context.Context, addressID string, 
 		return err
 	}
 
-	group, ok := a.rules.DetectAddress(logins, eventAt)
-	if !ok {
+	candidates := a.rules.DetectAddress(logins, eventAt)
+	if len(candidates) == 0 {
 		return nil
 	}
 
-	transfers, err := a.addresses.ListTransfers(ctx, group.AccountIDs(), group.Window)
-	if err != nil {
-		return err
+	var matched domain.GroupEvidence
+
+	found := false
+
+	for _, candidate := range candidates {
+		transfers, err := a.addresses.ListTransfers(ctx, candidate.AccountIDs(), candidate.Window)
+		if err != nil {
+			return err
+		}
+
+		evidence, ok := a.rules.AddressEvidence(candidate, transfers)
+		if ok {
+			matched = evidence
+			found = true
+
+			break
+		}
 	}
 
-	evidence, ok := a.rules.AddressEvidence(group, transfers)
-	if !ok {
+	if !found {
 		return nil
 	}
 
@@ -94,7 +107,7 @@ func (a addressDetector) assembleAddress(ctx context.Context, addressID string, 
 		return err
 	}
 
-	if err := a.groups.AddEvidence(ctx, groupID, evidence); err != nil {
+	if err := a.groups.AddEvidence(ctx, groupID, matched); err != nil {
 		return err
 	}
 

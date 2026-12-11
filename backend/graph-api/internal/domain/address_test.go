@@ -31,10 +31,9 @@ func TestGroupRules_DetectAddress(t *testing.T) {
 			{EventID: "l4", OccurredAt: base.Add(10 * time.Minute), AccountID: "acc-4", ClientID: "cli-4", DeviceID: "dev-3"},
 		}
 
-		group, ok := rules.DetectAddress(logins, base.Add(40*time.Minute))
-		require.True(t, ok)
-		require.Equal(t, 10, group.BurstMinutes)
-		require.Len(t, group.Logins, 4)
+		groups := rules.DetectAddress(logins, base.Add(40*time.Minute))
+		require.Len(t, groups, 1)
+		require.Len(t, groups[0].Logins, 4)
 	})
 
 	t.Run("ignores single device logins", func(t *testing.T) {
@@ -45,8 +44,8 @@ func TestGroupRules_DetectAddress(t *testing.T) {
 			{EventID: "l4", OccurredAt: base.Add(6 * time.Minute), AccountID: "acc-4", ClientID: "cli-4", DeviceID: "dev-1"},
 		}
 
-		_, ok := rules.DetectAddress(logins, base.Add(6*time.Minute))
-		require.False(t, ok)
+		groups := rules.DetectAddress(logins, base.Add(6*time.Minute))
+		require.Empty(t, groups)
 	})
 
 	t.Run("uses earliest login per client and slides past early noise", func(t *testing.T) {
@@ -59,11 +58,27 @@ func TestGroupRules_DetectAddress(t *testing.T) {
 			{EventID: "l4", OccurredAt: base.Add(30 * time.Minute), AccountID: "acc-4", ClientID: "cli-4", DeviceID: "dev-3"},
 		}
 
-		group, ok := rules.DetectAddress(logins, base.Add(90*time.Minute))
-		require.True(t, ok)
-		require.Equal(t, 30, group.BurstMinutes)
-		require.Len(t, group.Logins, 5)
-		require.Equal(t, []string{"acc-1", "acc-1b", "acc-2", "acc-3", "acc-4"}, group.AccountIDs())
+		groups := rules.DetectAddress(logins, base.Add(90*time.Minute))
+		require.Len(t, groups, 1)
+		require.Len(t, groups[0].Logins, 5)
+		require.Equal(t, []string{"acc-1", "acc-1b", "acc-2", "acc-3", "acc-4"}, groups[0].AccountIDs())
+	})
+
+	t.Run("returns later candidate when earlier cluster has no collector", func(t *testing.T) {
+		logins := []AddressLogin{
+			{EventID: "n1", OccurredAt: base.Add(-5 * time.Hour), AccountID: "acc-n1", ClientID: "cli-n1", DeviceID: "dev-n1"},
+			{EventID: "n2", OccurredAt: base.Add(-5*time.Hour + time.Minute), AccountID: "acc-n2", ClientID: "cli-n2", DeviceID: "dev-n2"},
+			{EventID: "n3", OccurredAt: base.Add(-5*time.Hour + 2*time.Minute), AccountID: "acc-n3", ClientID: "cli-n3", DeviceID: "dev-n3"},
+			{EventID: "n4", OccurredAt: base.Add(-5*time.Hour + 3*time.Minute), AccountID: "acc-n4", ClientID: "cli-n4", DeviceID: "dev-n4"},
+			{EventID: "l1", OccurredAt: base, AccountID: "acc-1", ClientID: "cli-1", DeviceID: "dev-1"},
+			{EventID: "l2", OccurredAt: base.Add(time.Minute), AccountID: "acc-2", ClientID: "cli-2", DeviceID: "dev-2"},
+			{EventID: "l3", OccurredAt: base.Add(2 * time.Minute), AccountID: "acc-3", ClientID: "cli-3", DeviceID: "dev-3"},
+			{EventID: "l4", OccurredAt: base.Add(3 * time.Minute), AccountID: "acc-4", ClientID: "cli-4", DeviceID: "dev-3"},
+		}
+
+		groups := rules.DetectAddress(logins, base.Add(10*time.Minute))
+		require.Len(t, groups, 2)
+		require.Equal(t, []string{"acc-1", "acc-2", "acc-3", "acc-4"}, groups[1].AccountIDs())
 	})
 }
 
