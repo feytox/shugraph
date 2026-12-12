@@ -1,0 +1,2460 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T-Bank × ShuGraph · Вход и рабочее место аналитика</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@450..700&family=Manrope:wght@700..750&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+:root {
+  color-scheme: dark;
+  /* Yellow marks primary actions and selection. Status, risk and graph roles have their own tokens. */
+  --page: #0d0d0d;
+  --panel: #151515;
+  --canvas: #111111;
+  --field: #1e1e1e;
+  --hover: #282828;
+  --line: #303030;
+  --line-strong: #454545;
+  --ink: #f5f5f5;
+  --muted: #a2a2a2;
+
+  --yellow: #ffdd2d;
+  --yellow-hover: #f0cd16;
+  --yellow-ink: #16171a;
+  --yellow-soft: rgba(255, 221, 45, 0.14);
+  --active: #252010;
+  --selected-row: #343434;
+  --theme-hover: #343434;
+  --outline: #ffdd2d;
+  --dot: #2c2c2c;
+
+  --hero-edge: #e0b83e;
+  --hero-node: #ffdd2d;
+  --hero-accent: #ffdd2d;
+  --hero-stroke: transparent;
+
+  --account: #228be6;
+  --device: #fd7e14;
+  --address: #be4bdb;
+  --client: #12b886;
+  --transfer: #8c95a3;
+  --transfer-label: #d6dbe3;
+  --login: #565e6b;
+  --owner: #4a505c;
+  --new: #74c0fc;
+  --approved: #ff8787;
+  --declined: #69db7c;
+  --risk-low: #868e96;
+  --risk-medium: #fd7e14;
+  --risk-high: #fa5252;
+  --danger: #ff6b63;
+  --danger-soft: rgba(255, 107, 99, 0.12);
+
+  --heading: 'Manrope', 'Inter', system-ui, -apple-system, sans-serif;
+  --sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --page: #f6f7f8;
+  --panel: #ffffff;
+  --canvas: #fafbfc;
+  --field: #f0f2f5;
+  --hover: #e6e9ef;
+  --line: #dfe3eb;
+  --line-strong: #c6cdd9;
+  --ink: #191c21;
+  --muted: #5c6778;
+
+  --yellow: #ffdd2d;
+  --yellow-hover: #f2cf18;
+  --yellow-ink: #191c21;
+  --yellow-soft: rgba(255, 221, 45, 0.35);
+  --active: #fff8d6;
+  --selected-row: #e2e4e8;
+  --theme-hover: #e2e4e8;
+  --outline: #191c21;
+  --dot: #d6dce6;
+
+  --hero-edge: #6f7785;
+  --hero-node: #4a5260;
+  --hero-accent: #ffdd2d;
+  --hero-stroke: #343a44;
+
+  --account: #228be6;
+  --device: #fd7e14;
+  --address: #be4bdb;
+  --client: #12b886;
+  --transfer: #868e96;
+  --transfer-label: #495057;
+  --login: #ced4da;
+  --owner: #adb5bd;
+  --new: #1971c2;
+  --approved: #e03131;
+  --declined: #2f9e44;
+  --risk-low: #868e96;
+  --risk-medium: #fd7e14;
+  --risk-high: #fa5252;
+  --danger: #c7322a;
+  --danger-soft: rgba(199, 50, 42, 0.08);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after { transition: none !important; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 450 14px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+.field:focus-within {
+  outline: 2px solid var(--outline);
+  outline-offset: 2px;
+}
+
+h1, h2, h3, p, dl, dd { margin: 0; }
+
+/* ---------- Brand Lockup: T-Bank x ShuGraph Label ---------- */
+
+.cobrand {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 3px;
+  gap: 0;
+}
+
+.cobrand-tbank {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 7px;
+  color: var(--ink);
+  font-family: var(--heading);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.tbank-shield,
+.shu-mark {
+  display: block;
+  width: 20px;
+  height: auto;
+  flex-shrink: 0;
+}
+
+.cobrand-sep {
+  padding: 0 8px;
+  font: 500 13px/1 var(--mono);
+  color: var(--muted);
+  user-select: none;
+}
+
+.cobrand-shu {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 2px;
+  font-family: var(--heading);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.shu-mark {
+  aspect-ratio: 1;
+  color: var(--yellow);
+}
+
+[data-theme='light'] .shu-mark {
+  color: var(--yellow);
+  background: #191c21;
+  border-radius: 5px;
+  padding: 2.5px;
+}
+
+/* ---------- Clean Controls ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.btn:enabled:hover {
+  background: var(--hover);
+  border-color: var(--line-strong);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: var(--yellow-ink);
+}
+
+.btn-primary:enabled:hover {
+  background: var(--yellow-hover);
+  border-color: var(--yellow-hover);
+}
+
+.btn-quiet {
+  background: transparent;
+  border-color: transparent;
+}
+.btn-quiet:enabled:hover {
+  background: var(--field);
+  border-color: transparent;
+}
+.btn-icon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+}
+.btn-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.theme-toggle:enabled:hover { background: var(--theme-hover); }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  min-width: 0;
+}
+
+/* ---------- ENTRY / LOGIN SCREEN ---------- */
+
+.auth-view {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 20px 24px 32px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.hero-graph {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.auth-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.auth-center {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 28px;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px 0 32px;
+}
+
+.hero-brand {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.hero-wordmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  font-family: var(--heading);
+  font-size: clamp(34px, 5.4vw, 56px);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+.hero-wordmark .tbank-shield {
+  width: clamp(36px, 4.6vw, 48px);
+}
+
+.hero-x {
+  color: var(--yellow);
+  font-weight: 500;
+}
+
+[data-theme='light'] .hero-x {
+  color: var(--muted);
+}
+
+.hero-sub {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* Compact Auth Card */
+.auth-card {
+  width: 100%;
+  max-width: 392px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.auth-form {
+  display: grid;
+  gap: 14px;
+}
+
+.input-box {
+  display: grid;
+  gap: 6px;
+}
+
+.input-label {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.input-wrap:hover {
+  border-color: var(--line-strong);
+}
+
+.input-wrap:focus-within {
+  border-color: var(--yellow);
+  background: var(--canvas);
+}
+
+[data-theme='light'] .input-wrap:focus-within {
+  border-color: var(--ink);
+}
+
+.input-wrap input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 14px;
+}
+
+.input-wrap input::placeholder { color: var(--muted); opacity: 0.75; }
+.input-wrap input[type='password'] {
+  font-family: system-ui, sans-serif;
+  -webkit-text-security: disc;
+}
+
+.peek-btn {
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.peek-btn:hover { color: var(--ink); background: var(--hover); }
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  user-select: none;
+  width: fit-content;
+}
+
+.check input {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--field);
+  display: grid;
+  place-items: center;
+  margin: 0;
+  cursor: pointer;
+}
+
+.check input:checked {
+  background: var(--yellow);
+  border-color: var(--yellow);
+}
+
+.check input:checked::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: var(--yellow-ink);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+
+.auth-error {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.auth-loader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  font: 500 12px/1.2 var(--mono);
+  color: var(--muted);
+}
+
+.auth-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.loader-dither {
+  width: 120px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  image-rendering: pixelated;
+  background: var(--panel);
+}
+
+/* ---------- WORKSPACE ---------- */
+
+.shell {
+  --control-height: 44px;
+  --control-radius: 12px;
+  --control-press: var(--line-strong);
+  --action-hover: #fcc521;
+  --action-press: #fab619;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100svh;
+}
+
+.shell .btn {
+  height: auto;
+  min-height: var(--control-height);
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--control-radius);
+  font: 550 14px/20px var(--sans);
+  touch-action: manipulation;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.shell .btn:enabled:active { background: var(--control-press); }
+.shell .btn-primary:enabled:hover { background: var(--action-hover); }
+.shell .btn-primary:enabled:active { background: var(--action-press); }
+.shell .btn-quiet { background: transparent; }
+.shell .btn-quiet:enabled:hover { background: var(--field); }
+.shell .btn-quiet:enabled:active { background: var(--hover); }
+.shell .btn-icon { min-width: var(--control-height); padding-inline: 0; font-size: 19px; }
+.shell .btn-icon svg { width: 20px; height: 20px; }
+.shell #workspace-theme:enabled:hover { background: var(--theme-hover); }
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 12px;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+}
+.top .panel-toggle[aria-expanded='true'] { background: var(--field); }
+.top .panel-toggle:enabled:hover { background: var(--hover); }
+
+.brand, .top-controls, .group-top, .group-meta, .legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand { gap: 9px; }
+.top-controls { margin-inline-start: auto; }
+
+.field {
+  display: grid;
+  background: var(--field);
+  padding: 6px 12px;
+  border-radius: var(--control-radius);
+  min-width: 0;
+}
+.field:hover { background: var(--hover); }
+.field span { font-size: 11px; color: var(--muted); }
+.field input, .field select {
+  background: transparent;
+  border: 0;
+  width: 100%;
+  padding: 1px 0;
+  min-height: 20px;
+  outline: 0;
+  font-size: 13px;
+}
+.field input::placeholder { color: var(--muted); }
+.field option { background: var(--panel); }
+
+.workspace-user { position: relative; }
+.shell .profile-toggle { gap: 8px; padding-inline: 8px; }
+.profile-toggle svg { width: 14px; height: 14px; }
+.profile-actions {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto auto;
+  z-index: 5;
+  min-width: 144px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--panel);
+  box-shadow: 0 8px 24px #0003;
+}
+.profile-actions .btn { width: 100%; justify-content: flex-start; }
+.user-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  font: 700 11px/1 var(--mono);
+}
+
+.layout {
+  --groups-width: 300px;
+  --review-width: 300px;
+  display: grid;
+  grid-template-columns: var(--groups-width) minmax(0, 1fr) var(--review-width);
+  grid-template-rows: minmax(0, 1fr);
+}
+.layout.groups-collapsed { --groups-width: 0px; }
+.layout.review-collapsed { --review-width: 0px; }
+.layout > .panel { border: 0; border-radius: 0; }
+.layout > .sidebar { grid-column: 1; grid-row: 1; border-inline-end: 1px solid var(--line); }
+.layout > .graph-panel { grid-column: 2; grid-row: 1; }
+.layout > .review { grid-column: 3; grid-row: 1; border-inline-start: 1px solid var(--line); }
+
+.sidebar { padding: 0; min-width: 0; }
+.sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 16px 10px; }
+.sidebar h1 { font-family: var(--heading); font-size: 18px; font-weight: 700; letter-spacing: -0.015em; }
+.shell #filters-toggle[aria-expanded='true'] { background: var(--field); }
+.shell #filters-toggle.filtered { background: var(--active); }
+.filters { display: grid; gap: 8px; padding: 0 16px 12px; }
+.filters .field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 4px;
+}
+.filters .field select { width: auto; max-width: 70%; text-align: right; }
+.groups { display: grid; }
+
+.group {
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  padding: 12px 16px;
+  background: transparent;
+  box-shadow: inset 0 -1px var(--line);
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  touch-action: manipulation;
+  transition: background-color 160ms ease;
+}
+.group:hover { background: var(--field); }
+.group[aria-pressed='true'] {
+  background: var(--selected-row);
+}
+.group:active { background: var(--hover); }
+.group:focus-visible { position: relative; z-index: 1; }
+.group-top { justify-content: space-between; flex-wrap: nowrap; gap: 8px; }
+.group-top strong { font-family: var(--heading); font-size: 15px; font-weight: 600; }
+.group-title { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: nowrap; }
+
+.status {
+  display: inline-block;
+  flex-shrink: 0;
+  width: max-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--status);
+  background: color-mix(in srgb, var(--status) 14%, transparent);
+}
+.status.new { --status: var(--new); }
+.status.approved { --status: var(--approved); }
+.status.declined { --status: var(--declined); }
+
+.risk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--risk);
+  color: #fff;
+  font: 700 12px/1 var(--mono);
+  white-space: nowrap;
+}
+.risk.low { --risk: var(--risk-low); }
+.risk.medium { --risk: var(--risk-medium); }
+.risk.high { --risk: var(--risk-high); }
+.group-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.group-meta-main {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-meta time {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.more-wrap { padding: 12px 16px 16px; }
+.more { width: 100%; }
+.empty-list { color: var(--muted); padding: 16px; }
+
+.review { display: block; padding: 0; min-width: 0; overflow-wrap: anywhere; }
+.review-title { margin: 0; padding: 16px 16px 10px; color: var(--ink); font: 700 18px/1.3 var(--heading); }
+.review-content { display: grid; gap: 12px; padding: 0 16px 10px; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.heading h3 { font: 700 20px/1.2 var(--heading); }
+.farm-summary { margin: 0; }
+.farm-summary summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; font-size: 14px; line-height: 1.4; }
+.farm-summary summary::-webkit-details-marker { display: none; }
+.farm-summary summary svg { width: 18px; height: 18px; flex: none; }
+.farm-summary[open] summary svg { transform: rotate(180deg); }
+.farm-summary p { margin-top: 4px; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.review-facts { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0; }
+.review-facts > div { flex: 1 1 auto; min-width: 0; padding: 6px 5px; border-radius: 6px; background: var(--field); }
+.review-facts dt, .review-dates { color: var(--muted); font-size: 11px; }
+.review-facts dt { line-height: 1.3; white-space: nowrap; }
+.review-facts dd { font-size: 13px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.review-section { margin: 0; padding: 0; border: 0; }
+.review-section h4 { margin: 0 0 6px; font: 600 12px/1.4 var(--heading); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.review-decision { display: grid; gap: 8px; }
+.decision-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.decision-heading h4 { margin: 0; }
+.risk-parts { width: 100%; border-collapse: collapse; font-size: 13px; }
+.risk-parts td { padding-block: 5px; border-bottom: 1px solid var(--line); }
+.risk-parts tr:last-child td { border-bottom: 0; }
+.risk-parts td:last-child { padding-inline-start: 12px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.risk-parts .zero td:last-child { color: var(--muted); }
+.review-dates { margin: 0; padding: 0 16px 10px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+.detail-list { display: grid; gap: 7px; }
+.detail-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.detail-list dt, .utc { color: var(--muted); font-size: 12px; }
+.detail-list dd { font: 600 12px/1.4 var(--mono); text-align: right; }
+.decision-meta { margin-top: 6px; color: var(--muted); text-align: right; font-size: 12px; }
+.decision-comment { padding: 8px 10px; border-radius: 6px; background: var(--field); font-size: 14px; white-space: pre-wrap; }
+.review textarea:focus-visible { outline: 2px solid var(--outline); outline-offset: 2px; }
+.review-form { display: grid; gap: 8px; }
+.review-form textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+  font: inherit;
+  color: inherit;
+}
+.review-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.shell .review-actions .btn { min-height: 34px; padding: 6px 10px; justify-content: center; }
+
+.graph-panel { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+#zoom-reset { position: absolute; right: 12px; bottom: 12px; z-index: 3; }
+.shell #zoom-reset, .shell .node-card .btn { background: var(--panel); border: 1px solid var(--line); }
+.shell #zoom-reset:hover, .shell .node-card .btn:hover { background: var(--hover); }
+.node-card {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+  width: min(245px, calc(100% - 24px));
+  padding: 8px 12px 12px;
+  box-shadow: 0 8px 24px #0003;
+}
+.node-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.node-card-header h3 { font: 750 14px/1.3 var(--heading); overflow-wrap: anywhere; }
+.node-card dd { overflow-wrap: anywhere; }
+
+.surface {
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  isolation: isolate;
+  background:
+    radial-gradient(circle, var(--dot) 1px, transparent 1.25px) 0 0 / 16px 16px,
+    var(--canvas);
+}
+
+#scene, #edges, #nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
+#nodes { pointer-events: none; }
+
+.node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  padding: 0;
+  border-radius: 7px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.node.dragging { cursor: grabbing; z-index: 2; }
+.node.dim { opacity: 0.24; }
+
+.shape {
+  display: inline-block;
+  width: 30px;
+  height: 30px;
+  background: currentColor;
+}
+.account { color: var(--account); border-radius: 50%; }
+.device { color: var(--device); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.network_address { color: var(--address); clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
+.client { color: var(--client); border-radius: 4px; }
+.node[data-kind='client'] .shape { width: 21px; height: 21px; }
+
+.node-label {
+  position: absolute;
+  top: calc(100% + 4px);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font: 11px var(--mono);
+}
+.node:hover, .node.dragging { opacity: 1; z-index: 2; }
+.node:hover .shape, .node[aria-pressed='true'] .shape { filter: brightness(1.25); }
+.node:focus-visible { opacity: 1; z-index: 2; }
+.surface.panning { cursor: grabbing; }
+
+.graph-state {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  padding: 20px;
+  cursor: default;
+}
+.graph-state strong { font-family: var(--heading); font-size: 17px; font-weight: 750; }
+.graph-state p { color: var(--muted); }
+.graph-loader {
+  width: 44px;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--yellow) url('./t-bank-shield.svg') center / 100% no-repeat;
+  animation: graph-loader-flip 1.15s infinite;
+}
+@keyframes graph-loader-flip {
+  0%, 18% { translate: 0 0; rotate: 0turn; border-radius: 8px; }
+  24% {
+    translate: 0 2px;
+    rotate: 0turn;
+    border-radius: 10px;
+    animation-timing-function: ease-out;
+  }
+  49% {
+    translate: 0 -14px;
+    border-radius: 21px;
+    animation-timing-function: ease-in;
+  }
+  74%, 100% { translate: 0 0; rotate: 1turn; border-radius: 8px; }
+}
+
+.legend { flex-wrap: wrap; padding: 12px 15px; gap: 7px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.legend .shape { width: 11px; height: 11px; }
+.legend .line { width: 22px; height: 2px; background: var(--owner); }
+.legend .login { background: repeating-linear-gradient(90deg, var(--login) 0 6px, transparent 6px 10px); }
+.legend .transfer { background: var(--transfer); }
+.utc { margin-left: auto; }
+
+@media (min-width: 1000px) and (min-height: 420px) {
+  .shell { height: 100svh; }
+  .sidebar { overflow: auto; }
+}
+
+@media (min-width: 1000px) and (min-height: 420px) and (max-height: 799px) {
+  .review { overflow: auto; }
+}
+
+@media (max-height: 419px), (max-width: 999px) {
+  .surface { min-height: 415px; }
+}
+
+@media (max-width: 999px) {
+  .layout { grid-template-columns: var(--groups-width) minmax(0, 1fr); grid-template-rows: auto auto; }
+  .layout > .review {
+    grid-column: 2;
+    grid-row: 2;
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+  }
+  .layout > .sidebar { grid-row: 1 / -1; }
+}
+
+@media (max-width: 670px) {
+  .auth-view { padding: 14px; }
+  .auth-card { padding: 20px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; padding: 8px 12px; }
+  .top-controls { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; gap: 8px; margin-inline-start: 0; }
+  #review-toggle { grid-row: 1; grid-column: 2; }
+  .layout { display: block; }
+  .layout > .sidebar { border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+  .group-meta { flex-wrap: wrap; }
+  .utc { margin-left: 0; }
+}
+
+@media (max-width: 380px) {
+  .brand { gap: 4px; }
+  .cobrand-tbank, .cobrand-shu { gap: 4px; padding: 4px; font-size: 12px; }
+  .cobrand-sep { padding-inline: 4px; }
+  .groups { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell .btn, .group { transition: none; }
+  .graph-loader { animation: none; }
+}
+</style>
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <symbol id="shu-mark" viewBox="0.475 0.475 25.05 25.05">
+    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M3 5v16 M13 5v6m0 4v6 M23 5v6m0 4v6
+        M5 23h6m4 0h6 M4.42 4.42l7.16 7.16 M14.42 4.42l7.16 7.16"/>
+      <circle cx="3" cy="3" r="1.85"/>
+      <circle cx="13" cy="3" r="1.85"/>
+      <circle cx="23" cy="3" r="1.85"/>
+      <circle cx="13" cy="13" r="1.85"/>
+      <circle cx="23" cy="13" r="1.85"/>
+      <circle cx="3" cy="23" r="1.85"/>
+      <circle cx="13" cy="23" r="1.85"/>
+      <circle cx="23" cy="23" r="1.85"/>
+    </g>
+  </symbol>
+  <symbol id="icon-sun" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <circle cx="10" cy="10" r="3.25"/>
+      <path d="M10 1.75v2m0 12.5v2M1.75 10h2m12.5 0h2M4.17 4.17l1.41 1.41m8.84 8.84 1.41 1.41m0-11.66-1.41 1.41m-8.84 8.84-1.41 1.41"/>
+    </g>
+  </symbol>
+  <symbol id="icon-moon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" d="M17.5 12.3A7.6 7.6 0 0 1 7.7 2.5a7.7 7.7 0 1 0 9.8 9.8Z"/>
+  </symbol>
+</svg>
+
+<!-- ==================== VIEW 1: ENTRY / LOGIN SCREEN ==================== -->
+<section class="auth-view" id="auth-view" aria-label="Вход в T-Bank × ShuGraph">
+  <canvas class="hero-graph" id="hero-graph" aria-hidden="true"></canvas>
+
+  <header class="auth-topbar">
+    <button type="button" class="btn btn-icon btn-quiet theme-toggle" id="auth-theme" aria-label="Тёмная тема — включить светлую">
+      <svg data-theme-icon="sun" viewBox="0 0 20 20" aria-hidden="true" hidden><use href="#icon-sun"/></svg>
+      <svg data-theme-icon="moon" viewBox="0 0 20 20" aria-hidden="true"><use href="#icon-moon"/></svg>
+    </button>
+  </header>
+
+  <main class="auth-center">
+    <div class="hero-brand">
+      <h1 class="hero-wordmark">
+        <img class="tbank-shield" src="./t-bank-shield.svg" alt="" width="153" height="153">
+        <span>T-Bank</span>
+        <span class="hero-x" aria-hidden="true">×</span>
+        <span>ShuGraph</span>
+      </h1>
+      <p class="hero-sub">Граф выявления мошеннических схем</p>
+    </div>
+
+    <div class="auth-card">
+      <form class="auth-form" id="auth-form" novalidate>
+        <div class="input-box">
+          <label class="input-label" for="auth-login">Логин</label>
+          <div class="input-wrap">
+            <input
+              id="auth-login"
+              name="login"
+              type="text"
+              autocomplete="username"
+              value="analyst@tbank.ru"
+              placeholder="analyst@tbank.ru"
+            >
+          </div>
+        </div>
+
+        <div class="input-box">
+          <label class="input-label" for="auth-secret">Пароль</label>
+          <div class="input-wrap">
+            <input
+              id="auth-secret"
+              name="secret"
+              type="password"
+              autocomplete="current-password"
+              value="shugraph-demo"
+              placeholder="Введите пароль"
+            >
+            <button type="button" class="peek-btn" id="toggle-secret" aria-label="Показать пароль">Показать</button>
+          </div>
+        </div>
+
+        <div class="auth-error" id="auth-error" role="alert" hidden></div>
+
+        <div class="auth-loader" id="auth-loader" role="status" hidden>
+          <span>Вход…</span>
+          <canvas id="auth-loader-canvas" class="loader-dither" width="120" height="16" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="auth-actions">
+          <button type="submit" class="btn btn-primary" id="auth-submit">Войти</button>
+        </div>
+      </form>
+    </div>
+  </main>
+</section>
+
+<!-- ==================== VIEW 2: ANALYST WORKSPACE ==================== -->
+<div class="shell" id="workspace-view" hidden>
+  <header class="top">
+    <div class="brand">
+      <button id="sidebar-toggle" class="btn btn-icon btn-quiet panel-toggle" type="button" aria-label="Свернуть список групп" aria-expanded="true" aria-controls="sidebar">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2"/>
+          <path d="M8 4v12"/>
+        </svg>
+      </button>
+      <div class="cobrand" aria-label="T-Bank и ShuGraph">
+        <span class="cobrand-tbank">
+          <img class="tbank-shield" src="./t-bank-shield.svg" alt="" width="153" height="153">
+          T-Bank
+        </span>
+        <span class="cobrand-sep" aria-hidden="true">×</span>
+        <span class="cobrand-shu">
+          <svg class="shu-mark" viewBox="0 0 26 26" aria-hidden="true"><use href="#shu-mark"/></svg>
+          ShuGraph
+        </span>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <button type="button" class="btn btn-icon btn-quiet theme-toggle" id="workspace-theme" aria-label="Тёмная тема — включить светлую">
+        <svg data-theme-icon="sun" viewBox="0 0 20 20" aria-hidden="true" hidden><use href="#icon-sun"/></svg>
+        <svg data-theme-icon="moon" viewBox="0 0 20 20" aria-hidden="true"><use href="#icon-moon"/></svg>
+      </button>
+      <label class="field">
+        <span>Состояние прототипа</span>
+        <select id="mode">
+          <option value="graph">Граф</option>
+          <option value="loading">Загрузка</option>
+          <option value="error">Ошибка</option>
+          <option value="empty">Нет графа</option>
+        </select>
+      </label>
+      <div class="workspace-user" id="workspace-user">
+        <button type="button" class="btn btn-quiet profile-toggle" id="profile-toggle" aria-expanded="false" aria-controls="profile-actions">
+          <span class="user-avatar" id="user-avatar" aria-hidden="true">А</span>
+          <span id="user-display">Аналитик #042</span>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </button>
+        <div class="profile-actions" id="profile-actions" hidden>
+          <button type="button" class="btn btn-quiet" id="logout-btn">Выйти</button>
+        </div>
+      </div>
+    </div>
+    <button id="review-toggle" class="btn btn-icon btn-quiet panel-toggle" type="button" aria-label="Свернуть карточку группы" aria-expanded="true" aria-controls="group-review">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2"/>
+        <path d="M12 4v12"/>
+      </svg>
+    </button>
+  </header>
+
+  <div class="layout">
+    <aside class="panel sidebar" id="sidebar" aria-labelledby="groups-heading">
+      <div class="sidebar-heading">
+        <h1 id="groups-heading">Подозрительные группы</h1>
+        <button type="button" class="btn btn-icon btn-quiet" id="filters-toggle" aria-label="Фильтры групп" aria-expanded="false" aria-controls="group-filters">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 4.5h15l-6 6.2v4.8l-3 1v-5.8Z"/></svg>
+        </button>
+      </div>
+      <div class="filters" id="group-filters" hidden>
+        <label class="field"><span>Схема</span><select id="scheme"><option value="">Все схемы</option><option value="farm">Ферма</option><option value="address">Адрес</option><option value="chain">Цепочка</option><option value="ring">Кольцо</option></select></label>
+        <label class="field"><span>Статус</span><select id="group-status"><option value="">Все статусы</option><option value="new">Новая</option><option value="approved">Подтверждена</option><option value="declined">Отклонена</option></select></label>
+        <button type="button" class="btn btn-quiet" id="reset-filters" hidden>Сбросить фильтры</button>
+      </div>
+      <div class="groups" id="groups" aria-label="Группы"></div>
+      <p class="empty-list" id="empty-list" role="status" hidden>По выбранным фильтрам групп нет.</p>
+      <div class="more-wrap" id="more-wrap">
+        <button class="btn more" id="more" type="button">Показать ещё</button>
+      </div>
+    </aside>
+
+    <main class="panel graph-panel" aria-label="Граф связей">
+      <div class="surface" id="surface" tabindex="0" aria-label="Область графа, клавиши плюс и минус меняют масштаб">
+        <div id="scene">
+          <canvas id="edges" aria-hidden="true"></canvas>
+          <div id="nodes" role="group" aria-label="Узлы графа"></div>
+        </div>
+        <div class="graph-state" id="graph-state" role="status" hidden></div>
+        <section class="panel node-card" id="node-card" aria-labelledby="node-card-title" hidden>
+          <div class="node-card-header">
+            <h3 id="node-card-title"></h3>
+            <button class="btn btn-icon btn-quiet" type="button" id="node-card-close" aria-label="Закрыть карточку счёта">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+            </button>
+          </div>
+          <dl class="detail-list" id="node-card-details"></dl>
+        </section>
+        <button class="btn btn-icon btn-quiet" type="button" id="zoom-reset" aria-label="Вписать граф в экран">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>
+        </button>
+      </div>
+      <footer class="legend" id="graph-legend" aria-label="Легенда графа">
+        <span data-node-kind="client"><i class="shape client"></i>Клиент</span>
+        <span data-node-kind="account"><i class="shape account"></i>Счёт</span>
+        <span data-node-kind="device"><i class="shape device"></i>Устройство</span>
+        <span data-node-kind="network_address"><i class="shape network_address"></i>Сетевой адрес</span>
+        <span data-edge-kind="ownerships"><i class="line"></i>Владение</span>
+        <span data-edge-kind="transfers"><i class="line transfer"></i>Перевод</span>
+        <span data-edge-kind="logins"><i class="line login"></i>Вход</span>
+        <span class="utc">Время в UTC</span>
+      </footer>
+    </main>
+    <aside class="panel review" id="group-review" aria-labelledby="review-title">
+      <h2 class="review-title" id="review-title">Карточка расследования</h2>
+      <div class="review-content">
+        <div class="heading"><h3 id="scheme-title"></h3><span id="group-risk"></span></div>
+        <details class="farm-summary" id="farm-summary" hidden>
+          <summary>
+            <span id="farm-summary-text"></span>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
+          </summary>
+          <p>Деньги с их счетов ушли на общий счёт для вывода — вероятный сборщик. Это признак фермы: возможно, за разными счетами стоит один организатор, который работает с одного устройства и собирает деньги на своём счёте.</p>
+        </details>
+        <dl class="review-facts" id="review-facts" aria-label="Факты"></dl>
+        <section class="review-section" id="farm-risk" aria-labelledby="risk-heading" hidden>
+          <h4 id="risk-heading">Из чего риск</h4>
+          <table class="risk-parts" aria-labelledby="risk-heading"><tbody id="risk-parts"></tbody></table>
+        </section>
+        <section class="review-section review-decision" aria-labelledby="decision-heading">
+          <div class="decision-heading">
+            <h4 id="decision-heading">Решение</h4>
+            <span aria-live="polite"><span id="status" hidden></span></span>
+          </div>
+          <form class="review-form" id="review-form">
+            <textarea id="review-text" name="comment" aria-label="Комментарий" maxlength="1000" required></textarea>
+            <div class="review-actions">
+              <button class="btn btn-primary" type="submit" value="approved">Подтвердить</button>
+              <button class="btn btn-quiet" type="submit" value="declined">Отклонить</button>
+            </div>
+          </form>
+          <div id="saved-decision" tabindex="-1" hidden>
+            <p class="decision-comment" id="decision-comment"></p>
+            <p class="decision-meta"><time id="decision-date"></time></p>
+          </div>
+        </section>
+      </div>
+      <p class="review-dates" id="review-dates"></p>
+    </aside>
+  </div>
+</div>
+
+<script type="application/json" id="demo-data">[
+  {"item":{"scheme":"farm","status":"new","risk_score":75,"risk_level":"high","last_event_at":"2026-11-12T10:29:00Z","features":{"accounts_count":4,"span_minutes":28,"total_amount":16100000}},"graph":{"nodes":[{"id":"client:cli-ravil","type":"client","entity_id":"cli-ravil"},{"id":"client:cli-sasha","type":"client","entity_id":"cli-sasha"},{"id":"client:cli-dima","type":"client","entity_id":"cli-dima"},{"id":"client:cli-organizer","type":"client","entity_id":"cli-organizer"},{"id":"account:acc-ravil","type":"account","entity_id":"acc-ravil"},{"id":"account:acc-sasha","type":"account","entity_id":"acc-sasha"},{"id":"account:acc-dima","type":"account","entity_id":"acc-dima"},{"id":"account:acc-collector","type":"account","entity_id":"acc-collector"},{"id":"device:dev-common","type":"device","entity_id":"dev-common"},{"id":"network_address:198.51.100.21","type":"network_address","entity_id":"198.51.100.21"},{"id":"network_address:198.51.100.22","type":"network_address","entity_id":"198.51.100.22"},{"id":"network_address:198.51.100.23","type":"network_address","entity_id":"198.51.100.23"}],"ownerships":[{"source":"client:cli-ravil","target":"account:acc-ravil"},{"source":"client:cli-sasha","target":"account:acc-sasha"},{"source":"client:cli-dima","target":"account:acc-dima"},{"source":"client:cli-organizer","target":"account:acc-collector"}],"logins":[{"source":"account:acc-ravil","target":"device:dev-common"},{"source":"account:acc-ravil","target":"network_address:198.51.100.21"},{"source":"account:acc-sasha","target":"device:dev-common"},{"source":"account:acc-sasha","target":"network_address:198.51.100.22"},{"source":"account:acc-dima","target":"device:dev-common"},{"source":"account:acc-dima","target":"network_address:198.51.100.23"}],"transfers":[{"source":"account:acc-ravil","target":"account:acc-collector","amount":5200000,"occurred_at":"2026-11-12T10:20:00Z"},{"source":"account:acc-sasha","target":"account:acc-collector","amount":4200000,"occurred_at":"2026-11-12T10:24:00Z"},{"source":"account:acc-dima","target":"account:acc-collector","amount":6700000,"occurred_at":"2026-11-12T10:29:00Z"}]}},
+  {"item":{"scheme":"address","status":"new","risk_score":70,"risk_level":"medium","last_event_at":"2026-10-28T13:58:00Z","features":{"accounts_count":6,"span_minutes":58,"total_amount":21000000}},"graph":{"nodes":[{"id":"client:cli-a-1","type":"client","entity_id":"cli-a-1"},{"id":"client:cli-a-2","type":"client","entity_id":"cli-a-2"},{"id":"client:cli-a-3","type":"client","entity_id":"cli-a-3"},{"id":"client:cli-a-4","type":"client","entity_id":"cli-a-4"},{"id":"client:cli-a-5","type":"client","entity_id":"cli-a-5"},{"id":"client:cli-a-6","type":"client","entity_id":"cli-a-6"},{"id":"account:a-1","type":"account","entity_id":"a-1"},{"id":"account:a-2","type":"account","entity_id":"a-2"},{"id":"account:a-3","type":"account","entity_id":"a-3"},{"id":"account:a-4","type":"account","entity_id":"a-4"},{"id":"account:a-5","type":"account","entity_id":"a-5"},{"id":"account:a-6","type":"account","entity_id":"a-6"},{"id":"device:pc-01","type":"device","entity_id":"pc-01"},{"id":"device:pc-02","type":"device","entity_id":"pc-02"},{"id":"device:phone-9c","type":"device","entity_id":"phone-9c"},{"id":"network_address:178.4.2.10","type":"network_address","entity_id":"178.4.2.10"}],"ownerships":[{"source":"client:cli-a-1","target":"account:a-1"},{"source":"client:cli-a-2","target":"account:a-2"},{"source":"client:cli-a-3","target":"account:a-3"},{"source":"client:cli-a-4","target":"account:a-4"},{"source":"client:cli-a-5","target":"account:a-5"},{"source":"client:cli-a-6","target":"account:a-6"}],"logins":[{"source":"account:a-1","target":"device:pc-01"},{"source":"account:a-1","target":"network_address:178.4.2.10"},{"source":"account:a-2","target":"device:pc-01"},{"source":"account:a-2","target":"network_address:178.4.2.10"},{"source":"account:a-3","target":"device:pc-02"},{"source":"account:a-3","target":"network_address:178.4.2.10"},{"source":"account:a-4","target":"device:phone-9c"},{"source":"account:a-4","target":"network_address:178.4.2.10"},{"source":"account:a-5","target":"device:phone-9c"},{"source":"account:a-5","target":"network_address:178.4.2.10"}],"transfers":[{"source":"account:a-1","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:30:00Z"},{"source":"account:a-2","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:38:00Z"},{"source":"account:a-3","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:44:00Z"},{"source":"account:a-4","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:51:00Z"},{"source":"account:a-5","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-28T13:58:00Z"}]}},
+  {"item":{"scheme":"chain","status":"approved","risk_score":90,"risk_level":"high","last_event_at":"2026-10-28T11:27:00Z","features":{"accounts_count":5,"span_minutes":25,"total_amount":197000000}},"graph":{"nodes":[{"id":"client:cli-c-1","type":"client","entity_id":"cli-c-1"},{"id":"client:cli-c-2","type":"client","entity_id":"cli-c-2"},{"id":"client:cli-c-3","type":"client","entity_id":"cli-c-3"},{"id":"client:cli-c-4","type":"client","entity_id":"cli-c-4"},{"id":"client:cli-c-5","type":"client","entity_id":"cli-c-5"},{"id":"account:c-1","type":"account","entity_id":"c-1"},{"id":"account:c-2","type":"account","entity_id":"c-2"},{"id":"account:c-3","type":"account","entity_id":"c-3"},{"id":"account:c-4","type":"account","entity_id":"c-4"},{"id":"account:c-5","type":"account","entity_id":"c-5"}],"ownerships":[{"source":"client:cli-c-1","target":"account:c-1"},{"source":"client:cli-c-2","target":"account:c-2"},{"source":"client:cli-c-3","target":"account:c-3"},{"source":"client:cli-c-4","target":"account:c-4"},{"source":"client:cli-c-5","target":"account:c-5"}],"logins":[],"transfers":[{"source":"account:c-1","target":"account:c-2","amount":50000000,"occurred_at":"2026-10-28T11:02:00Z"},{"source":"account:c-2","target":"account:c-3","amount":49500000,"occurred_at":"2026-10-28T11:09:00Z"},{"source":"account:c-3","target":"account:c-4","amount":49000000,"occurred_at":"2026-10-28T11:18:00Z"},{"source":"account:c-4","target":"account:c-5","amount":48500000,"occurred_at":"2026-10-28T11:27:00Z"}]}},
+  {"item":{"scheme":"ring","status":"declined","risk_score":95,"risk_level":"high","last_event_at":"2026-10-28T09:24:00Z","features":{"accounts_count":4,"span_minutes":14,"total_amount":237000000}},"graph":{"nodes":[{"id":"client:cli-r-1","type":"client","entity_id":"cli-r-1"},{"id":"client:cli-r-2","type":"client","entity_id":"cli-r-2"},{"id":"client:cli-r-3","type":"client","entity_id":"cli-r-3"},{"id":"client:cli-r-4","type":"client","entity_id":"cli-r-4"},{"id":"account:r-1","type":"account","entity_id":"r-1"},{"id":"account:r-2","type":"account","entity_id":"r-2"},{"id":"account:r-3","type":"account","entity_id":"r-3"},{"id":"account:r-4","type":"account","entity_id":"r-4"}],"ownerships":[{"source":"client:cli-r-1","target":"account:r-1"},{"source":"client:cli-r-2","target":"account:r-2"},{"source":"client:cli-r-3","target":"account:r-3"},{"source":"client:cli-r-4","target":"account:r-4"}],"logins":[],"transfers":[{"source":"account:r-1","target":"account:r-2","amount":30000000,"occurred_at":"2026-10-28T09:10:00Z"},{"source":"account:r-2","target":"account:r-3","amount":29800000,"occurred_at":"2026-10-28T09:12:00Z"},{"source":"account:r-3","target":"account:r-4","amount":29600000,"occurred_at":"2026-10-28T09:14:00Z"},{"source":"account:r-4","target":"account:r-1","amount":29400000,"occurred_at":"2026-10-28T09:16:00Z"},{"source":"account:r-1","target":"account:r-2","amount":30000000,"occurred_at":"2026-10-28T09:18:00Z"},{"source":"account:r-2","target":"account:r-3","amount":29700000,"occurred_at":"2026-10-28T09:20:00Z"},{"source":"account:r-3","target":"account:r-4","amount":29500000,"occurred_at":"2026-10-28T09:22:00Z"},{"source":"account:r-4","target":"account:r-1","amount":29000000,"occurred_at":"2026-10-28T09:24:00Z"}]}},
+  {"item":{"scheme":"farm","status":"approved","risk_score":75,"risk_level":"high","last_event_at":"2026-11-05T10:29:00.000Z","features":{"accounts_count":4,"span_minutes":28,"total_amount":16100000}},"graph":{"nodes":[{"id":"client:cli-ravil","type":"client","entity_id":"cli-ravil"},{"id":"client:cli-sasha","type":"client","entity_id":"cli-sasha"},{"id":"client:cli-dima","type":"client","entity_id":"cli-dima"},{"id":"client:cli-organizer","type":"client","entity_id":"cli-organizer"},{"id":"account:acc-ravil","type":"account","entity_id":"acc-ravil"},{"id":"account:acc-sasha","type":"account","entity_id":"acc-sasha"},{"id":"account:acc-dima","type":"account","entity_id":"acc-dima"},{"id":"account:acc-collector","type":"account","entity_id":"acc-collector"},{"id":"device:dev-common","type":"device","entity_id":"dev-common"},{"id":"network_address:198.51.100.21","type":"network_address","entity_id":"198.51.100.21"},{"id":"network_address:198.51.100.22","type":"network_address","entity_id":"198.51.100.22"},{"id":"network_address:198.51.100.23","type":"network_address","entity_id":"198.51.100.23"}],"ownerships":[{"source":"client:cli-ravil","target":"account:acc-ravil"},{"source":"client:cli-sasha","target":"account:acc-sasha"},{"source":"client:cli-dima","target":"account:acc-dima"},{"source":"client:cli-organizer","target":"account:acc-collector"}],"logins":[{"source":"account:acc-ravil","target":"device:dev-common"},{"source":"account:acc-ravil","target":"network_address:198.51.100.21"},{"source":"account:acc-sasha","target":"device:dev-common"},{"source":"account:acc-sasha","target":"network_address:198.51.100.22"},{"source":"account:acc-dima","target":"device:dev-common"},{"source":"account:acc-dima","target":"network_address:198.51.100.23"}],"transfers":[{"source":"account:acc-ravil","target":"account:acc-collector","amount":5200000,"occurred_at":"2026-11-05T10:20:00.000Z"},{"source":"account:acc-sasha","target":"account:acc-collector","amount":4200000,"occurred_at":"2026-11-05T10:24:00.000Z"},{"source":"account:acc-dima","target":"account:acc-collector","amount":6700000,"occurred_at":"2026-11-05T10:29:00.000Z"}]}},
+  {"item":{"scheme":"address","status":"declined","risk_score":70,"risk_level":"medium","last_event_at":"2026-10-21T13:58:00.000Z","features":{"accounts_count":6,"span_minutes":58,"total_amount":21000000}},"graph":{"nodes":[{"id":"client:cli-a-1","type":"client","entity_id":"cli-a-1"},{"id":"client:cli-a-2","type":"client","entity_id":"cli-a-2"},{"id":"client:cli-a-3","type":"client","entity_id":"cli-a-3"},{"id":"client:cli-a-4","type":"client","entity_id":"cli-a-4"},{"id":"client:cli-a-5","type":"client","entity_id":"cli-a-5"},{"id":"client:cli-a-6","type":"client","entity_id":"cli-a-6"},{"id":"account:a-1","type":"account","entity_id":"a-1"},{"id":"account:a-2","type":"account","entity_id":"a-2"},{"id":"account:a-3","type":"account","entity_id":"a-3"},{"id":"account:a-4","type":"account","entity_id":"a-4"},{"id":"account:a-5","type":"account","entity_id":"a-5"},{"id":"account:a-6","type":"account","entity_id":"a-6"},{"id":"device:pc-01","type":"device","entity_id":"pc-01"},{"id":"device:pc-02","type":"device","entity_id":"pc-02"},{"id":"device:phone-9c","type":"device","entity_id":"phone-9c"},{"id":"network_address:178.4.2.10","type":"network_address","entity_id":"178.4.2.10"}],"ownerships":[{"source":"client:cli-a-1","target":"account:a-1"},{"source":"client:cli-a-2","target":"account:a-2"},{"source":"client:cli-a-3","target":"account:a-3"},{"source":"client:cli-a-4","target":"account:a-4"},{"source":"client:cli-a-5","target":"account:a-5"},{"source":"client:cli-a-6","target":"account:a-6"}],"logins":[{"source":"account:a-1","target":"device:pc-01"},{"source":"account:a-1","target":"network_address:178.4.2.10"},{"source":"account:a-2","target":"device:pc-01"},{"source":"account:a-2","target":"network_address:178.4.2.10"},{"source":"account:a-3","target":"device:pc-02"},{"source":"account:a-3","target":"network_address:178.4.2.10"},{"source":"account:a-4","target":"device:phone-9c"},{"source":"account:a-4","target":"network_address:178.4.2.10"},{"source":"account:a-5","target":"device:phone-9c"},{"source":"account:a-5","target":"network_address:178.4.2.10"}],"transfers":[{"source":"account:a-1","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:30:00.000Z"},{"source":"account:a-2","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:38:00.000Z"},{"source":"account:a-3","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:44:00.000Z"},{"source":"account:a-4","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:51:00.000Z"},{"source":"account:a-5","target":"account:a-6","amount":4200000,"occurred_at":"2026-10-21T13:58:00.000Z"}]}}
+]</script>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const demo = JSON.parse($('demo-data').textContent);
+const schemes = { farm: 'Ферма', address: 'Адрес', chain: 'Цепочка', ring: 'Кольцо' };
+const statuses = { new: 'Новая', approved: 'Подтверждена', declined: 'Отклонена' };
+const riskLabels = { low: 'низкий', medium: 'средний', high: 'высокий' };
+const farmRiskParts = [
+  ['Схема «ферма»', 50], ['Скорость', 15], ['Клиентов на устройстве', 0], ['Общий счёт для вывода', 10],
+];
+const kinds = { client: 'Клиент', account: 'Счёт', device: 'Устройство', network_address: 'Сетевой адрес' };
+const number = new Intl.NumberFormat('ru-RU');
+const eventDate = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' });
+const day = (value) => eventDate.format(new Date(value));
+const time = (value) => value.slice(11, 16);
+const lastEvent = (value) => `${day(value)} ${time(value)}`;
+const money = (value) => `${number.format(value / 100)} ₽`;
+const accountsLabel = (n) => `${n} ${n === 1 ? 'счёт' : n < 5 ? 'счёта' : 'счетов'}`;
+
+const demoDecisions = {
+  farm: ['Марина Волкова', '2026-11-05T11:04:00Z', 'Три счёта использовали одно устройство и перевели средства одному получателю.'],
+  address: ['Илья Смирнов', '2026-10-21T14:21:00Z', 'Общий сетевой адрес принадлежит офису компании. Переводы соответствуют обычному расписанию.'],
+  chain: ['Анна Петрова', '2026-10-28T12:02:00Z', 'Средства прошли через пять счетов за 25 минут с минимальным изменением суммы.'],
+  ring: ['Дмитрий Орлов', '2026-10-28T10:12:00Z', 'Переводы между счетами объясняются регулярной сверкой остатков.'],
+};
+for (const group of demo) {
+  if (group.item.status === 'new') continue;
+  const [author, date, text] = demoDecisions[group.item.scheme];
+  group.decision = { author, date, text };
+}
+
+let chosen = demo[0];
+let visibleCount = 4;
+let selectedNode = null;
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 4;
+let camera = null;
+let graphNodes = [];
+const customPositions = new Map();
+let currentUserLabel = 'Аналитик #042';
+let authBusy = false;
+
+const surface = $('surface');
+const canvas = $('edges');
+const context = canvas.getContext('2d');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ---------- Entry Loader Dithering ---------- */
+
+const BAYER_4 = [
+  0, 8, 2, 10,
+  12, 4, 14, 6,
+  3, 11, 1, 9,
+  15, 7, 13, 5,
+];
+
+function bayer4(x, y) {
+  return (BAYER_4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
+}
+
+function parseHex(hex) {
+  const clean = hex.trim().replace('#', '');
+  const value = parseInt(clean.length === 3
+    ? clean.split('').map((c) => c + c).join('')
+    : clean, 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+/* ---------- Entry Graph Background ---------- */
+
+const heroCanvas = $('hero-graph');
+const heroCtx = heroCanvas.getContext('2d');
+const heroFragment = document.createElement('canvas');
+const fragmentCtx = heroFragment.getContext('2d');
+let heroFrameId = null;
+let heroColors;
+
+function readHeroColors() {
+  const css = getComputedStyle(heroCanvas);
+  const node = css.getPropertyValue('--hero-node').trim();
+  const accent = css.getPropertyValue('--hero-accent').trim();
+  const stroke = css.getPropertyValue('--hero-stroke').trim();
+  heroColors = {
+    edge: css.getPropertyValue('--hero-edge').trim(),
+    node,
+    nodeRgb: parseHex(node),
+    accent,
+    accentRgb: parseHex(accent),
+    stroke: stroke && stroke !== 'transparent' ? stroke : null,
+    page: parseHex(css.getPropertyValue('--page')),
+  };
+}
+
+const Z_MIN = 0.72;
+const Z_MAX = 5.12;
+const Z_SPAN = Z_MAX - Z_MIN;
+
+const CLUSTER_TEMPLATES = [
+  // Farm hub
+  {
+    nodes: [
+      { dx: -0.14, dy: -0.02, dz: -0.12, kind: 'device', r: 6.2, hi: true },
+      { dx: -0.02, dy: -0.16, dz: 0.08, kind: 'account', r: 5.2 },
+      { dx: 0.02, dy: 0.02, dz: 0.14, kind: 'account', r: 5.5, hi: true },
+      { dx: -0.03, dy: 0.16, dz: -0.06, kind: 'account', r: 5.2 },
+      { dx: 0.17, dy: 0.01, dz: 0.10, kind: 'account', r: 6.6, hi: true },
+      { dx: 0.22, dy: 0.12, dz: -0.08, kind: 'client', r: 3.6 },
+    ],
+    edges: [[0, 1, 0], [0, 2, 0], [0, 3, 0], [1, 4, 1], [2, 4, 1], [3, 4, 1], [5, 4, 0]],
+  },
+  // Ring
+  {
+    nodes: [
+      { dx: -0.13, dy: -0.11, dz: 0.12, kind: 'account', r: 5.6, hi: true },
+      { dx: 0.12, dy: -0.13, dz: -0.10, kind: 'account', r: 5.2 },
+      { dx: 0.14, dy: 0.11, dz: 0.14, kind: 'account', r: 6.0, hi: true },
+      { dx: -0.10, dy: 0.13, dz: -0.12, kind: 'account', r: 5.2 },
+      { dx: -0.20, dy: -0.16, dz: 0.04, kind: 'client', r: 3.6 },
+      { dx: 0.21, dy: 0.16, dz: -0.05, kind: 'client', r: 3.6 },
+    ],
+    edges: [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 0, 1], [4, 0, 0], [5, 2, 0]],
+  },
+  // Deep-axis Chain
+  {
+    nodes: [
+      { dx: -0.18, dy: 0.04, dz: -0.24, kind: 'network_address', r: 5.8 },
+      { dx: -0.06, dy: -0.08, dz: -0.06, kind: 'account', r: 5.4, hi: true },
+      { dx: 0.07, dy: 0.07, dz: 0.10, kind: 'account', r: 5.6 },
+      { dx: 0.19, dy: -0.05, dz: 0.24, kind: 'account', r: 6.4, hi: true },
+      { dx: -0.09, dy: 0.14, dz: -0.04, kind: 'client', r: 3.5 },
+      { dx: 0.21, dy: 0.08, dz: 0.20, kind: 'client', r: 3.5 },
+    ],
+    edges: [[0, 1, 0], [1, 2, 1], [2, 3, 1], [4, 1, 0], [5, 3, 0]],
+  },
+  // Shared address star
+  {
+    nodes: [
+      { dx: 0.0, dy: 0.0, dz: 0.0, kind: 'network_address', r: 6.4, hi: true },
+      { dx: -0.15, dy: -0.11, dz: -0.15, kind: 'account', r: 5.2 },
+      { dx: 0.14, dy: -0.12, dz: 0.14, kind: 'account', r: 5.8, hi: true },
+      { dx: -0.12, dy: 0.14, dz: 0.12, kind: 'device', r: 5.6 },
+      { dx: 0.15, dy: 0.12, dz: -0.14, kind: 'account', r: 5.2 },
+      { dx: 0.21, dy: -0.02, dz: 0.06, kind: 'client', r: 3.6 },
+    ],
+    edges: [[1, 0, 0], [2, 0, 0], [3, 0, 0], [1, 2, 1], [2, 4, 1], [5, 2, 0]],
+  },
+];
+
+// 30 clusters distributed across a deeper 3D tunnel + deep horizon core layers
+const GRAPH_CLUSTERS = Array.from({ length: 30 }, (_, i) => {
+  const isDeepCore = i % 4 === 3;
+  const angle = i * 2.399963 + 0.45;
+  const radius = isDeepCore ? 0.14 + (i % 4) * 0.08 : 0.42 + (i % 4) * 0.14;
+  return {
+    tpl: CLUSTER_TEMPLATES[i % CLUSTER_TEMPLATES.length],
+    wx: Math.cos(angle) * radius * 1.32,
+    wy: Math.sin(angle) * radius * 0.88,
+    z0: Z_MIN + (i / 30) * Z_SPAN,
+    isDeepCore,
+    scale: isDeepCore ? 1.12 : 1.05 + (i % 3) * 0.12,
+    spinPhase: i * 1.37,
+    yawDir: i % 2 === 0 ? 1 : -1,
+  };
+});
+
+// 36 micro-links flying continuously along Z-depth
+const DEPTH_FLIES = Array.from({ length: 36 }, (_, i) => {
+  const angle = i * 1.73 + 0.2;
+  const radius = 0.20 + ((i * 0.15) % 0.78);
+  return {
+    wx: Math.cos(angle) * radius * 1.35,
+    wy: Math.sin(angle) * radius * 0.92,
+    z0: Z_MIN + ((i * 0.29) % Z_SPAN),
+    len: 0.12 + (i % 4) * 0.04,
+    dzSpan: 0.20 + (i % 3) * 0.09,
+    ang: i * 0.85,
+  };
+});
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function drawShapePath(ctx, kind, x, y, r) {
+  ctx.beginPath();
+  if (kind === 'device') {
+    ctx.moveTo(x, y - r * 1.15);
+    ctx.lineTo(x + r * 1.15, y);
+    ctx.lineTo(x, y + r * 1.15);
+    ctx.lineTo(x - r * 1.15, y);
+    ctx.closePath();
+  } else if (kind === 'network_address') {
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i;
+      const px = x + Math.cos(a) * r * 1.1;
+      const py = y + Math.sin(a) * r * 1.1;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  } else if (kind === 'client') {
+    ctx.rect(x - r, y - r, r * 2, r * 2);
+  } else {
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+  }
+}
+
+function heroNodeFill(strength, rgb = heroColors.nodeRgb) {
+  // Keep the depth shading in the color so the fill still covers the links.
+  const channels = heroColors.page.map((base, i) => Math.round(base + (rgb[i] - base) * strength));
+  return `rgb(${channels.join(', ')})`;
+}
+
+function drawHeroFragment(points, opacity, draw) {
+  if (opacity <= 0) return;
+  if (opacity >= 1) {
+    draw(heroCtx);
+    return;
+  }
+
+  // Composite the fading fragment once so its links stay behind its nodes.
+  const { a: scaleX, d: scaleY } = heroCtx.getTransform();
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const { x, y, radius } of points) {
+    const padding = radius * 1.15 + 2;
+    minX = Math.min(minX, x - padding);
+    minY = Math.min(minY, y - padding);
+    maxX = Math.max(maxX, x + padding);
+    maxY = Math.max(maxY, y + padding);
+  }
+  const left = Math.max(0, Math.floor(minX * scaleX));
+  const top = Math.max(0, Math.floor(minY * scaleY));
+  const right = Math.min(heroCanvas.width, Math.ceil(maxX * scaleX));
+  const bottom = Math.min(heroCanvas.height, Math.ceil(maxY * scaleY));
+  const width = right - left;
+  const height = bottom - top;
+  if (width <= 0 || height <= 0) return;
+
+  if (heroFragment.width < width) heroFragment.width = width;
+  if (heroFragment.height < height) heroFragment.height = height;
+  fragmentCtx.resetTransform();
+  fragmentCtx.clearRect(0, 0, width, height);
+  fragmentCtx.setTransform(scaleX, 0, 0, scaleY, -left, -top);
+  fragmentCtx.lineCap = 'round';
+  fragmentCtx.strokeStyle = heroColors.edge;
+  draw(fragmentCtx);
+
+  heroCtx.save();
+  heroCtx.resetTransform();
+  heroCtx.globalAlpha = opacity;
+  heroCtx.drawImage(heroFragment, 0, 0, width, height, left, top, width, height);
+  heroCtx.restore();
+}
+
+function renderHeroGraph(nowMs) {
+  heroFrameId = null;
+  if ($('auth-view').hidden || !heroCtx || !fragmentCtx) return;
+
+  const { width, height } = heroCanvas.getBoundingClientRect();
+  if (!width || !height) return;
+  const dpr = window.devicePixelRatio || 1;
+  const backingWidth = Math.round(width * dpr);
+  const backingHeight = Math.round(height * dpr);
+  if (heroCanvas.width !== backingWidth || heroCanvas.height !== backingHeight) {
+    heroCanvas.width = backingWidth;
+    heroCanvas.height = backingHeight;
+  }
+
+  heroCtx.setTransform(backingWidth / width, 0, 0, backingHeight / height, 0, 0);
+  heroCtx.clearRect(0, 0, width, height);
+  heroCtx.lineCap = 'round';
+  heroCtx.strokeStyle = heroColors.edge;
+
+  const t = reducedMotion.matches ? 1.2 : nowMs * 0.00055;
+  const focal = width * 0.62;
+  const halfW = width * 0.5;
+  const halfH = height * 0.5;
+
+  const projectWorld = (wx, wy, wz) => {
+    const persp = 1 / Math.max(0.35, wz);
+    return {
+      x: halfW + wx * focal * persp,
+      y: halfH + wy * focal * persp,
+      persp,
+      wz,
+    };
+  };
+
+  // Quiet factor near the central title and login card so typography stays clean
+  const centerQuietFor = (sx, sy, wz) => {
+    const dx = (sx - halfW) / (width * 0.24);
+    const dy = (sy - halfH) / (height * 0.34);
+    const d = Math.hypot(dx, dy);
+    const maxCenter = wz > 2.25 ? 0.58 : 1;
+    const minCenter = wz > 2.25 ? 0.10 : 0.14;
+    return Math.max(minCenter, Math.min(maxCenter, (d - 0.52) / 0.58));
+  };
+
+  // Compute live Z positions for clusters & sort back-to-front
+  const liveClusters = GRAPH_CLUSTERS.map((c, idx) => {
+    const zRaw = Z_MIN + ((((c.z0 - t * 0.24) - Z_MIN) % Z_SPAN + Z_SPAN) % Z_SPAN);
+    const wz = c.isDeepCore ? Math.max(2.30, zRaw * 0.72 + 1.65) : zRaw;
+    const fadeIn = smoothstep(Z_MAX, Z_MAX - 0.85, wz);
+    const fadeOut = smoothstep(Z_MIN, Z_MIN + 0.55, zRaw);
+    const opacity = fadeIn * fadeOut;
+    const depthAlpha = c.isDeepCore ? 0.36 : Math.min(1, Math.max(0.20, 1.05 - (wz - Z_MIN) / Z_SPAN * 0.82));
+
+    const yaw = t * 0.26 * c.yawDir + c.spinPhase;
+    const pitch = Math.sin(t * 0.22 + c.spinPhase) * 0.36;
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const cpitch = Math.cos(pitch), spitch = Math.sin(pitch);
+
+    const pts = c.tpl.nodes.map((n) => {
+      const lx = n.dx * c.scale;
+      const ly = n.dy * c.scale;
+      const lz = n.dz * c.scale;
+      const x1 = lx * cyaw + lz * syaw;
+      const z1 = -lx * syaw + lz * cyaw;
+      const y2 = ly * cpitch - z1 * spitch;
+      const z2 = ly * spitch + z1 * cpitch;
+      const p = projectWorld(c.wx + x1, c.wy + y2, wz + z2);
+      return { ...n, ...p, radius: Math.max(2.5, n.r * p.persp * 3) };
+    });
+
+    return { ...c, idx, wz, depthAlpha, opacity, pts };
+  }).sort((a, b) => b.wz - a.wz);
+
+  // Faint long-range Z-corridor bridges connecting successive clusters deeper into Z
+  for (let i = 0; i < liveClusters.length - 1; i++) {
+    const a = liveClusters[i];
+    const b = liveClusters[i + 1];
+    if (Math.abs(a.wz - b.wz) > 1.35 || a.isDeepCore !== b.isDeepCore) continue;
+    const na = a.pts[0];
+    const nb = b.pts[0];
+    const bridgeAlpha = Math.min(a.depthAlpha * a.opacity, b.depthAlpha * b.opacity) * 0.22;
+    heroCtx.globalAlpha = bridgeAlpha;
+    heroCtx.lineWidth = 1;
+    heroCtx.setLineDash([4, 8]);
+    heroCtx.beginPath();
+    heroCtx.moveTo(na.x, na.y);
+    heroCtx.lineTo(nb.x, nb.y);
+    heroCtx.stroke();
+  }
+  heroCtx.setLineDash([]);
+
+  // Flying 3D micro-links receding along Z
+  const sortedFlies = DEPTH_FLIES.map((f, i) => {
+    const wz = Z_MIN + ((((f.z0 - t * 0.34) - Z_MIN) % Z_SPAN + Z_SPAN) % Z_SPAN);
+    const fade = smoothstep(Z_MAX, Z_MAX - 0.7, wz) * smoothstep(Z_MIN, Z_MIN + 0.5, wz);
+    const p1 = projectWorld(f.wx, f.wy, wz);
+    const p2 = projectWorld(
+      f.wx + Math.cos(f.ang + t * 0.2) * f.len,
+      f.wy + Math.sin(f.ang + t * 0.2) * f.len,
+      wz + f.dzSpan
+    );
+    return { i, wz, fade, p1, p2 };
+  }).sort((a, b) => b.wz - a.wz);
+
+  for (let k = 0; k < sortedFlies.length; k++) {
+    const { i, wz, fade, p1, p2 } = sortedFlies[k];
+    const q = centerQuietFor((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, wz);
+    const alpha = Math.max(0.10, 0.62 - (wz - Z_MIN) * 0.13) * q;
+    p1.radius = 8.7 * p1.persp;
+    p2.radius = 6 * p2.persp;
+    drawHeroFragment([p1, p2], fade, (ctx) => {
+      ctx.globalAlpha = alpha * 0.65;
+      ctx.lineWidth = Math.max(1, 1.7 * p1.persp);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = heroNodeFill(alpha);
+      drawShapePath(ctx, i % 2 === 0 ? 'account' : 'device', p1.x, p1.y, p1.radius);
+      ctx.fill();
+      drawShapePath(ctx, 'client', p2.x, p2.y, p2.radius);
+      ctx.fill();
+    });
+  }
+
+  // Draw all 3D graph clusters back-to-front
+  for (let f = 0; f < liveClusters.length; f++) {
+    const cluster = liveClusters[f];
+    const { pts, tpl, depthAlpha, opacity, wz, idx } = cluster;
+    drawHeroFragment(pts, opacity, (ctx) => {
+      for (let e = 0; e < tpl.edges.length; e++) {
+        const [si, ti, isTransfer] = tpl.edges[e];
+        const a = pts[si];
+        const b = pts[ti];
+        const q = Math.min(centerQuietFor(a.x, a.y, a.wz), centerQuietFor(b.x, b.y, b.wz));
+        ctx.globalAlpha = (isTransfer ? 0.54 : 0.32) * depthAlpha * q;
+        ctx.lineWidth = Math.max(1, (isTransfer ? 2.4 : 1.5) * ((a.persp + b.persp) * 0.5));
+        ctx.setLineDash(isTransfer ? [5, 5] : []);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        if (isTransfer && wz < 2.9) {
+          const u = (t * 0.55 + e * 0.29 + idx * 0.17) % 1;
+          const px = a.x + (b.x - a.x) * u;
+          const py = a.y + (b.y - a.y) * u;
+          const pPersp = a.persp + (b.persp - a.persp) * u;
+          const dotRadius = Math.max(2, 5 * pPersp);
+          ctx.globalAlpha = 0.96 * depthAlpha * q;
+          ctx.fillStyle = heroColors.accent;
+          ctx.beginPath();
+          ctx.arc(px, py, dotRadius, 0, Math.PI * 2);
+          ctx.fill();
+          if (heroColors.stroke) {
+            ctx.strokeStyle = heroColors.stroke;
+            ctx.lineWidth = Math.max(0.9, 1.15 * pPersp);
+            ctx.stroke();
+            ctx.strokeStyle = heroColors.edge;
+          }
+        }
+      }
+      ctx.setLineDash([]);
+
+      ctx.globalAlpha = 1;
+      const sortedPts = [...pts].sort((a, b) => b.wz - a.wz);
+      for (const node of sortedPts) {
+        const q = centerQuietFor(node.x, node.y, node.wz);
+        const strength = (node.hi ? 0.94 : 0.68) * depthAlpha * q;
+        const useAccent = Boolean(heroColors.stroke && node.hi);
+        ctx.fillStyle = heroNodeFill(strength, useAccent ? heroColors.accentRgb : heroColors.nodeRgb);
+        drawShapePath(ctx, node.kind, node.x, node.y, node.radius);
+        ctx.fill();
+        if (useAccent) {
+          ctx.globalAlpha = Math.max(0.25, strength);
+          ctx.strokeStyle = heroColors.stroke;
+          ctx.lineWidth = Math.max(1, 1.2 * node.persp);
+          ctx.stroke();
+          ctx.strokeStyle = heroColors.edge;
+          ctx.globalAlpha = 1;
+        }
+      }
+    });
+  }
+
+  heroCtx.globalAlpha = 1;
+  if (!reducedMotion.matches) {
+    heroFrameId = requestAnimationFrame(renderHeroGraph);
+  }
+}
+
+function startHeroGraph() {
+  stopHeroGraph();
+  if ($('auth-view').hidden) return;
+  readHeroColors();
+  heroFrameId = requestAnimationFrame(renderHeroGraph);
+}
+
+function stopHeroGraph() {
+  if (heroFrameId !== null) {
+    cancelAnimationFrame(heroFrameId);
+    heroFrameId = null;
+  }
+}
+
+function renderMiniDitherLoader(canvasEl, phase) {
+  if (!canvasEl) return;
+  const ctx = canvasEl.getContext('2d');
+  if (!ctx) return;
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  const css = getComputedStyle(document.documentElement);
+  const paper = parseHex(css.getPropertyValue('--panel') || '#151515');
+  const ink = parseHex(css.getPropertyValue('--yellow') || '#ffdd2d');
+  const image = ctx.createImageData(w, h);
+  const data = image.data;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const scan = ((x / w) - ((phase * 0.7) % 1.4) + 1.4) % 1.4;
+      const band = Math.max(0, 1 - Math.abs(scan - 0.35) * 3.1);
+      const tone = 0.1 + band * 0.75;
+      const on = tone > bayer4(x >> 1, y >> 1);
+      const idx = (y * w + x) * 4;
+      const c = on ? ink : paper;
+      data[idx] = c[0];
+      data[idx + 1] = c[1];
+      data[idx + 2] = c[2];
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+/* ---------- Auth / Entry Interactions ---------- */
+
+$('toggle-secret').onclick = (event) => {
+  const input = $('auth-secret');
+  const isHidden = input.type === 'password';
+  input.type = isHidden ? 'text' : 'password';
+  event.currentTarget.textContent = isHidden ? 'Скрыть' : 'Показать';
+  event.currentTarget.setAttribute('aria-label', isHidden ? 'Скрыть пароль' : 'Показать пароль');
+};
+
+const AUTH_LOADER_DELAY_MS = 300;
+
+async function signInDemo({ login }) {
+  const shortName = login.split('@')[0] || 'Аналитик';
+  return shortName === 'analyst' ? 'Аналитик #042' : shortName;
+}
+
+function enterWorkspace(userLabel) {
+  currentUserLabel = userLabel;
+  $('auth-view').hidden = true;
+  $('workspace-view').hidden = false;
+  $('user-display').textContent = userLabel;
+  $('user-avatar').textContent = userLabel.trim().charAt(0).toUpperCase() || 'А';
+  stopHeroGraph();
+  renderGroups();
+  renderGroup();
+  drawGraph();
+}
+
+$('auth-form').onsubmit = async (event) => {
+  event.preventDefault();
+  if (authBusy) return;
+
+  const login = $('auth-login').value.trim();
+  const secret = $('auth-secret').value.trim();
+  const error = $('auth-error');
+  if (!login || !secret) {
+    error.textContent = !login
+      ? 'Укажите логин или корпоративную почту.'
+      : 'Введите пароль для входа.';
+    error.hidden = false;
+    (!login ? $('auth-login') : $('auth-secret')).focus();
+    return;
+  }
+
+  authBusy = true;
+  error.hidden = true;
+  const submit = $('auth-submit');
+  const loader = $('auth-loader');
+  const loaderCanvas = $('auth-loader-canvas');
+  submit.disabled = true;
+
+  let animationTimer;
+  const loaderTimer = setTimeout(() => {
+    loader.hidden = false;
+    let phase = 0;
+    renderMiniDitherLoader(loaderCanvas, phase);
+    if (!reducedMotion.matches) {
+      animationTimer = setInterval(() => {
+        if (reducedMotion.matches) return;
+        phase += 0.15;
+        renderMiniDitherLoader(loaderCanvas, phase);
+      }, 50);
+    }
+  }, AUTH_LOADER_DELAY_MS);
+
+  let userLabel;
+  try {
+    userLabel = await signInDemo({ login, secret });
+  } catch {
+    error.textContent = 'Не удалось войти. Попробуйте ещё раз.';
+    error.hidden = false;
+    return;
+  } finally {
+    clearTimeout(loaderTimer);
+    clearInterval(animationTimer);
+    loader.hidden = true;
+    submit.disabled = false;
+    authBusy = false;
+  }
+
+  enterWorkspace(userLabel);
+};
+
+function setProfileOpen(open) {
+  $('profile-toggle').setAttribute('aria-expanded', String(open));
+  $('profile-actions').hidden = !open;
+}
+
+$('profile-toggle').onclick = () => setProfileOpen($('profile-actions').hidden);
+document.addEventListener('click', (event) => {
+  if (!$('workspace-user').contains(event.target)) setProfileOpen(false);
+});
+$('workspace-user').onfocusout = (event) => {
+  if (!$('workspace-user').contains(event.relatedTarget)) setProfileOpen(false);
+};
+$('workspace-user').onkeydown = (event) => {
+  if (event.key !== 'Escape' || $('profile-actions').hidden) return;
+  setProfileOpen(false);
+  $('profile-toggle').focus();
+};
+$('logout-btn').onclick = () => {
+  setProfileOpen(false);
+  $('workspace-view').hidden = true;
+  $('auth-view').hidden = false;
+  startHeroGraph();
+  $('auth-login').focus();
+};
+
+/* ---------- Theme Switcher ---------- */
+
+function applyTheme(choice) {
+  const root = document.documentElement;
+  root.classList.add('theme-switching');
+  root.dataset.theme = choice;
+  const light = choice === 'light';
+  const label = light ? 'Светлая тема — включить тёмную' : 'Тёмная тема — включить светлую';
+  for (const button of document.querySelectorAll('.theme-toggle')) {
+    button.querySelector('[data-theme-icon="sun"]').toggleAttribute('hidden', !light);
+    button.querySelector('[data-theme-icon="moon"]').toggleAttribute('hidden', light);
+    button.setAttribute('aria-label', label);
+  }
+  void root.offsetWidth;
+  requestAnimationFrame(() => root.classList.remove('theme-switching'));
+  readHeroColors();
+  if (!$('auth-view').hidden && reducedMotion.matches) {
+    renderHeroGraph(performance.now());
+  }
+  if (!$('workspace-view').hidden) {
+    drawGraph();
+  }
+}
+
+for (const button of document.querySelectorAll('.theme-toggle')) {
+  button.onclick = () => applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+}
+
+/* ---------- Workspace Graph & Groups Logic ---------- */
+
+function riskBadge(item) {
+  const { risk_level: level, risk_score: score } = item;
+  return `<span class="risk ${level}" role="img" aria-label="Риск ${riskLabels[level]}: ${score} из 100">${score}</span>`;
+}
+
+function renderGroups(retainFocus) {
+  const scheme = $('scheme').value;
+  const status = $('group-status').value;
+  const filterCount = Number(Boolean(scheme)) + Number(Boolean(status));
+  $('reset-filters').hidden = !filterCount;
+  $('filters-toggle').classList.toggle('filtered', Boolean(filterCount));
+  $('filters-toggle').setAttribute('aria-label', filterCount ? `Фильтры групп, активно: ${filterCount}` : 'Фильтры групп');
+
+  const matches = demo.filter(({ item }) => (!scheme || scheme === item.scheme) && (!status || status === item.status));
+  $('groups').replaceChildren();
+  for (const group of matches.slice(0, visibleCount)) {
+    const { item } = group;
+    const button = document.createElement('button');
+    button.className = 'group';
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(group === chosen));
+    button.innerHTML = `<span class="group-top"><span class="group-title"><strong>${schemes[item.scheme]}</strong><span class="status ${item.status}">${statuses[item.status]}</span></span>${riskBadge(item)}</span>
+      <span class="group-meta"><span class="group-meta-main">${accountsLabel(item.features.accounts_count)} · ${money(item.features.total_amount)}</span><time datetime="${item.last_event_at}" aria-label="${lastEvent(item.last_event_at)} UTC">${lastEvent(item.last_event_at)}</time></span>`;
+    button.addEventListener('click', () => {
+      if (chosen === group) return;
+      chosen = group;
+      camera = selectedNode = null;
+      customPositions.clear();
+      renderGroups(true);
+      renderGroup();
+    });
+    $('groups').append(button);
+    if (retainFocus && group === chosen) button.focus();
+  }
+  $('more-wrap').hidden = matches.length <= visibleCount;
+  $('empty-list').hidden = matches.length > 0;
+}
+
+function renderGroup() {
+  const { item, graph } = chosen;
+  const { accounts_count, span_minutes, total_amount } = item.features;
+  $('scheme-title').textContent = schemes[item.scheme];
+  $('group-risk').innerHTML = riskBadge(item);
+  const hasFarmExplanation = item.scheme === 'farm' && graph.logins.length > 0;
+  const facts = [['счетов', accounts_count]];
+  $('farm-summary').hidden = $('farm-risk').hidden = !hasFarmExplanation;
+  $('farm-summary').open = false;
+  if (hasFarmExplanation) {
+    const loginAccounts = new Set(graph.logins.map(({ source }) => source));
+    const clientCount = new Set(graph.ownerships.filter(({ target }) => loginAccounts.has(target))
+      .map(({ source }) => source)).size;
+    $('farm-summary-text').textContent = `С одного устройства заходили в личный кабинет разные клиенты (всего ${clientCount}).`;
+    facts.push(['клиентов', clientCount]);
+  }
+  facts.push(['за', `${span_minutes} мин`], ['оборот', money(total_amount)]);
+  $('review-facts').innerHTML = facts.map(([label, value]) =>
+    `<div><dt>${label}</dt><dd>${value}</dd></div>`
+  ).join('');
+  if (hasFarmExplanation) {
+    $('risk-parts').innerHTML = farmRiskParts.map(([label, score]) =>
+      `<tr class="${score === 0 ? 'zero' : ''}"><td>${label}</td><td>+${score}</td></tr>`
+    ).join('');
+  }
+  const last = item.last_event_at;
+  const first = new Date(Date.parse(last) - span_minutes * 60_000).toISOString();
+  const range = day(first) === day(last)
+    ? `${day(first)}, ${time(first)}–${time(last)}`
+    : `${day(first)}, ${time(first)} – ${day(last)}, ${time(last)}`;
+  $('review-dates').textContent = `события ${range} UTC`;
+  $('review-text').value = chosen.draft ?? '';
+  $('review-text').setCustomValidity('');
+  renderDecision();
+  renderMode();
+}
+
+function updateDecisionButtons() {
+  const empty = !$('review-text').value.trim();
+  for (const button of $('review-form').querySelectorAll('button')) button.disabled = empty;
+}
+
+function renderDecision() {
+  const { item, decision } = chosen;
+  $('status').className = `status ${item.status}`;
+  $('status').textContent = statuses[item.status];
+  $('status').hidden = item.status === 'new';
+  $('review-form').hidden = item.status !== 'new';
+  updateDecisionButtons();
+  $('saved-decision').hidden = !decision;
+  if (!decision) return;
+
+  const date = $('decision-date');
+  date.dateTime = decision.date;
+  date.textContent = `${day(decision.date)}, ${time(decision.date)} UTC`;
+  $('decision-comment').textContent = decision.text;
+}
+
+$('review-text').oninput = (event) => {
+  chosen.draft = event.currentTarget.value;
+  event.currentTarget.setCustomValidity('');
+  updateDecisionButtons();
+};
+
+$('review-form').onsubmit = (event) => {
+  event.preventDefault();
+  const status = event.submitter?.value;
+  if (chosen.item.status !== 'new' || (status !== 'approved' && status !== 'declined')) return;
+
+  const input = $('review-text');
+  const text = input.value.trim();
+  if (!text) {
+    input.setCustomValidity('Введите комментарий к решению.');
+    input.reportValidity();
+    return;
+  }
+
+  chosen.decision = { author: currentUserLabel, date: new Date().toISOString(), text };
+  chosen.item.status = status;
+  chosen.draft = input.value = '';
+  renderGroups();
+  renderDecision();
+  $('saved-decision').focus({ preventScroll: true });
+};
+
+function renderMode() {
+  const mode = $('mode').value;
+  const isGraph = mode === 'graph';
+  $('scene').hidden = !isGraph;
+  $('zoom-reset').hidden = !isGraph;
+  $('graph-legend').hidden = !isGraph;
+  if (!isGraph) $('node-card').hidden = true;
+  const state = $('graph-state');
+  state.hidden = isGraph;
+  state.replaceChildren();
+  if (isGraph) {
+    renderNodes();
+    renderLegend();
+    renderNodeCard();
+    return;
+  }
+  const messages = {
+    loading: ['Загружаем граф', 'Построение матрицы связей…'],
+    error: ['Граф не загрузился', 'Попробуйте загрузить его ещё раз.'],
+    empty: ['Граф пока недоступен', 'Для этой группы нет данных о связях.'],
+  };
+  const [title, description] = messages[mode];
+  if (mode === 'loading') {
+    const loader = document.createElement('span');
+    loader.className = 'graph-loader';
+    loader.setAttribute('aria-hidden', 'true');
+    state.append(loader);
+  }
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  state.append(heading);
+  if (description) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = description;
+    state.append(paragraph);
+  }
+  if (mode === 'error') {
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-primary';
+    retry.textContent = 'Повторить';
+    retry.onclick = () => { $('mode').value = 'graph'; renderMode(); $('mode').focus(); };
+    state.append(retry);
+  }
+}
+
+function renderLegend() {
+  const visibleIds = new Set(graphNodes.map(({ id }) => id));
+  const visibleKinds = new Set(graphNodes.map(({ type }) => type));
+  for (const entry of $('graph-legend').querySelectorAll('[data-node-kind]')) {
+    entry.hidden = !visibleKinds.has(entry.dataset.nodeKind);
+  }
+  for (const entry of $('graph-legend').querySelectorAll('[data-edge-kind]')) {
+    entry.hidden = !chosen.graph[entry.dataset.edgeKind].some(({ source, target }) =>
+      visibleIds.has(source) && visibleIds.has(target));
+  }
+}
+
+function renderNodeCard() {
+  const node = graphNodes.find(({ id, type }) => id === selectedNode && type === 'account');
+  $('node-card').hidden = !node;
+  if (!node) return;
+  const { nodes, ownerships, logins } = chosen.graph;
+  const ownerId = ownerships.find(({ target }) => target === node.id)?.source;
+  const loginIds = new Set(logins.filter(({ source }) => source === node.id).map(({ target }) => target));
+  const loginValues = (type) => nodes.filter((entry) => entry.type === type && loginIds.has(entry.id))
+    .map(({ entity_id }) => entity_id).join(', ') || 'Нет данных';
+  $('node-card-title').textContent = `Счёт ${node.entity_id}`;
+  const details = [
+    ['Владелец', nodes.find(({ id }) => id === ownerId)?.entity_id ?? 'Нет данных'],
+    ['Устройства', loginValues('device')],
+    ['Сетевые адреса', loginValues('network_address')],
+  ];
+  $('node-card-details').replaceChildren(...details.map(([label, value]) => {
+    const row = document.createElement('div');
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    term.textContent = label;
+    description.textContent = value;
+    row.append(term, description);
+    return row;
+  }));
+}
+
+function renderNodes() {
+  $('nodes').replaceChildren();
+  const visibleNodes = chosen.graph.nodes.filter(({ type }) => chosen.item.scheme !== 'farm' || type !== 'network_address');
+  graphNodes = visibleNodes.map((node) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'node';
+    button.dataset.kind = node.type;
+    button.setAttribute('aria-label', `${kinds[node.type]} ${node.entity_id}`);
+    const shape = document.createElement('span');
+    shape.className = `shape ${node.type}`;
+    const label = document.createElement('span');
+    label.className = 'node-label';
+    label.textContent = node.entity_id;
+    button.append(shape, label);
+    let drag = null;
+    let suppressClick = false;
+    const onPointerMove = (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const dx = event.clientX - drag.startClientX;
+      const dy = event.clientY - drag.startClientY;
+      if (!drag.moved && Math.hypot(dx, dy) <= 4) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        button.classList.add('dragging');
+      }
+      const { clientWidth: width, clientHeight: height } = surface;
+      if (!width || !height) return;
+      const nextX = Math.max(20, Math.min(width - 20, drag.startX + dx));
+      const nextY = Math.max(20, Math.min(height - 28, drag.startY + dy));
+      const view = camera ?? fitCamera(width, height);
+      camera = view;
+      customPositions.set(node.id, {
+        x: (nextX - view.x) / (width * view.scale),
+        y: (nextY - view.y) / (height * view.scale),
+      });
+      drawGraph();
+    };
+    const finishDrag = (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+      if (drag.moved) {
+        suppressClick = true;
+        setTimeout(() => { suppressClick = false; }, 0);
+      }
+      button.classList.remove('dragging');
+      drag = null;
+    };
+    button.onpointerdown = (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      drag = {
+        pointerId: event.pointerId,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        startX: parseFloat(button.style.left) || 0,
+        startY: parseFloat(button.style.top) || 0,
+        moved: false,
+      };
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', finishDrag);
+      window.addEventListener('pointercancel', finishDrag);
+    };
+    button.onclick = () => {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
+      selectedNode = selectedNode === node.id ? null : node.id;
+      renderNodeCard();
+      drawGraph();
+    };
+    $('nodes').append(button);
+    return { ...node, button };
+  });
+  drawGraph();
+}
+
+function positions(width, height) {
+  const result = new Map();
+  const { item, graph } = chosen;
+  const byType = (type) => graphNodes.filter((node) => node.type === type);
+  const accounts = byType('account');
+  const sharedLogin = item.scheme === 'farm' || item.scheme === 'address';
+  const narrow = width < 570;
+  const spread = (index, count, min, max) => count === 1 ? (min + max) / 2 : min + (max - min) * index / (count - 1);
+  const place = (node, x, y) => result.set(node.id, {
+    x: x * width,
+    y: y * height,
+  });
+
+  if (sharedLogin) {
+    const senders = accounts.slice(0, -1);
+    accounts.forEach((node, i) => {
+      const collector = i === accounts.length - 1;
+      if (narrow) place(node, collector ? 0.75 : 0.38, collector ? 0.5 : spread(i, senders.length, 0.14, 0.76));
+      else place(node, collector ? 0.83 : 0.42, collector ? 0.48 : spread(i, senders.length, 0.12, 0.82));
+    });
+    for (const kind of ['device', 'network_address']) {
+      const nodes = byType(kind);
+      nodes.forEach((node, i) => {
+        if (narrow) place(node, kind === 'device' ? 0.13 : 0.14, spread(i, nodes.length, kind === 'device' ? 0.09 : 0.56, kind === 'device' ? 0.40 : 0.83));
+        else place(node, kind === 'device' ? 0.23 : 0.10, spread(i, nodes.length, 0.16, 0.76));
+      });
+    }
+    graph.ownerships.forEach(({ source, target }, i) => {
+      const node = graphNodes.find(({ id }) => id === source);
+      const point = result.get(target);
+      const accountX = point.x / width;
+      const accountY = point.y / height;
+      if (narrow) place(node, i === accounts.length - 1 ? 0.85 : accountX + 0.10, accountY + 0.08);
+      else place(node, accountX + (i === accounts.length - 1 ? 0.07 : 0.10), accountY + 0.07);
+    });
+  } else {
+    accounts.forEach((node, i) => {
+      const ring = item.scheme === 'ring';
+      const client = graphNodes.find(({ id }) => id === graph.ownerships.find(({ target }) => target === node.id).source);
+      if (ring) {
+        const angle = -Math.PI / 4 + i * Math.PI / 2;
+        place(node, 0.5 + Math.cos(angle) * 0.32, 0.45 + Math.sin(angle) * 0.32);
+        place(client, 0.5 + Math.cos(angle) * 0.44, 0.45 + Math.sin(angle) * 0.45);
+      } else {
+        const along = spread(i, accounts.length, 0.13, 0.87);
+        place(node, narrow ? 0.38 : along, narrow ? along : 0.47);
+        place(client, narrow ? 0.75 : along, narrow ? along : 0.72);
+      }
+    });
+  }
+  for (const node of graphNodes) {
+    const custom = customPositions.get(node.id);
+    if (custom) place(node, custom.x, custom.y);
+  }
+  return result;
+}
+
+function fitCamera(width, height, points = positions(width, height)) {
+  const coordinates = [...points.values()];
+  const x = coordinates.map((point) => point.x);
+  const y = coordinates.map((point) => point.y);
+  const left = Math.min(...x);
+  const right = Math.max(...x);
+  const top = Math.min(...y);
+  const bottom = Math.max(...y);
+  const scale = Math.max(MIN_ZOOM, Math.min(1.2,
+    (width - 168) / Math.max(1, right - left),
+    (height - 140) / Math.max(1, bottom - top)));
+  return {
+    scale,
+    x: (width - (left + right) * scale) / 2,
+    y: (height - (top + bottom) * scale) / 2 - 14,
+  };
+}
+
+function drawGraph() {
+  if ($('workspace-view').hidden || $('scene').hidden || !graphNodes.length) return;
+  const { clientWidth: width, clientHeight: height } = surface;
+  if (!width || !height) return;
+  const ratio = window.devicePixelRatio || 1;
+  const backingWidth = Math.round(width * ratio);
+  const backingHeight = Math.round(height * ratio);
+  if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+    canvas.width = backingWidth;
+    canvas.height = backingHeight;
+  }
+  context.setTransform(backingWidth / width, 0, 0, backingHeight / height, 0, 0);
+  context.clearRect(0, 0, width, height);
+  const coordinates = positions(width, height);
+  const view = camera ?? fitCamera(width, height, coordinates);
+  for (const point of coordinates.values()) {
+    point.x = point.x * view.scale + view.x;
+    point.y = point.y * view.scale + view.y;
+  }
+  const { ownerships, logins, transfers } = chosen.graph;
+  const active = selectedNode;
+  const neighbors = new Set([active]);
+  const css = getComputedStyle(surface);
+  const colors = Object.fromEntries(['owner', 'login', 'transfer', 'transfer-label', 'canvas'].map((key) => [key, css.getPropertyValue(`--${key}`).trim()]));
+  const monoFont = css.getPropertyValue('--mono').trim() || 'Consolas, monospace';
+  context.font = `11px ${monoFont}`;
+  const occupied = [];
+  for (const { id, type, entity_id } of graphNodes) {
+    const { x, y } = coordinates.get(id);
+    if (x < 16 || x > width - 16 || y < 16 || y > height - 16) continue;
+    const halfSize = type === 'client' ? 10.5 : 15;
+    const halfLabel = (context.measureText(entity_id).width + 10) / 2;
+    occupied.push({ x, y, halfWidth: halfSize, halfHeight: halfSize });
+    occupied.push({ x, y: y + halfSize + 12, halfWidth: halfLabel, halfHeight: 9 });
+  }
+
+  for (const [kind, edges] of [['owner', ownerships], ['login', logins], ['transfer', transfers]]) {
+    const totals = new Map();
+    const seen = new Map();
+    const edgeKey = ({ source, target }) => source < target ? `${source}/${target}` : `${target}/${source}`;
+    for (const edge of edges) {
+      if (!coordinates.has(edge.source) || !coordinates.has(edge.target)) continue;
+      const key = edgeKey(edge);
+      totals.set(key, (totals.get(key) || 0) + 1);
+    }
+    for (const edge of edges) {
+      if (!coordinates.has(edge.source) || !coordinates.has(edge.target)) continue;
+      const key = edgeKey(edge);
+      const index = seen.get(key) || 0;
+      seen.set(key, index + 1);
+      const related = !active || edge.source === active || edge.target === active;
+      if (related) { neighbors.add(edge.source); neighbors.add(edge.target); }
+      context.globalAlpha = active ? (related ? 1 : 0.15) : kind === 'owner' ? 0.65 : 1;
+      const direction = edge.source < edge.target ? 1 : -1;
+      const bend = direction * (index - (totals.get(key) - 1) / 2) * 40;
+      drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupied);
+    }
+  }
+  for (const { id, button } of graphNodes) {
+    const { x, y } = coordinates.get(id);
+    button.style.left = `${x}px`;
+    button.style.top = `${y}px`;
+    button.hidden = x < 16 || x > width - 16 || y < 16 || y > height - 16;
+    button.classList.toggle('dim', Boolean(active) && !neighbors.has(id));
+    button.setAttribute('aria-pressed', String(selectedNode === id));
+  }
+  context.globalAlpha = 1;
+}
+
+function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupied) {
+  const a = coordinates.get(edge.source);
+  const b = coordinates.get(edge.target);
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const x = b.x - cos * 17;
+  const y = b.y - sin * 17;
+  const midX = (a.x + x) / 2 - sin * bend;
+  const midY = (a.y + y) / 2 + cos * bend;
+  const transfers = kind === 'transfer';
+  context.strokeStyle = colors[kind];
+  context.lineWidth = transfers ? 2 : kind === 'login' ? 1.8 : 1.1;
+  context.setLineDash(kind === 'login' ? [6, 4] : []);
+  context.beginPath();
+  context.moveTo(a.x, a.y);
+  context.quadraticCurveTo(midX, midY, x, y);
+  context.stroke();
+  if (!transfers) return;
+
+  const tip = Math.atan2(y - midY, x - midX);
+  context.setLineDash([]);
+  context.fillStyle = colors[kind];
+  context.beginPath();
+  context.moveTo(x, y);
+  context.lineTo(x - 8 * Math.cos(tip - 0.42), y - 8 * Math.sin(tip - 0.42));
+  context.lineTo(x - 8 * Math.cos(tip + 0.42), y - 8 * Math.sin(tip + 0.42));
+  context.closePath();
+  context.fill();
+  const label = `${money(edge.amount)} · ${time(edge.occurred_at)}`;
+  context.font = `${width < 570 ? 9 : 11}px ${monoFont}`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  const sharedLogin = chosen.item.scheme === 'farm' || chosen.item.scheme === 'address';
+  const preferred = width < 570 && sharedLogin && b.y >= a.y ? 0.64 : 0.5;
+  const labelWidth = context.measureText(label).width + 8;
+  const labelPosition = placeTransferLabel(a, { x: midX, y: midY }, { x, y }, preferred, labelWidth, occupied);
+  occupied.push(labelPosition);
+
+  context.save();
+  if (!selectedNode) context.globalAlpha = 1;
+  context.translate(labelPosition.x, labelPosition.y);
+  context.rotate(labelPosition.angle);
+  context.fillStyle = colors.canvas;
+  context.fillRect(-labelWidth / 2, -7, labelWidth, 14);
+  context.fillStyle = colors['transfer-label'];
+  context.fillText(label, 0, 0);
+  context.restore();
+}
+
+function placeTransferLabel(start, control, end, preferred, labelWidth, occupied) {
+  let best;
+  let leastOverlap = Infinity;
+  for (const t of [preferred, 0.58, 0.68, 0.42, 0.33, 0.74]) {
+    const u = 1 - t;
+    const x = u ** 2 * start.x + 2 * u * t * control.x + t ** 2 * end.x;
+    const y = u ** 2 * start.y + 2 * u * t * control.y + t ** 2 * end.y;
+    const dx = u * (control.x - start.x) + t * (end.x - control.x);
+    const dy = u * (control.y - start.y) + t * (end.y - control.y);
+    let angle = Math.atan2(dy, dx);
+    if (angle > Math.PI / 2) angle -= Math.PI;
+    if (angle < -Math.PI / 2) angle += Math.PI;
+
+    const cos = Math.abs(Math.cos(angle));
+    const sin = Math.abs(Math.sin(angle));
+    const halfWidth = cos * labelWidth / 2 + sin * 7;
+    const halfHeight = sin * labelWidth / 2 + cos * 7;
+    const position = { x, y, angle, halfWidth, halfHeight };
+    const overlap = occupied.reduce((sum, box) =>
+      sum + Math.max(0, halfWidth + box.halfWidth - Math.abs(x - box.x)) *
+        Math.max(0, halfHeight + box.halfHeight - Math.abs(y - box.y)), 0);
+    if (overlap === 0) return position;
+    if (overlap < leastOverlap) {
+      leastOverlap = overlap;
+      best = position;
+    }
+  }
+  return best;
+}
+
+for (const [id, collapsedClass, label] of [
+  ['sidebar-toggle', 'groups-collapsed', 'список групп'],
+  ['review-toggle', 'review-collapsed', 'карточку группы'],
+]) {
+  const button = $(id);
+  const panel = $(button.getAttribute('aria-controls'));
+  button.onclick = () => {
+    panel.hidden = !panel.hidden;
+    panel.parentElement.classList.toggle(collapsedClass, panel.hidden);
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+    button.setAttribute('aria-label', `${panel.hidden ? 'Развернуть' : 'Свернуть'} ${label}`);
+    camera = null;
+    drawGraph();
+  };
+}
+$('filters-toggle').onclick = () => {
+  const open = $('group-filters').hidden;
+  $('group-filters').hidden = !open;
+  $('filters-toggle').setAttribute('aria-expanded', String(open));
+};
+$('group-filters').onkeydown = (event) => {
+  if (event.key !== 'Escape') return;
+  $('filters-toggle').click();
+  $('filters-toggle').focus();
+};
+function applyFilters() {
+  visibleCount = 4;
+  renderGroups();
+}
+$('scheme').onchange = $('group-status').onchange = applyFilters;
+$('reset-filters').onclick = () => {
+  $('scheme').value = $('group-status').value = '';
+  applyFilters();
+  $('scheme').focus();
+};
+$('more').onclick = () => {
+  const firstAdded = visibleCount;
+  visibleCount += 4;
+  renderGroups();
+  $('groups').children[firstAdded]?.focus();
+};
+$('mode').onchange = renderMode;
+
+function zoomGraph(factor, x = surface.clientWidth / 2, y = surface.clientHeight / 2) {
+  const view = camera ?? fitCamera(surface.clientWidth, surface.clientHeight);
+  const scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, view.scale * factor));
+  const ratio = scale / view.scale;
+  camera = { scale, x: x - (x - view.x) * ratio, y: y - (y - view.y) * ratio };
+  drawGraph();
+}
+
+$('zoom-reset').onclick = () => { camera = null; drawGraph(); };
+
+surface.addEventListener('wheel', (event) => {
+  if ($('scene').hidden || event.metaKey || event.target.closest('.node-card, #zoom-reset')) return;
+  if (!event.deltaX && !event.deltaY) return;
+  event.preventDefault();
+  const rect = surface.getBoundingClientRect();
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? surface.clientHeight : 1;
+  if (!event.ctrlKey && (event.shiftKey || event.deltaX)) {
+    const view = camera ?? fitCamera(surface.clientWidth, surface.clientHeight);
+    camera = {
+      ...view,
+      x: view.x - (event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX) * unit,
+      y: view.y - (event.shiftKey ? 0 : event.deltaY) * unit,
+    };
+    drawGraph();
+    return;
+  }
+  const delta = event.deltaY * unit;
+  zoomGraph(Math.exp(-Math.max(-200, Math.min(200, delta)) * (event.ctrlKey ? 0.01 : 0.002)),
+    event.clientX - rect.left - surface.clientLeft, event.clientY - rect.top - surface.clientTop);
+}, { passive: false });
+
+let pan = null;
+let ignorePanClick = false;
+surface.addEventListener('pointerdown', (event) => {
+  if ($('scene').hidden || event.pointerType === 'touch' || event.button !== 0 || event.target !== canvas) return;
+  pan = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    view: camera ?? fitCamera(surface.clientWidth, surface.clientHeight),
+  };
+});
+surface.addEventListener('pointermove', (event) => {
+  if (pan?.id !== event.pointerId) return;
+  if (!(event.buttons & 1)) { pan = null; return; }
+  const dx = event.clientX - pan.x;
+  const dy = event.clientY - pan.y;
+  if (!surface.hasPointerCapture(event.pointerId)) {
+    if (Math.hypot(dx, dy) < 4) return;
+    surface.setPointerCapture(event.pointerId);
+    surface.classList.add('panning');
+  }
+  camera = { ...pan.view, x: pan.view.x + dx, y: pan.view.y + dy };
+  drawGraph();
+});
+function finishPan(event) {
+  if (pan?.id !== event.pointerId) return;
+  ignorePanClick = surface.classList.contains('panning');
+  setTimeout(() => { ignorePanClick = false; }, 0);
+  surface.classList.remove('panning');
+  pan = null;
+}
+surface.addEventListener('pointerup', finishPan);
+surface.addEventListener('pointercancel', finishPan);
+surface.addEventListener('lostpointercapture', finishPan);
+surface.addEventListener('click', (event) => {
+  if (!ignorePanClick && (event.target === surface || event.target === canvas)) {
+    selectedNode = null;
+    renderNodeCard();
+    drawGraph();
+  }
+});
+$('node-card-close').onclick = () => {
+  const node = graphNodes.find(({ id }) => id === selectedNode);
+  selectedNode = null;
+  renderNodeCard();
+  drawGraph();
+  (node?.button.hidden === false ? node.button : surface).focus({ preventScroll: true });
+};
+surface.addEventListener('keydown', (event) => {
+  if ($('scene').hidden) return;
+  if (event.key === 'Escape' && selectedNode) {
+    if (!$('node-card').hidden) $('node-card-close').click();
+    else { selectedNode = null; drawGraph(); }
+  }
+  if (event.key !== '+' && event.key !== '=' && event.key !== '-') return;
+  event.preventDefault();
+  zoomGraph(event.key === '-' ? 1 / 1.25 : 1.25);
+});
+new ResizeObserver(drawGraph).observe(surface);
+document.fonts?.ready?.then(() => { if (!$('workspace-view').hidden) drawGraph(); });
+
+reducedMotion.addEventListener('change', startHeroGraph);
+new ResizeObserver(() => {
+  if (reducedMotion.matches) startHeroGraph();
+}).observe(heroCanvas);
+startHeroGraph();
+</script>
+</html>
