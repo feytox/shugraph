@@ -55,18 +55,6 @@ components:
         - devices
         - burst
       type: object
-    AllNoteOutputBody:
-      additionalProperties: false
-      properties:
-        notes:
-          items:
-            $ref: "#/components/schemas/Note"
-          type:
-            - array
-            - "null"
-      required:
-        - notes
-      type: object
     ChainFeatures:
       additionalProperties: false
       properties:
@@ -101,16 +89,6 @@ components:
         - hops
         - preserved
       type: object
-    CreateNoteInputBody:
-      additionalProperties: false
-      properties:
-        text:
-          description: Текст заметки
-          minLength: 1
-          type: string
-      required:
-        - text
-      type: object
     Decision:
       additionalProperties: false
       properties:
@@ -119,9 +97,15 @@ components:
         decided_at:
           format: date-time
           type: string
+        decided_by_login:
+          type: string
+        decided_by_name:
+          type: string
       required:
         - comment
         - decided_at
+        - decided_by_login
+        - decided_by_name
       type: object
     ErrorDetail:
       additionalProperties: false
@@ -547,21 +531,6 @@ components:
         - device_id
         - address_id
       type: object
-    Note:
-      additionalProperties: false
-      properties:
-        created_at:
-          format: date-time
-          type: string
-        id:
-          type: string
-        text:
-          type: string
-      required:
-        - id
-        - text
-        - created_at
-      type: object
     OwnershipEdge:
       additionalProperties: false
       properties:
@@ -741,6 +710,22 @@ components:
         - to_account_id
         - to_client_id
         - amount
+      type: object
+    UserOutputBody:
+      additionalProperties: false
+      properties:
+        groups:
+          items:
+            type: string
+          type: array
+        login:
+          type: string
+        name:
+          type: string
+      required:
+        - login
+        - name
+        - groups
       type: object
 info:
   title: Graph API
@@ -988,6 +973,14 @@ paths:
           schema:
             format: uuid
             type: string
+        - in: header
+          name: Remote-Name
+          schema:
+            type: string
+        - in: header
+          name: Remote-User
+          schema:
+            type: string
       requestBody:
         content:
           application/json:
@@ -1007,6 +1000,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
         "404":
           content:
             application/problem+json:
@@ -1034,46 +1033,35 @@ paths:
       summary: Confirm or decline a new group
       tags:
         - Groups
-  /api/v1/notes:
+  /api/v1/whoami:
     get:
-      operationId: get-all-notes
+      operationId: whoami
+      parameters:
+        - in: header
+          name: Remote-Name
+          schema:
+            type: string
+        - in: header
+          name: Remote-User
+          schema:
+            type: string
+        - in: header
+          name: Remote-Groups
+          schema:
+            type: string
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AllNoteOutputBody"
+                $ref: "#/components/schemas/UserOutputBody"
           description: OK
-        "500":
+        "401":
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
-          description: Internal Server Error
-      summary: Retrieve all notes
-      tags:
-        - Notes
-    post:
-      operationId: create-note
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateNoteInputBody"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Note"
-          description: Created
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Bad Request
+          description: Unauthorized
         "422":
           content:
             application/problem+json:
@@ -1086,9 +1074,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Internal Server Error
-      summary: Create a new note
+      summary: Returns the current user login, name, groups
       tags:
-        - Notes
+        - User
   /healthz:
     get:
       operationId: health

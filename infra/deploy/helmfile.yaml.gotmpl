@@ -57,7 +57,7 @@ releases:
   - name: graph-admin-api
     namespace: {{ .Values.namespace }}
     chart: ./charts/app
-    needs: [forward-auth, postgres]
+    needs: [forward-auth]
     values:
       - priorityClassName: {{ .Values.priorityClassName }}
         image:
@@ -65,15 +65,12 @@ releases:
           tag: {{ requiredEnv "IMAGE_TAG" }}
         args: [serve]
         port: 8081
-        migrations:
-          enabled: true
         route:
           pathPrefix: /admin-api
           hostnames: [{{ .Values.host }}]
-        secretEnv:
-          DB_PASSWORD: {secret: postgres, key: GRAPH_ADMIN_API_DB_PASSWORD}
+        probes:
+            readiness: /healthz
         env:
-          DATABASE_URL: postgres://graph_admin_api:$(DB_PASSWORD)@postgres:5432/graph_admin_api?sslmode=disable
           PORT: 8081
           SERVICE_NAME: graph-admin-api
           DEPLOYMENT_ENVIRONMENT: {{ .Environment.Name }}

@@ -2,12 +2,14 @@ package graphapi
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/feytox/shugraph/backend/graph-admin-api/internal/graphapi/oapi"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,31 +17,43 @@ import (
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/domain"
 )
 
-const noteJSON = `{"id":"note-1","text":"hello","created_at":"2026-10-16T10:00:00Z"}`
+const loginJSON = `{
+      "occurred_at": "2026-11-03T13:40:00Z",
+      "account_id": "acc-petr",
+      "client_id": "cli-petr",
+      "device_id": "dev-petr",
+      "address_id": "203.0.113.151"
+    }`
+const eventID = "evt-cr-noise-0001"
 
-func TestCreateNote(t *testing.T) {
+func TestLoginEvent(t *testing.T) {
 	graph := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 
-		assert.Equal(t, "POST /api/v1/notes", r.Method+" "+r.URL.Path)
+		assert.Equal(t, "PUT /api/v1/events/logins/evt-cr-noise-0001", r.Method+" "+r.URL.Path)
 		assert.Equal(t, "req-1", r.Header.Get(middleware.RequestIDHeader))
-		assert.JSONEq(t, `{"text":"hello"}`, string(body))
+		assert.JSONEq(t, loginJSON, string(body))
 
-		writeJSON(w, http.StatusCreated, noteJSON)
+		writeJSON(w, http.StatusCreated)
 	}))
 	t.Cleanup(graph.Close)
 
 	ctx := context.WithValue(t.Context(), middleware.RequestIDKey, "req-1")
-	id, err := newTestClient(t, graph.URL).CreateNote(ctx, "hello")
+
+	var payload oapi.LoginPayload
+
+	err := json.Unmarshal([]byte(loginJSON), &payload)
+	require.NoError(t, err)
+
+	err = newTestClient(t, graph.URL).LoginEvent(ctx, eventID, payload)
 
 	require.NoError(t, err)
-	assert.Equal(t, "note-1", id)
 }
 
-func TestCreateNoteGraphAPIUnavailable(t *testing.T) {
+func TestLoginEventGraphAPIUnavailable(t *testing.T) {
 	tests := map[string]http.HandlerFunc{
 		"error status":       func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) },
-		"200 instead of 201": func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, noteJSON) },
+		"200 instead of 201": func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) },
 		"timeout":            waitForClientGone,
 	}
 	for name, handler := range tests {
@@ -47,7 +61,12 @@ func TestCreateNoteGraphAPIUnavailable(t *testing.T) {
 			graph := httptest.NewServer(handler)
 			t.Cleanup(graph.Close)
 
-			_, err := newTestClient(t, graph.URL).CreateNote(t.Context(), "hello")
+			var payload oapi.LoginPayload
+
+			err := json.Unmarshal([]byte(loginJSON), &payload)
+			require.NoError(t, err)
+
+			err = newTestClient(t, graph.URL).LoginEvent(t.Context(), eventID, payload)
 
 			assert.ErrorIs(t, err, domain.ErrGraphAPIUnavailable)
 		})
@@ -68,8 +87,7 @@ func newTestClient(t *testing.T, baseURL string) *Client {
 	return client
 }
 
-func writeJSON(w http.ResponseWriter, status int, body string) {
+func writeJSON(w http.ResponseWriter, status int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_, _ = io.WriteString(w, body)
 }

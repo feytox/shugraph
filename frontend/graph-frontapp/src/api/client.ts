@@ -13,9 +13,6 @@ export const apiClient = createClient<paths>({
   fetch: (...args: Parameters<typeof globalThis.fetch>) => globalThis.fetch(...args),
 });
 
-export type Note = components['schemas']['Note'];
-export type CreateNoteInputBody = components['schemas']['CreateNoteInputBody'];
-export type CreateNoteRequest = CreateNoteInputBody;
 export type ErrorModel = components['schemas']['ErrorModel'];
 export type ProblemDetails = ErrorModel;
 

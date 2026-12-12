@@ -106,18 +106,17 @@ export interface paths {
         patch: operations["resolve-group"];
         trace?: never;
     };
-    "/api/v1/notes": {
+    "/api/v1/whoami": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Retrieve all notes */
-        get: operations["get-all-notes"];
+        /** Returns the current user login, name, groups */
+        get: operations["whoami"];
         put?: never;
-        /** Create a new note */
-        post: operations["create-note"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -186,9 +185,6 @@ export interface components {
             /** Format: int64 */
             speed: number;
         };
-        AllNoteOutputBody: {
-            notes: components["schemas"]["Note"][] | null;
-        };
         ChainFeatures: {
             /** Format: int64 */
             hops_count: number;
@@ -205,14 +201,12 @@ export interface components {
             /** Format: int64 */
             speed: number;
         };
-        CreateNoteInputBody: {
-            /** @description Текст заметки */
-            text: string;
-        };
         Decision: {
             comment: string;
             /** Format: date-time */
             decided_at: string;
+            decided_by_login: string;
+            decided_by_name: string;
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -397,12 +391,6 @@ export interface components {
             /** Format: date-time */
             occurred_at: string;
         };
-        Note: {
-            /** Format: date-time */
-            created_at: string;
-            id: string;
-            text: string;
-        };
         OwnershipEdge: {
             /** @description Unique type-prefixed edge ID. */
             id: string;
@@ -481,6 +469,11 @@ export interface components {
             occurred_at: string;
             to_account_id: string;
             to_client_id: string;
+        };
+        UserOutputBody: {
+            groups: string[];
+            login: string;
+            name: string;
         };
     };
     responses: never;
@@ -779,7 +772,10 @@ export interface operations {
     "resolve-group": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Remote-Name"?: string;
+                "Remote-User"?: string;
+            };
             path: {
                 group_id: string;
             };
@@ -802,6 +798,15 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -847,10 +852,14 @@ export interface operations {
             };
         };
     };
-    "get-all-notes": {
+    whoami: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Remote-Name"?: string;
+                "Remote-User"?: string;
+                "Remote-Groups"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -862,44 +871,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AllNoteOutputBody"];
+                    "application/json": components["schemas"]["UserOutputBody"];
                 };
             };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "create-note": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateNoteInputBody"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Note"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -45,6 +45,8 @@ type Group struct {
 	DecisionComment pgtype.Text        `db:"decision_comment"`
 	DecidedAt       pgtype.Timestamptz `db:"decided_at"`
 	RiskLevel       string             `db:"risk_level"`
+	DecidedByLogin  pgtype.Text        `db:"decided_by_login"`
+	DecidedByName   pgtype.Text        `db:"decided_by_name"`
 	Features        []byte             `db:"features"`
 }
 
@@ -67,12 +69,6 @@ type LoginEvent struct {
 
 type NetworkAddress struct {
 	AddressID string `db:"address_id"`
-}
-
-type Note struct {
-	ID        uuid.UUID `db:"id"`
-	Text      string    `db:"text"`
-	CreatedAt time.Time `db:"created_at"`
 }
 
 type Transfer struct {

@@ -15,7 +15,6 @@ import (
 
 var quietPaths = map[string]struct{}{
 	"/healthz": {},
-	"/readyz":  {},
 }
 
 func accessLog(log *slog.Logger) func(http.Handler) http.Handler {
