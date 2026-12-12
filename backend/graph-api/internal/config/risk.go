@@ -16,6 +16,10 @@ type Risk struct {
 	FarmSchemePoints         int               `env:"RISK_FARM_SCHEME_POINTS" envDefault:"50"`
 	FarmPointsByClients      pointsByThreshold `env:"RISK_FARM_POINTS_BY_CLIENTS" envDefault:"3:0,4:5,5:10,6:15"`
 	FarmCollectorPoints      int               `env:"RISK_FARM_COLLECTOR_POINTS" envDefault:"10"`
+	AddressSchemePoints      int               `env:"RISK_ADDRESS_SCHEME_POINTS" envDefault:"40"`
+	AddressPointsByClients   pointsByThreshold `env:"RISK_ADDRESS_POINTS_BY_CLIENTS" envDefault:"4:0,5:10,7:15"`
+	AddressPointsByDevices   pointsByThreshold `env:"RISK_ADDRESS_POINTS_BY_DEVICES" envDefault:"2:0,3:5,5:10"`
+	AddressPointsByBurst     pointsFromZero    `env:"RISK_ADDRESS_POINTS_BY_BURST" envDefault:"0:10,11:5,31:0"`
 }
 
 func (r Risk) Rules() domain.RiskRules {
@@ -26,6 +30,12 @@ func (r Risk) Rules() domain.RiskRules {
 			SchemePoints:    r.FarmSchemePoints,
 			ClientsPoints:   domain.RiskSteps[int](r.FarmPointsByClients),
 			CollectorPoints: r.FarmCollectorPoints,
+		},
+		Address: domain.AddressRiskRules{
+			SchemePoints:  r.AddressSchemePoints,
+			ClientsPoints: domain.RiskSteps[int](r.AddressPointsByClients),
+			DevicesPoints: domain.RiskSteps[int](r.AddressPointsByDevices),
+			BurstPoints:   domain.RiskSteps[int](r.AddressPointsByBurst),
 		},
 	}
 }

@@ -36,6 +36,24 @@ func TestRisk_DefaultsMatchRiskMD(t *testing.T) {
 			},
 			CollectorPoints: 10,
 		},
+		Address: domain.AddressRiskRules{
+			SchemePoints: 40,
+			ClientsPoints: domain.RiskSteps[int]{
+				{From: 4, Value: 0},
+				{From: 5, Value: 10},
+				{From: 7, Value: 15},
+			},
+			DevicesPoints: domain.RiskSteps[int]{
+				{From: 2, Value: 0},
+				{From: 3, Value: 5},
+				{From: 5, Value: 10},
+			},
+			BurstPoints: domain.RiskSteps[int]{
+				{From: 0, Value: 10},
+				{From: 11, Value: 5},
+				{From: 31, Value: 0},
+			},
+		},
 	}, risk.Rules())
 }
 

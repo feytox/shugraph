@@ -69,14 +69,22 @@ func farmRisk(score int, level string, speed, clients, collector int) storedRisk
 }
 
 func TestGroups_Scenarios(t *testing.T) {
-	for _, name := range []string{"device_farm", "without_group"} {
+	scenarios := []string{
+		"device_farm",
+		"without_group",
+		"shared_address",
+		"shared_address_three_clients",
+		"farm_and_address",
+	}
+
+	for _, name := range scenarios {
 		t.Run(name, func(t *testing.T) {
 			sc := loadScenario(t, name)
 
 			clearEventTables(t)
 			playScenario(t, sc)
 
-			require.Equal(t, expectedGroups(t, sc), storedGroups(t))
+			require.ElementsMatch(t, expectedGroups(t, sc), storedGroups(t))
 		})
 	}
 }
@@ -104,6 +112,29 @@ func TestGroups_ScenarioInReverseOrderGivesSameGroup(t *testing.T) {
 	playScenario(t, sc)
 
 	require.Equal(t, expectedGroups(t, sc), storedGroups(t))
+}
+
+func TestGroups_AddressReverseOrderAndFeatures(t *testing.T) {
+	sc := loadScenario(t, "shared_address")
+	slices.Reverse(sc.Events)
+
+	clearEventTables(t)
+	playScenario(t, sc)
+
+	require.Equal(t, expectedGroups(t, sc), storedGroups(t))
+
+	var groupID string
+	require.NoError(t, testPool.QueryRow(t.Context(), "SELECT id::text FROM groups WHERE scheme = 'address'").Scan(&groupID))
+
+	var card handler.Group
+	require.Equal(t, http.StatusOK, getJSON(t, groupsPath+"/"+groupID, &card))
+	require.Equal(t, &domain.AddressFeatures{
+		ClientsCount: 4,
+		DevicesCount: 3,
+		BurstMinutes: 10,
+	}, card.Features.Address)
+	require.NotNil(t, card.RiskParts.Address)
+	require.Equal(t, 5, card.RiskParts.Address.Devices)
 }
 
 func TestGroups_FarmGrowsUntilFrozen(t *testing.T) {

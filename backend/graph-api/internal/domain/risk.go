@@ -29,6 +29,7 @@ type RiskRules struct {
 	Levels             RiskSteps[RiskLevel]
 	SpeedBySpanMinutes RiskSteps[int]
 	Farm               FarmRiskRules
+	Address            AddressRiskRules
 }
 
 type FarmRiskRules struct {
@@ -61,6 +62,45 @@ func (r RiskRules) ScoreFarm(stats GroupStats, facts FarmFacts) Risk {
 	}
 
 	score := min(maxRiskScore, parts.Scheme+parts.Speed+parts.Clients+parts.Collector)
+
+	return Risk{
+		Score: score,
+		Parts: mustJSON(parts),
+		Level: r.Levels.At(score),
+	}
+}
+
+type AddressRiskRules struct {
+	SchemePoints  int
+	ClientsPoints RiskSteps[int]
+	DevicesPoints RiskSteps[int]
+	BurstPoints   RiskSteps[int]
+}
+
+type AddressFacts struct {
+	ClientsCount int
+	DevicesCount int
+	BurstMinutes int
+}
+
+type addressRiskParts struct {
+	Scheme  int `json:"scheme"`
+	Speed   int `json:"speed"`
+	Clients int `json:"clients"`
+	Devices int `json:"devices"`
+	Burst   int `json:"burst"`
+}
+
+func (r RiskRules) ScoreAddress(stats GroupStats, facts AddressFacts) Risk {
+	parts := addressRiskParts{
+		Scheme:  r.Address.SchemePoints,
+		Speed:   r.SpeedBySpanMinutes.At(stats.SpanMinutes()),
+		Clients: r.Address.ClientsPoints.At(facts.ClientsCount),
+		Devices: r.Address.DevicesPoints.At(facts.DevicesCount),
+		Burst:   r.Address.BurstPoints.At(facts.BurstMinutes),
+	}
+
+	score := min(maxRiskScore, parts.Scheme+parts.Speed+parts.Clients+parts.Devices+parts.Burst)
 
 	return Risk{
 		Score: score,
