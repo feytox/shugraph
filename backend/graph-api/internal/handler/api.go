@@ -21,7 +21,6 @@ type Pinger interface {
 }
 
 type Deps struct {
-	Notes    NoteService
 	Events   EventService
 	Groups   GroupService
 	Data     DataService
@@ -48,11 +47,11 @@ func registerAPI(router chi.Router, deps Deps) huma.API {
 
 	api := humachi.New(router, config)
 	registerHealth(api, &healthHandlers{database: deps.Database, log: deps.Log})
-	registerNotes(api, &noteHandlers{notes: deps.Notes, log: deps.Log})
-
 	registerEvents(api, &eventHandlers{events: deps.Events, log: deps.Log})
 	registerGroups(api, &groupHandlers{groups: deps.Groups, log: deps.Log})
 	registerAdminData(api, &dataHandlers{data: deps.Data, log: deps.Log})
+
+	registerUser(api)
 
 	return api
 }

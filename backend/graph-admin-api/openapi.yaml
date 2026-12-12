@@ -77,35 +77,6 @@ components:
           format: uri
           type: string
       type: object
-    ProxiedNote:
-      additionalProperties: false
-      properties:
-        created_at:
-          format: date-time
-          type: string
-        graph_note_id:
-          description: Note ID in graph-api
-          type: string
-        id:
-          format: int64
-          type: integer
-        text:
-          type: string
-      required:
-        - id
-        - graph_note_id
-        - text
-        - created_at
-      type: object
-    ProxyNoteInputBody:
-      additionalProperties: false
-      properties:
-        text:
-          minLength: 1
-          type: string
-      required:
-        - text
-      type: object
     StatusOutputBody:
       additionalProperties: false
       properties:
@@ -189,49 +160,6 @@ paths:
       summary: Reset all investigation and graph data
       tags:
         - Data
-  /admin-api/v1/notes/proxy:
-    post:
-      operationId: proxy-note
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProxyNoteInputBody"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProxiedNote"
-          description: Created
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Bad Request
-        "422":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Unprocessable Entity
-        "500":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Internal Server Error
-        "502":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Bad Gateway
-      summary: Create a note in graph-api
-      tags:
-        - Notes
   /admin-api/v1/scenarios:
     get:
       operationId: list-scenarios
@@ -312,30 +240,5 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Check that the process is alive
-      tags:
-        - Health
-  /readyz:
-    get:
-      operationId: ready
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/StatusOutputBody"
-          description: OK
-        "500":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Internal Server Error
-        "503":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Service Unavailable
-      summary: Check that the service can handle requests
       tags:
         - Health

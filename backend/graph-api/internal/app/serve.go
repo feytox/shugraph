@@ -49,7 +49,6 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger) (*server
 		return nil, err
 	}
 
-	notes := service.NewNoteService(repository.NewPgNoteRepository(pool))
 	events := service.NewEventService(inTx(pool, pgx.TxOptions{}, eventRepositories), cfg.Groups.Rules())
 	groups := service.NewGroupService(
 		repository.NewPgGroupRepository(pool),
@@ -61,7 +60,6 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger) (*server
 	httpServer := &http.Server{
 		Addr: net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),
 		Handler: handler.New(handler.Deps{
-			Notes:    notes,
 			Events:   events,
 			Groups:   groups,
 			Data:     data,

@@ -253,11 +253,6 @@ type AddressScheme struct {
 	Speed   int64 `json:"speed"`
 }
 
-// AllNoteOutputBody defines model for AllNoteOutputBody.
-type AllNoteOutputBody struct {
-	Notes *[]Note `json:"notes"`
-}
-
 // ChainFeatures defines model for ChainFeatures.
 type ChainFeatures struct {
 	HopsCount        int64 `json:"hops_count"`
@@ -281,12 +276,6 @@ type CleanupDataInputBody struct {
 	To *time.Time `json:"to,omitempty"`
 }
 
-// CreateNoteInputBody defines model for CreateNoteInputBody.
-type CreateNoteInputBody struct {
-	// Text Текст заметки
-	Text string `json:"text"`
-}
-
 // DataCleanupOutputBody defines model for DataCleanupOutputBody.
 type DataCleanupOutputBody struct {
 	DeletedEvents int64 `json:"deleted_events"`
@@ -295,8 +284,10 @@ type DataCleanupOutputBody struct {
 
 // Decision defines model for Decision.
 type Decision struct {
-	Comment   string    `json:"comment"`
-	DecidedAt time.Time `json:"decided_at"`
+	Comment        string    `json:"comment"`
+	DecidedAt      time.Time `json:"decided_at"`
+	DecidedByLogin string    `json:"decided_by_login"`
+	DecidedByName  string    `json:"decided_by_name"`
 }
 
 // ErrorDetail defines model for ErrorDetail.
@@ -506,13 +497,6 @@ type LoginPayload struct {
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
-// Note defines model for Note.
-type Note struct {
-	CreatedAt time.Time `json:"created_at"`
-	Id        string    `json:"id"`
-	Text      string    `json:"text"`
-}
-
 // OwnershipEdge defines model for OwnershipEdge.
 type OwnershipEdge struct {
 	// Id Unique type-prefixed edge ID.
@@ -593,6 +577,13 @@ type TransferPayload struct {
 	ToClientId    string    `json:"to_client_id"`
 }
 
+// UserOutputBody defines model for UserOutputBody.
+type UserOutputBody struct {
+	Groups []string `json:"groups"`
+	Login  string   `json:"login"`
+	Name   string   `json:"name"`
+}
+
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
 	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
@@ -607,6 +598,19 @@ type ListGroupsParams struct {
 // ListGroupsParamsStatus defines parameters for ListGroups.
 type ListGroupsParamsStatus string
 
+// ResolveGroupParams defines parameters for ResolveGroup.
+type ResolveGroupParams struct {
+	RemoteName *string `json:"Remote-Name,omitempty"`
+	RemoteUser *string `json:"Remote-User,omitempty"`
+}
+
+// WhoamiParams defines parameters for Whoami.
+type WhoamiParams struct {
+	RemoteName   *string `json:"Remote-Name,omitempty"`
+	RemoteUser   *string `json:"Remote-User,omitempty"`
+	RemoteGroups *string `json:"Remote-Groups,omitempty"`
+}
+
 // CleanupDataJSONRequestBody defines body for CleanupData for application/json ContentType.
 type CleanupDataJSONRequestBody = CleanupDataInputBody
 
@@ -618,9 +622,6 @@ type TransferEventJSONRequestBody = TransferPayload
 
 // ResolveGroupJSONRequestBody defines body for ResolveGroup for application/json ContentType.
 type ResolveGroupJSONRequestBody = GroupSolutionInputBody
-
-// CreateNoteJSONRequestBody defines body for CreateNote for application/json ContentType.
-type CreateNoteJSONRequestBody = CreateNoteInputBody
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -763,33 +764,19 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-	ResolveGroupWithBody(ctx context.Context, groupId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ResolveGroupWithBody(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResolveGroup Confirm or decline a new group
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-	ResolveGroup(ctx context.Context, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ResolveGroup(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetAllNotes Retrieve all notes
+	// Whoami Returns the current user login, name, groups
 	//
-	// Corresponds with GET /api/v1/notes (the `GetAllNotes` operationId).
-	GetAllNotes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateNoteWithBody Create a new note
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /api/v1/notes (the `CreateNote` operationId).
-	CreateNoteWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateNote Create a new note
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /api/v1/notes (the `CreateNote` operationId).
-	CreateNote(ctx context.Context, body CreateNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /api/v1/whoami (the `Whoami` operationId).
+	Whoami(ctx context.Context, params *WhoamiParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Health Check that the process is alive
 	//
@@ -969,8 +956,8 @@ func (c *Client) GetGroupGraph(ctx context.Context, groupId openapi_types.UUID, 
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-func (c *Client) ResolveGroupWithBody(ctx context.Context, groupId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewResolveGroupRequestWithBody(c.Server, groupId, contentType, body)
+func (c *Client) ResolveGroupWithBody(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveGroupRequestWithBody(c.Server, groupId, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -986,8 +973,8 @@ func (c *Client) ResolveGroupWithBody(ctx context.Context, groupId openapi_types
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-func (c *Client) ResolveGroup(ctx context.Context, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewResolveGroupRequest(c.Server, groupId, body)
+func (c *Client) ResolveGroup(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveGroupRequest(c.Server, groupId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -998,45 +985,11 @@ func (c *Client) ResolveGroup(ctx context.Context, groupId openapi_types.UUID, b
 	return c.Client.Do(req)
 }
 
-// GetAllNotes Retrieve all notes
+// Whoami Returns the current user login, name, groups
 //
-// Corresponds with GET /api/v1/notes (the `GetAllNotes` operationId).
-func (c *Client) GetAllNotes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAllNotesRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// CreateNoteWithBody Create a new note
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /api/v1/notes (the `CreateNote` operationId).
-func (c *Client) CreateNoteWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateNoteRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// CreateNote Create a new note
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /api/v1/notes (the `CreateNote` operationId).
-func (c *Client) CreateNote(ctx context.Context, body CreateNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateNoteRequest(c.Server, body)
+// Corresponds with GET /api/v1/whoami (the `Whoami` operationId).
+func (c *Client) Whoami(ctx context.Context, params *WhoamiParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWhoamiRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1385,18 +1338,18 @@ func NewGetGroupGraphRequest(server string, groupId openapi_types.UUID) (*http.R
 }
 
 // NewResolveGroupRequest calls the generic ResolveGroup builder with application/json body
-func NewResolveGroupRequest(server string, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody) (*http.Request, error) {
+func NewResolveGroupRequest(server string, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewResolveGroupRequestWithBody(server, groupId, "application/json", bodyReader)
+	return NewResolveGroupRequestWithBody(server, groupId, params, "application/json", bodyReader)
 }
 
 // NewResolveGroupRequestWithBody constructs an http.Request for the ResolveGroup method, with any body, and a specified content type
-func NewResolveGroupRequestWithBody(server string, groupId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+func NewResolveGroupRequestWithBody(server string, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -1428,11 +1381,37 @@ func NewResolveGroupRequestWithBody(server string, groupId openapi_types.UUID, c
 
 	req.Header.Add("Content-Type", contentType)
 
+	if params != nil {
+
+		if params.RemoteName != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Remote-Name", *params.RemoteName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-Name", headerParam0)
+		}
+
+		if params.RemoteUser != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Remote-User", *params.RemoteUser, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-User", headerParam1)
+		}
+
+	}
+
 	return req, nil
 }
 
-// NewGetAllNotesRequest constructs an http.Request for the GetAllNotes method
-func NewGetAllNotesRequest(server string) (*http.Request, error) {
+// NewWhoamiRequest constructs an http.Request for the Whoami method
+func NewWhoamiRequest(server string, params *WhoamiParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -1440,7 +1419,7 @@ func NewGetAllNotesRequest(server string) (*http.Request, error) {
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/api/v1/notes")
+	operationPath := fmt.Sprintf("/api/v1/whoami")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1455,45 +1434,42 @@ func NewGetAllNotesRequest(server string) (*http.Request, error) {
 		return nil, err
 	}
 
-	return req, nil
-}
+	if params != nil {
 
-// NewCreateNoteRequest calls the generic CreateNote builder with application/json body
-func NewCreateNoteRequest(server string, body CreateNoteJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
+		if params.RemoteName != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Remote-Name", *params.RemoteName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-Name", headerParam0)
+		}
+
+		if params.RemoteUser != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Remote-User", *params.RemoteUser, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-User", headerParam1)
+		}
+
+		if params.RemoteGroups != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "Remote-Groups", *params.RemoteGroups, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Remote-Groups", headerParam2)
+		}
+
 	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateNoteRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewCreateNoteRequestWithBody constructs an http.Request for the CreateNote method, with any body, and a specified content type
-func NewCreateNoteRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/notes")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -1671,35 +1647,21 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-	ResolveGroupWithBodyWithResponse(ctx context.Context, groupId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error)
+	ResolveGroupWithBodyWithResponse(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error)
 
 	// ResolveGroupWithResponse Confirm or decline a new group
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-	ResolveGroupWithResponse(ctx context.Context, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error)
+	ResolveGroupWithResponse(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error)
 
-	// GetAllNotesWithResponse Retrieve all notes
+	// WhoamiWithResponse Returns the current user login, name, groups
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /api/v1/notes (the `GetAllNotes` operationId).
-	GetAllNotesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAllNotesResponse, error)
-
-	// CreateNoteWithBodyWithResponse Create a new note
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/notes (the `CreateNote` operationId).
-	CreateNoteWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateNoteResponse, error)
-
-	// CreateNoteWithResponse Create a new note
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/notes (the `CreateNote` operationId).
-	CreateNoteWithResponse(ctx context.Context, body CreateNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateNoteResponse, error)
+	// Corresponds with GET /api/v1/whoami (the `Whoami` operationId).
+	WhoamiWithResponse(ctx context.Context, params *WhoamiParams, reqEditors ...RequestEditorFn) (*WhoamiResponse, error)
 
 	// HealthWithResponse Check that the process is alive
 	//
@@ -2143,6 +2105,8 @@ type ResolveGroupResponse struct {
 	JSON200 *GroupSolutionOutputBody
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *ErrorModel
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ErrorModel
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *ErrorModel
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
@@ -2161,6 +2125,11 @@ func (r ResolveGroupResponse) GetJSON200() *GroupSolutionOutputBody {
 // GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
 func (r ResolveGroupResponse) GetApplicationproblemJSON400() *ErrorModel {
 	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ResolveGroupResponse) GetApplicationproblemJSON401() *ErrorModel {
+	return r.ApplicationproblemJSON401
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
@@ -2212,94 +2181,46 @@ func (r ResolveGroupResponse) ContentType() string {
 	return ""
 }
 
-type GetAllNotesResponse struct {
+type WhoamiResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *AllNoteOutputBody
-	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
-	ApplicationproblemJSON500 *ErrorModel
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetAllNotesResponse) GetJSON200() *AllNoteOutputBody {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetAllNotesResponse) GetApplicationproblemJSON500() *ErrorModel {
-	return r.ApplicationproblemJSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r GetAllNotesResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetAllNotesResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetAllNotesResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetAllNotesResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type CreateNoteResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *Note
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *ErrorModel
+	JSON200 *UserOutputBody
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ErrorModel
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
 	ApplicationproblemJSON422 *ErrorModel
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
 	ApplicationproblemJSON500 *ErrorModel
 }
 
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r CreateNoteResponse) GetJSON201() *Note {
-	return r.JSON201
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WhoamiResponse) GetJSON200() *UserOutputBody {
+	return r.JSON200
 }
 
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r CreateNoteResponse) GetApplicationproblemJSON400() *ErrorModel {
-	return r.ApplicationproblemJSON400
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r WhoamiResponse) GetApplicationproblemJSON401() *ErrorModel {
+	return r.ApplicationproblemJSON401
 }
 
 // GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
-func (r CreateNoteResponse) GetApplicationproblemJSON422() *ErrorModel {
+func (r WhoamiResponse) GetApplicationproblemJSON422() *ErrorModel {
 	return r.ApplicationproblemJSON422
 }
 
 // GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r CreateNoteResponse) GetApplicationproblemJSON500() *ErrorModel {
+func (r WhoamiResponse) GetApplicationproblemJSON500() *ErrorModel {
 	return r.ApplicationproblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r CreateNoteResponse) GetBody() []byte {
+func (r WhoamiResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r CreateNoteResponse) Status() string {
+func (r WhoamiResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -2307,7 +2228,7 @@ func (r CreateNoteResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r CreateNoteResponse) StatusCode() int {
+func (r WhoamiResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -2315,7 +2236,7 @@ func (r CreateNoteResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r CreateNoteResponse) ContentType() string {
+func (r WhoamiResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2560,8 +2481,8 @@ func (c *ClientWithResponses) GetGroupGraphWithResponse(ctx context.Context, gro
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-func (c *ClientWithResponses) ResolveGroupWithBodyWithResponse(ctx context.Context, groupId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error) {
-	rsp, err := c.ResolveGroupWithBody(ctx, groupId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) ResolveGroupWithBodyWithResponse(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error) {
+	rsp, err := c.ResolveGroupWithBody(ctx, groupId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -2573,51 +2494,25 @@ func (c *ClientWithResponses) ResolveGroupWithBodyWithResponse(ctx context.Conte
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/v1/groups/{group_id}/solution (the `ResolveGroup` operationId).
-func (c *ClientWithResponses) ResolveGroupWithResponse(ctx context.Context, groupId openapi_types.UUID, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error) {
-	rsp, err := c.ResolveGroup(ctx, groupId, body, reqEditors...)
+func (c *ClientWithResponses) ResolveGroupWithResponse(ctx context.Context, groupId openapi_types.UUID, params *ResolveGroupParams, body ResolveGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGroupResponse, error) {
+	rsp, err := c.ResolveGroup(ctx, groupId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseResolveGroupResponse(rsp)
 }
 
-// GetAllNotesWithResponse Retrieve all notes
+// WhoamiWithResponse Returns the current user login, name, groups
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /api/v1/notes (the `GetAllNotes` operationId).
-func (c *ClientWithResponses) GetAllNotesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAllNotesResponse, error) {
-	rsp, err := c.GetAllNotes(ctx, reqEditors...)
+// Corresponds with GET /api/v1/whoami (the `Whoami` operationId).
+func (c *ClientWithResponses) WhoamiWithResponse(ctx context.Context, params *WhoamiParams, reqEditors ...RequestEditorFn) (*WhoamiResponse, error) {
+	rsp, err := c.Whoami(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetAllNotesResponse(rsp)
-}
-
-// CreateNoteWithBodyWithResponse Create a new note
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/notes (the `CreateNote` operationId).
-func (c *ClientWithResponses) CreateNoteWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateNoteResponse, error) {
-	rsp, err := c.CreateNoteWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateNoteResponse(rsp)
-}
-
-// CreateNoteWithResponse Create a new note
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/notes (the `CreateNote` operationId).
-func (c *ClientWithResponses) CreateNoteWithResponse(ctx context.Context, body CreateNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateNoteResponse, error) {
-	rsp, err := c.CreateNote(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateNoteResponse(rsp)
+	return ParseWhoamiResponse(rsp)
 }
 
 // HealthWithResponse Check that the process is alive
@@ -3001,6 +2896,13 @@ func ParseResolveGroupResponse(rsp *http.Response) (*ResolveGroupResponse, error
 		}
 		response.ApplicationproblemJSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorModel
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -3034,66 +2936,33 @@ func ParseResolveGroupResponse(rsp *http.Response) (*ResolveGroupResponse, error
 	return response, nil
 }
 
-// ParseGetAllNotesResponse parses an HTTP response from a GetAllNotesWithResponse call
-func ParseGetAllNotesResponse(rsp *http.Response) (*GetAllNotesResponse, error) {
+// ParseWhoamiResponse parses an HTTP response from a WhoamiWithResponse call
+func ParseWhoamiResponse(rsp *http.Response) (*WhoamiResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetAllNotesResponse{
+	response := &WhoamiResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest AllNoteOutputBody
+		var dest UserOutputBody
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorModel
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.ApplicationproblemJSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCreateNoteResponse parses an HTTP response from a CreateNoteWithResponse call
-func ParseCreateNoteResponse(rsp *http.Response) (*CreateNoteResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateNoteResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Note
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorModel
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
+		response.ApplicationproblemJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest ErrorModel

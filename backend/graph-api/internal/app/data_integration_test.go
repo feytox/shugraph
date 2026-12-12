@@ -49,9 +49,7 @@ func TestDataCleanup_PreservesResolvedGroupAndDeletesUnresolved(t *testing.T) {
 	require.Len(t, list.Items, 1)
 
 	resolvedID := list.Items[0].ID
-	resp := patchSolution(t, resolvedID, `{"status":"approved","decision_comment":"confirmed farm"}`)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	_ = resp.Body.Close()
+	approveFarm(t, resolvedID)
 
 	putLogins(t, "extra-device", 20, "extra-c1", "extra-c2", "extra-c3")
 
@@ -138,9 +136,7 @@ func TestDataReset_DeletesAllIncludingResolvedAndGraphEntities(t *testing.T) {
 	require.Equal(t, http.StatusOK, getJSON(t, groupsPath, &list))
 	require.Len(t, list.Items, 1)
 
-	resp := patchSolution(t, list.Items[0].ID, `{"status":"approved","decision_comment":"confirmed farm"}`)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	_ = resp.Body.Close()
+	approveFarm(t, list.Items[0].ID)
 
 	var res dataCleanupResponse
 	require.Equal(t, http.StatusOK, postAdminJSON(t, adminResetPath, nil, &res))
@@ -164,6 +160,18 @@ func TestDataReset_DeletesAllIncludingResolvedAndGraphEntities(t *testing.T) {
 	require.Equal(t, http.StatusOK, getJSON(t, groupsPath, &list))
 	require.Len(t, list.Items, 1)
 	require.Equal(t, "new", string(list.Items[0].Status))
+}
+
+func approveFarm(t *testing.T, groupID string) {
+	t.Helper()
+
+	resp := patchSolution(t, groupID, `{"status":"approved","decision_comment":"confirmed farm"}`, map[string]string{
+		"Remote-User": remoteUser,
+		"Remote-Name": remoteName,
+	})
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
 }
 
 func postAdminJSON(t *testing.T, path string, body any, out any) int {

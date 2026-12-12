@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 
@@ -16,15 +15,9 @@ const (
 	apiVersion = "1.0.0"
 )
 
-type Pinger interface {
-	Ping(ctx context.Context) error
-}
-
 type Deps struct {
-	Notes     NoteService
 	Scenarios ScenarioService
 	Data      DataService
-	Database  Pinger
 	Log       *slog.Logger
 }
 
@@ -46,8 +39,7 @@ func registerAPI(router chi.Router, deps Deps) huma.API {
 	config.CreateHooks = nil
 
 	api := humachi.New(router, config)
-	registerHealth(api, &healthHandlers{database: deps.Database, log: deps.Log})
-	registerNotes(api, &noteHandlers{notes: deps.Notes, log: deps.Log})
+	registerHealth(api)
 	registerScenarios(api, &scenarioHandlers{scenario: deps.Scenarios, log: deps.Log})
 	registerData(api, &dataHandlers{data: deps.Data, log: deps.Log})
 

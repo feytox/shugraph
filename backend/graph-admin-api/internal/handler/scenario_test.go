@@ -2,7 +2,10 @@ package handler
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,4 +62,17 @@ func TestScenarioHandlerRun(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, rec.Code)
 		})
 	}
+}
+
+func serve(t *testing.T, deps Deps, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	deps.Log = slog.New(slog.DiscardHandler)
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+
+	rec := httptest.NewRecorder()
+	New(deps).ServeHTTP(rec, req)
+
+	return rec
 }
