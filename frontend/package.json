@@ -12,6 +12,7 @@
     "dev:app": "pnpm --filter graph-frontapp dev",
     "dev:mocks": "pnpm --filter graph-frontapp dev:mocks",
     "dev:admin": "pnpm --filter graph-admin-frontapp dev",
+    "dev:admin:mocks": "pnpm --filter graph-admin-frontapp dev:mocks",
     "build": "pnpm -r build",
     "lint": "eslint . && pnpm format:check",
     "lint:fix": "eslint . --fix",
@@ -19,7 +20,7 @@
     "format:check": "prettier --check .",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "gen:api": "openapi-typescript ../backend/graph-api/openapi.yaml -o ./graph-frontapp/src/api/v1.d.ts"
+    "gen:api": "openapi-typescript ../backend/graph-api/openapi.yaml -o ./graph-frontapp/src/api/v1.d.ts && pnpm --filter graph-admin-frontapp gen:api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
