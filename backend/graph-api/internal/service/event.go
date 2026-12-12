@@ -34,6 +34,10 @@ func NewEventService(transactor Transactor[EventRepositories], rules domain.Grou
 
 func (s *EventService) AcceptLogin(ctx context.Context, event domain.LoginEvent) (created bool, err error) {
 	err = s.transactor(ctx, func(r EventRepositories) error {
+		if err := r.Groups.LockIngestionShared(ctx); err != nil {
+			return fmt.Errorf("lock ingestion before login %s: %w", event.EventID, err)
+		}
+
 		created, err = r.Events.SaveLogin(ctx, event)
 		if err != nil {
 			return fmt.Errorf("save login %s: %w", event.EventID, err)
@@ -64,6 +68,10 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 	}
 
 	err = s.transactor(ctx, func(r EventRepositories) error {
+		if err := r.Groups.LockIngestionShared(ctx); err != nil {
+			return fmt.Errorf("lock ingestion before transfer %s: %w", event.EventID, err)
+		}
+
 		created, err = r.Events.SaveTransfer(ctx, event)
 		if err != nil {
 			return fmt.Errorf("save transfer %s: %w", event.EventID, err)

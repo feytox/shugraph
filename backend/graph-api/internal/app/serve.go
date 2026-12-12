@@ -55,12 +55,14 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger) (*server
 		inTx(pool, snapshotTx, groupRepositories),
 		inTx(pool, pgx.TxOptions{}, solutionRepositories),
 	)
+	data := service.NewDataService(inTx(pool, pgx.TxOptions{}, dataRepositories))
 
 	httpServer := &http.Server{
 		Addr: net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),
 		Handler: handler.New(handler.Deps{
 			Events:   events,
 			Groups:   groups,
+			Data:     data,
 			Database: pool,
 			Log:      log,
 		}),

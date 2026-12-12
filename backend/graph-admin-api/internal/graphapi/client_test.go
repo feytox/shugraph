@@ -34,7 +34,7 @@ func TestLoginEvent(t *testing.T) {
 		assert.Equal(t, "req-1", r.Header.Get(middleware.RequestIDHeader))
 		assert.JSONEq(t, loginJSON, string(body))
 
-		writeJSON(w, http.StatusCreated)
+		writeJSON(w, http.StatusCreated, "")
 	}))
 	t.Cleanup(graph.Close)
 
@@ -87,7 +87,8 @@ func newTestClient(t *testing.T, baseURL string) *Client {
 	return client
 }
 
-func writeJSON(w http.ResponseWriter, status int) {
+func writeJSON(w http.ResponseWriter, status int, body string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
+	_, _ = io.WriteString(w, body)
 }

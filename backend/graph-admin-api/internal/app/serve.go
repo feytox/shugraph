@@ -51,10 +51,12 @@ func newServer(cfg config.Serve, log *slog.Logger) (*server, error) {
 	}
 
 	scenarios := service.NewScenarioService(graph, repository.NewScenarioReadOnlyRepository(scenariosfs.FS), log)
+	data := service.NewDataService(graph)
 	httpServer := &http.Server{
 		Addr: net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),
 		Handler: handler.New(handler.Deps{
 			Scenarios: scenarios,
+			Data:      data,
 			Log:       log,
 		}),
 		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,

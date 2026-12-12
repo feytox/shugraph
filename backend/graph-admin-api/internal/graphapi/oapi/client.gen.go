@@ -267,6 +267,21 @@ type ChainScheme struct {
 	Speed     int64 `json:"speed"`
 }
 
+// CleanupDataInputBody defines model for CleanupDataInputBody.
+type CleanupDataInputBody struct {
+	// From Начало периода (UTC, включительно)
+	From *time.Time `json:"from,omitempty"`
+
+	// To Конец периода (UTC, включительно)
+	To *time.Time `json:"to,omitempty"`
+}
+
+// DataCleanupOutputBody defines model for DataCleanupOutputBody.
+type DataCleanupOutputBody struct {
+	DeletedEvents int64 `json:"deleted_events"`
+	DeletedGroups int64 `json:"deleted_groups"`
+}
+
 // Decision defines model for Decision.
 type Decision struct {
 	Comment        string    `json:"comment"`
@@ -596,6 +611,9 @@ type WhoamiParams struct {
 	RemoteGroups *string `json:"Remote-Groups,omitempty"`
 }
 
+// CleanupDataJSONRequestBody defines body for CleanupData for application/json ContentType.
+type CleanupDataJSONRequestBody = CleanupDataInputBody
+
 // LoginEventJSONRequestBody defines body for LoginEvent for application/json ContentType.
 type LoginEventJSONRequestBody = LoginPayload
 
@@ -679,6 +697,25 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// CleanupDataWithBody Cleanup investigation data for a period
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/admin/data/cleanup (the `CleanupData` operationId).
+	CleanupDataWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CleanupData Cleanup investigation data for a period
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/admin/data/cleanup (the `CleanupData` operationId).
+	CleanupData(ctx context.Context, body CleanupDataJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResetData Reset all investigation and graph data
+	//
+	// Corresponds with POST /api/v1/admin/data/reset (the `ResetData` operationId).
+	ResetData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LoginEventWithBody Accept a login event
 	//
 	// Takes any type of body and a specified content type.
@@ -750,6 +787,55 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /readyz (the `Ready` operationId).
 	Ready(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// CleanupDataWithBody Cleanup investigation data for a period
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/admin/data/cleanup (the `CleanupData` operationId).
+func (c *Client) CleanupDataWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCleanupDataRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CleanupData Cleanup investigation data for a period
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/admin/data/cleanup (the `CleanupData` operationId).
+func (c *Client) CleanupData(ctx context.Context, body CleanupDataJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCleanupDataRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResetData Reset all investigation and graph data
+//
+// Corresponds with POST /api/v1/admin/data/reset (the `ResetData` operationId).
+func (c *Client) ResetData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResetDataRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // LoginEventWithBody Accept a login event
@@ -942,6 +1028,73 @@ func (c *Client) Ready(ctx context.Context, reqEditors ...RequestEditorFn) (*htt
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewCleanupDataRequest calls the generic CleanupData builder with application/json body
+func NewCleanupDataRequest(server string, body CleanupDataJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCleanupDataRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCleanupDataRequestWithBody constructs an http.Request for the CleanupData method, with any body, and a specified content type
+func NewCleanupDataRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/admin/data/cleanup")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewResetDataRequest constructs an http.Request for the ResetData method
+func NewResetDataRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/admin/data/reset")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewLoginEventRequest calls the generic LoginEvent builder with application/json body
@@ -1419,6 +1572,27 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// CleanupDataWithBodyWithResponse Cleanup investigation data for a period
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/admin/data/cleanup (the `CleanupData` operationId).
+	CleanupDataWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CleanupDataResponse, error)
+
+	// CleanupDataWithResponse Cleanup investigation data for a period
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/admin/data/cleanup (the `CleanupData` operationId).
+	CleanupDataWithResponse(ctx context.Context, body CleanupDataJSONRequestBody, reqEditors ...RequestEditorFn) (*CleanupDataResponse, error)
+
+	// ResetDataWithResponse Reset all investigation and graph data
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/admin/data/reset (the `ResetData` operationId).
+	ResetDataWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ResetDataResponse, error)
+
 	// LoginEventWithBodyWithResponse Accept a login event
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -1502,6 +1676,116 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /readyz (the `Ready` operationId).
 	ReadyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ReadyResponse, error)
+}
+
+type CleanupDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataCleanupOutputBody
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *ErrorModel
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *ErrorModel
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CleanupDataResponse) GetJSON200() *DataCleanupOutputBody {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CleanupDataResponse) GetApplicationproblemJSON400() *ErrorModel {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r CleanupDataResponse) GetApplicationproblemJSON422() *ErrorModel {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r CleanupDataResponse) GetApplicationproblemJSON500() *ErrorModel {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r CleanupDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CleanupDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CleanupDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CleanupDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResetDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataCleanupOutputBody
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResetDataResponse) GetJSON200() *DataCleanupOutputBody {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ResetDataResponse) GetApplicationproblemJSON500() *ErrorModel {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ResetDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResetDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResetDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResetDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type LoginEventResponse struct {
@@ -2062,6 +2346,45 @@ func (r ReadyResponse) ContentType() string {
 	return ""
 }
 
+// CleanupDataWithBodyWithResponse Cleanup investigation data for a period
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/admin/data/cleanup (the `CleanupData` operationId).
+func (c *ClientWithResponses) CleanupDataWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CleanupDataResponse, error) {
+	rsp, err := c.CleanupDataWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCleanupDataResponse(rsp)
+}
+
+// CleanupDataWithResponse Cleanup investigation data for a period
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/admin/data/cleanup (the `CleanupData` operationId).
+func (c *ClientWithResponses) CleanupDataWithResponse(ctx context.Context, body CleanupDataJSONRequestBody, reqEditors ...RequestEditorFn) (*CleanupDataResponse, error) {
+	rsp, err := c.CleanupData(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCleanupDataResponse(rsp)
+}
+
+// ResetDataWithResponse Reset all investigation and graph data
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/admin/data/reset (the `ResetData` operationId).
+func (c *ClientWithResponses) ResetDataWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ResetDataResponse, error) {
+	rsp, err := c.ResetData(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResetDataResponse(rsp)
+}
+
 // LoginEventWithBodyWithResponse Accept a login event
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -2216,6 +2539,86 @@ func (c *ClientWithResponses) ReadyWithResponse(ctx context.Context, reqEditors 
 		return nil, err
 	}
 	return ParseReadyResponse(rsp)
+}
+
+// ParseCleanupDataResponse parses an HTTP response from a CleanupDataWithResponse call
+func ParseCleanupDataResponse(rsp *http.Response) (*CleanupDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CleanupDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataCleanupOutputBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResetDataResponse parses an HTTP response from a ResetDataWithResponse call
+func ParseResetDataResponse(rsp *http.Response) (*ResetDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResetDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataCleanupOutputBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseLoginEventResponse parses an HTTP response from a LoginEventWithResponse call

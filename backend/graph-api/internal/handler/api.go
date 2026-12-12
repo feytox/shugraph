@@ -23,6 +23,7 @@ type Pinger interface {
 type Deps struct {
 	Events   EventService
 	Groups   GroupService
+	Data     DataService
 	Database Pinger
 	Log      *slog.Logger
 }
@@ -48,6 +49,7 @@ func registerAPI(router chi.Router, deps Deps) huma.API {
 	registerHealth(api, &healthHandlers{database: deps.Database, log: deps.Log})
 	registerEvents(api, &eventHandlers{events: deps.Events, log: deps.Log})
 	registerGroups(api, &groupHandlers{groups: deps.Groups, log: deps.Log})
+	registerAdminData(api, &dataHandlers{data: deps.Data, log: deps.Log})
 
 	registerUser(api)
 

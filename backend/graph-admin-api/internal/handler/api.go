@@ -17,6 +17,7 @@ const (
 
 type Deps struct {
 	Scenarios ScenarioService
+	Data      DataService
 	Log       *slog.Logger
 }
 
@@ -40,6 +41,7 @@ func registerAPI(router chi.Router, deps Deps) huma.API {
 	api := humachi.New(router, config)
 	registerHealth(api)
 	registerScenarios(api, &scenarioHandlers{scenario: deps.Scenarios, log: deps.Log})
+	registerData(api, &dataHandlers{data: deps.Data, log: deps.Log})
 
 	return api
 }
