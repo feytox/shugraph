@@ -10,5 +10,6 @@ gh workflow run deploy.yml --ref GSD-42 -f environment=stage
 
 - [Работа с площадками](docs/deploy.md) - запуск деплоя, удаление stage, диагностика миграций.
 - [Сертификат HTTPS](docs/https.md) - установка cert-manager, выпуск сертификата и замена токена Cloudflare.
+- [Учетки Authelia](docs/authelia.md) - создание учетки, смена пароля и обновление секрета.
 - [Подключение сервисов](docs/services.md) - схема деплоя, Helm-чарты, Postgres и реестр образов.
 - [Виртуальная машина](../vm/README.md) и [решения по CI и деплою](../../docs/rfc/01-zeroth-rfc/ci.md).
