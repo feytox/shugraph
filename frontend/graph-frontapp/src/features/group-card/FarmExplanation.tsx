@@ -1,51 +1,41 @@
-import { Text } from '@mantine/core';
-import { IconChevronDown } from '@tabler/icons-react';
 import type { Group } from '@/api/client';
-import { farmClientCount } from './farmClients';
-import classes from './GroupCard.module.css';
+import { RiskPartsTable, SchemeDisclosure, type RiskRow } from './ExplanationParts';
 
+type FarmFeatures = NonNullable<Group['features']['farm']>;
 type FarmRisk = NonNullable<Group['risk_parts']['farm']>;
 
-export function FarmSummary({ group, risk }: { group: Group; risk: FarmRisk }) {
-  const collectorSummary =
-    risk.collector > 0
-      ? 'Деньги с их счетов ушли на общий счёт для вывода — вероятный сборщик. Это признак фермы: возможно, за разными счетами стоит один организатор, который работает с одного устройства и собирает деньги на своём счёте.'
-      : 'Общего счёта для вывода не видно, но несколько клиентов на одном устройстве — уже признак фермы: возможно, счетами управляет один человек.';
+const detailsWithCollector =
+  'Один телефон на несколько клиентов сам по себе не доказывает схему — он бывает у семьи или в офисе. Но несколько клиентов с одного устройства и общий получатель денег — повод проверить версию фермы: возможно, это подставные клиенты, которые дробят суммы и обходят лимиты. Наблюдаемый общий получатель средств усиливает подозрение.';
 
+const detailsWithoutCollector =
+  'Один телефон на несколько клиентов сам по себе не доказывает схему — он бывает у семьи или в офисе. Но несколько клиентов с одного устройства — повод проверить версию фермы: возможно, это подставные клиенты, которые дробят суммы и обходят лимиты. Стоит проверить, не управляет ли счетами один человек и не связаны ли владельцы между собой.';
+
+export function FarmSummary({ features, risk }: { features: FarmFeatures; risk: FarmRisk }) {
   return (
-    <details>
-      <Text component="summary" size="sm" className={classes.summary}>
-        <span>
-          С одного устройства заходили в личный кабинет разные клиенты (всего{' '}
-          {farmClientCount(group)}).
-        </span>
-        <IconChevronDown size={18} className={classes.chevron} aria-hidden="true" />
-      </Text>
-      <Text size="sm" mt={4}>
-        {collectorSummary}
-      </Text>
-    </details>
+    <SchemeDisclosure
+      lead={`С одного устройства заходили в личный кабинет разные клиенты (всего ${features.clients_count}).`}
+      details={risk.collector > 0 ? detailsWithCollector : detailsWithoutCollector}
+    />
   );
 }
 
-export function FarmRiskParts({ risk, titleId }: { risk: FarmRisk; titleId: string }) {
-  const rows = [
+export function FarmRiskParts({
+  features,
+  risk,
+  spanMinutes,
+  titleId,
+}: {
+  features: FarmFeatures;
+  risk: FarmRisk;
+  spanMinutes: number;
+  titleId: string;
+}) {
+  const rows: readonly RiskRow[] = [
     ['Схема «ферма»', risk.scheme],
-    ['Скорость', risk.speed],
-    ['Клиентов на устройстве', risk.clients],
-    ['Общий счёт для вывода', risk.collector],
-  ] as const;
+    [`Скорость, ${spanMinutes} мин`, risk.speed],
+    [`Клиентов на устройстве, ${features.clients_count}`, risk.clients],
+    [`Общий счёт для вывода, ${risk.collector > 0 ? 'есть' : 'нет'}`, risk.collector],
+  ];
 
-  return (
-    <table aria-labelledby={titleId} className={classes.parts}>
-      <tbody>
-        {rows.map(([label, points]) => (
-          <tr key={label} className={points === 0 ? classes.zero : undefined}>
-            <td>{label}</td>
-            <td>+{points}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+  return <RiskPartsTable rows={rows} titleId={titleId} />;
 }
