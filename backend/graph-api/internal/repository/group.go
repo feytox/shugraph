@@ -141,11 +141,13 @@ func (p *PgGroupRepository) ListTransfers(ctx context.Context, groupID uuid.UUID
 	return transfers, nil
 }
 
-func (p *PgGroupRepository) UpdateGroupSolution(ctx context.Context, groupID uuid.UUID, status domain.GroupStatus, comment string) (domain.Group, error) {
+func (p *PgGroupRepository) UpdateGroupSolution(ctx context.Context, groupID uuid.UUID, solution domain.GroupSolution) (domain.Group, error) {
 	updateGroup := db.UpdateGroupSolutionParams{
-		DecisionComment: pgtype.Text{String: comment, Valid: true},
-		Status:          string(status),
+		DecisionComment: pgtype.Text{String: solution.Comment, Valid: true},
+		Status:          string(solution.Status),
 		GroupID:         groupID,
+		Name:            pgtype.Text{String: solution.Author.Name, Valid: true},
+		Login:           pgtype.Text{String: solution.Author.Login, Valid: true},
 	}
 
 	record, err := p.queries.UpdateGroupSolution(ctx, updateGroup)
@@ -177,6 +179,10 @@ func groupFromRecord(record db.Group) domain.Group {
 		group.Decision = &domain.Decision{
 			Comment:   record.DecisionComment.String,
 			DecidedAt: record.DecidedAt.Time,
+			DecisionAuthor: domain.DecisionAuthor{
+				Login: record.DecidedByLogin.String,
+				Name:  record.DecidedByName.String,
+			},
 		}
 	}
 

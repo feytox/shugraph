@@ -40,6 +40,8 @@ UPDATE groups
 SET is_frozen = TRUE,
     status = sqlc.arg(status),
     decision_comment = sqlc.arg(decision_comment),
+    decided_by_name = sqlc.arg(name),
+    decided_by_login = sqlc.arg(login),
     decided_at = NOW()
 WHERE id = sqlc.arg(group_id) AND status = 'new'
 RETURNING *;

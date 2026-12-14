@@ -1,3 +1,9 @@
+-- name: LockIngestionShared :exec
+SELECT pg_advisory_xact_lock_shared(0);
+
+-- name: LockIngestionExclusive :exec
+SELECT pg_advisory_xact_lock(0);
+
 -- name: LockGroupAssembly :exec
 SELECT pg_advisory_xact_lock(sqlc.arg(lock_key)::bigint);
 

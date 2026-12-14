@@ -43,13 +43,11 @@ func run(ctx context.Context, log *slog.Logger, args []string) error {
 	switch command {
 	case "serve":
 		return app.Serve(ctx, log)
-	case "migrate":
-		return app.Migrate(ctx, log)
 	case "openapi":
 		return app.WriteOpenAPI(os.Stdout)
 	case "healthcheck":
 		return app.Healthcheck(ctx)
 	default:
-		return fmt.Errorf("unknown command %q, expected serve, migrate, openapi or healthcheck", command)
+		return fmt.Errorf("unknown command %q, expected serve, openapi or healthcheck", command)
 	}
 }

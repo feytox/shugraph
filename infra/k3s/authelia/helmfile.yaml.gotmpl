@@ -1,0 +1,40 @@
+{{- $domain := requiredEnv "DOMAIN" -}}
+repositories:
+  - name: authelia
+    url: https://charts.authelia.com
+
+helmDefaults:
+  wait: true
+  timeout: 300
+
+releases:
+  - name: authelia
+    namespace: authelia
+    chart: authelia/authelia
+    version: 0.11.23
+    values:
+      - values.yaml
+      - pod:
+          annotations:
+            checksum/users: {{ requiredEnv "AUTHELIA_USERS" | sha256sum | quote }}
+        configMap:
+          access_control:
+            default_policy: deny
+            rules:
+              - domain_regex: &applicationHosts '^(pr-[0-9]+\.)?{{ $domain | regexQuoteMeta }}$'
+                resources: &adminPaths
+                  - '^/admin([/?]|$)'
+                  - '^/admin-api([/?]|$)'
+                  - '^/api/v1/admin([/?]|$)'
+                subject: group:admins
+                policy: one_factor
+              - domain_regex: *applicationHosts
+                resources: *adminPaths
+                policy: deny
+              - domain_regex: *applicationHosts
+                policy: one_factor
+          session:
+            cookies:
+              - domain: {{ $domain | quote }}
+                subdomain: auth
+                default_redirection_url: https://{{ $domain }}
