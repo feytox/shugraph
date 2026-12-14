@@ -31,10 +31,18 @@ export function FarmRiskParts({
   titleId: string;
 }) {
   const rows: readonly RiskRow[] = [
-    ['Схема «ферма»', risk.scheme],
-    [`Скорость, ${spanMinutes} мин`, risk.speed],
-    [`Клиентов на устройстве, ${features.clients_count}`, risk.clients],
-    [`Общий счёт для вывода, ${risk.collector > 0 ? 'есть' : 'нет'}`, risk.collector],
+    { key: 'scheme', label: 'Схема «ферма»', points: risk.scheme },
+    { key: 'speed', label: `Скорость, ${spanMinutes} мин`, points: risk.speed },
+    {
+      key: 'clients',
+      label: `Клиентов на устройстве, ${features.clients_count}`,
+      points: risk.clients,
+    },
+    {
+      key: 'collector',
+      label: `Общий счёт для вывода, ${risk.collector > 0 ? 'есть' : 'нет'}`,
+      points: risk.collector,
+    },
   ];
 
   return <RiskPartsTable rows={rows} titleId={titleId} />;

@@ -3,7 +3,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Group } from '@/api/client';
 import { GroupCard } from '@/features/group-card/GroupCard';
-import type { useGroupDetails } from '@/features/group-card/useGroupDetails';
 import { theme } from '@/theme';
 import classes from './GroupCard.module.css';
 
@@ -54,16 +53,12 @@ function makeGroup(overrides: Partial<Group>): Group {
 }
 
 function renderCard(group: Group) {
-  const details = {
-    data: group,
-    isFetching: false,
-    error: null,
-    refetch: vi.fn(),
-  } as unknown as ReturnType<typeof useGroupDetails>;
-
   return render(
     <MantineProvider theme={theme}>
-      <GroupCard details={details} status={group.status}>
+      <GroupCard
+        details={{ data: group, isFetching: false, error: null, refetch: vi.fn() }}
+        status={group.status}
+      >
         <div />
       </GroupCard>
     </MantineProvider>

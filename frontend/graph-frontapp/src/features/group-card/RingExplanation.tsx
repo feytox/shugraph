@@ -28,11 +28,15 @@ export function RingRiskParts({
   titleId: string;
 }) {
   const rows: readonly RiskRow[] = [
-    ['Схема «кольцо»', risk.scheme],
-    [`Скорость, ${spanMinutes} мин`, risk.speed],
-    [`Кругов в кольце, ${features.rounds_count}`, risk.rounds],
-    [`Счетов в кольце, ${accountsCount}`, risk.accounts],
-    [`Вернулось на стартовый счёт, ${features.preserved_percent}%`, risk.preserved],
+    { key: 'scheme', label: 'Схема «кольцо»', points: risk.scheme },
+    { key: 'speed', label: `Скорость, ${spanMinutes} мин`, points: risk.speed },
+    { key: 'rounds', label: `Кругов в кольце, ${features.rounds_count}`, points: risk.rounds },
+    { key: 'accounts', label: `Счетов в кольце, ${accountsCount}`, points: risk.accounts },
+    {
+      key: 'preserved',
+      label: `Вернулось на стартовый счёт, ${features.preserved_percent}%`,
+      points: risk.preserved,
+    },
   ];
 
   return <RiskPartsTable rows={rows} titleId={titleId} />;

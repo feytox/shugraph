@@ -109,7 +109,7 @@ export function GroupCard({
   status,
   children,
 }: {
-  details: ReturnType<typeof useGroupDetails>;
+  details: Pick<ReturnType<typeof useGroupDetails>, 'data' | 'isFetching' | 'error' | 'refetch'>;
   status: GroupItem['status'];
   children: ReactNode;
 }) {

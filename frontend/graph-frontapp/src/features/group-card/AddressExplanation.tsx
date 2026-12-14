@@ -26,11 +26,23 @@ export function AddressRiskParts({
   titleId: string;
 }) {
   const rows: readonly RiskRow[] = [
-    ['Схема «адрес»', risk.scheme],
-    [`Скорость, ${spanMinutes} мин`, risk.speed],
-    [`Клиентов на одном адресе, ${features.clients_count}`, risk.clients],
-    [`Устройств на одном адресе, ${features.devices_count}`, risk.devices],
-    [`Кучность первых входов, ${features.burst_minutes} мин`, risk.burst],
+    { key: 'scheme', label: 'Схема «адрес»', points: risk.scheme },
+    { key: 'speed', label: `Скорость, ${spanMinutes} мин`, points: risk.speed },
+    {
+      key: 'clients',
+      label: `Клиентов на одном адресе, ${features.clients_count}`,
+      points: risk.clients,
+    },
+    {
+      key: 'devices',
+      label: `Устройств на одном адресе, ${features.devices_count}`,
+      points: risk.devices,
+    },
+    {
+      key: 'burst',
+      label: `Кучность первых входов, ${features.burst_minutes} мин`,
+      points: risk.burst,
+    },
   ];
 
   return <RiskPartsTable rows={rows} titleId={titleId} />;

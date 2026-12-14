@@ -25,10 +25,14 @@ export function ChainRiskParts({
   titleId: string;
 }) {
   const rows: readonly RiskRow[] = [
-    ['Схема «цепочка»', risk.scheme],
-    [`Скорость, ${spanMinutes} мин`, risk.speed],
-    [`Переводов в цепочке, ${features.hops_count}`, risk.hops],
-    [`Дошло до конца цепочки, ${features.preserved_percent}%`, risk.preserved],
+    { key: 'scheme', label: 'Схема «цепочка»', points: risk.scheme },
+    { key: 'speed', label: `Скорость, ${spanMinutes} мин`, points: risk.speed },
+    { key: 'hops', label: `Переводов в цепочке, ${features.hops_count}`, points: risk.hops },
+    {
+      key: 'preserved',
+      label: `Дошло до конца цепочки, ${features.preserved_percent}%`,
+      points: risk.preserved,
+    },
   ];
 
   return <RiskPartsTable rows={rows} titleId={titleId} />;

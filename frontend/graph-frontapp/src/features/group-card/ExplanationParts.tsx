@@ -2,7 +2,11 @@ import { Text } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import classes from './GroupCard.module.css';
 
-export type RiskRow = readonly [label: string, points: number];
+export type RiskRow = {
+  readonly key: string;
+  readonly label: string;
+  readonly points: number;
+};
 
 export function SchemeDisclosure({ lead, details }: { lead: string; details: string }) {
   return (
@@ -22,8 +26,8 @@ export function RiskPartsTable({ rows, titleId }: { rows: readonly RiskRow[]; ti
   return (
     <table aria-labelledby={titleId} className={classes.parts}>
       <tbody>
-        {rows.map(([label, points]) => (
-          <tr key={label} className={points === 0 ? classes.zero : undefined}>
+        {rows.map(({ key, label, points }) => (
+          <tr key={key} className={points === 0 ? classes.zero : undefined}>
             <td>{label}</td>
             <td>+{points}</td>
           </tr>
