@@ -15,7 +15,7 @@ dayjs.extend(customParseFormat);
 
 export function App() {
   return (
-    <MantineProvider theme={theme}>
+    <MantineProvider theme={theme} env={import.meta.env.MODE === 'test' ? 'test' : undefined}>
       <DatesProvider settings={{ locale: 'ru' }}>
         <Notifications position="bottom-right" />
         <div className={classes.page}>
