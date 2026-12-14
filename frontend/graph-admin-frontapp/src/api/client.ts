@@ -13,4 +13,6 @@ export const apiClient = createClient<paths>({
   fetch: (...args: Parameters<typeof globalThis.fetch>) => globalThis.fetch(...args),
 });
 
+export type CleanupDataInputBody = components['schemas']['CleanupDataInputBody'];
+export type DataCleanupOutputBody = components['schemas']['DataCleanupOutputBody'];
 export type ErrorModel = components['schemas']['ErrorModel'];
