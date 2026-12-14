@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/ru';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import utc from 'dayjs/plugin/utc';
+import { DataCleanup } from '@/features/data-cleanup/DataCleanup';
 import { ScenariosRunner } from '@/features/scenarios-runner/ScenariosRunner';
 import { theme } from '@/theme';
 import classes from '@/App.module.css';
@@ -34,6 +35,7 @@ export function App() {
             <Container size="md">
               <Stack gap="md">
                 <ScenariosRunner />
+                <DataCleanup />
               </Stack>
             </Container>
           </main>
