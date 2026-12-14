@@ -49,13 +49,21 @@ export function createHandlers(scenarios: string[] = DEFAULT_SCENARIOS) {
     http.post<never, CleanupDataInputBody, DataCleanupOutputBody | ErrorModel>(
       '*/admin-api/v1/data/cleanup',
       async ({ request }) => {
-        const body = await request.json().catch(() => null);
-        if (!body || typeof body !== 'object') {
+        const rawBody: unknown = await request.json().catch(() => null);
+        if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
           return problem(400, 'Bad Request', 'Invalid request body');
         }
 
-        const from = body.from ? dayjs.utc(body.from) : null;
-        const to = body.to ? dayjs.utc(body.to) : null;
+        const { from: rawFrom, to: rawTo } = rawBody as Record<string, unknown>;
+        if (
+          (rawFrom !== undefined && typeof rawFrom !== 'string') ||
+          (rawTo !== undefined && typeof rawTo !== 'string')
+        ) {
+          return problem(422, 'Unprocessable Entity', 'from and to must be RFC3339 timestamps');
+        }
+
+        const from = rawFrom !== undefined ? dayjs.utc(rawFrom) : null;
+        const to = rawTo !== undefined ? dayjs.utc(rawTo) : null;
 
         if ((from && !from.isValid()) || (to && !to.isValid())) {
           return problem(422, 'Unprocessable Entity', 'Invalid timestamp format');

@@ -280,6 +280,9 @@ describe('DataCleanup', () => {
     await waitFor(() => expect(confirmButton).toHaveAttribute('data-loading', 'true'));
     expect(confirmButton).toBeDisabled();
     expect(cancelButton).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Сбросить данные расследований', hidden: true })
+    ).toBeDisabled();
 
     // Clicking again or pressing Escape while pending does nothing
     fireEvent.click(confirmButton);
@@ -293,7 +296,7 @@ describe('DataCleanup', () => {
     await waitFor(() => expectNotificationTone('Удалено: 0 групп, 0 событий', 'green'));
   });
 
-  it('защищает от двойной отправки при полном сбросе', async () => {
+  it('защищает от двойной отправки при полном сбросе и блокирует закрытие модалки во время запроса', async () => {
     let requests = 0;
     let resolveReset!: () => void;
     server.use(
@@ -311,6 +314,10 @@ describe('DataCleanup', () => {
 
     renderScreen();
 
+    // Enable cleanup button beforehand so we can assert it becomes disabled while reset is pending
+    fireEvent.click(screen.getByLabelText('Весь период'));
+    expect(screen.getByRole('button', { name: 'Очистить БД' })).toBeEnabled();
+
     fireEvent.click(screen.getByRole('button', { name: 'Сбросить данные расследований' }));
     const dialog = await screen.findByRole('dialog');
     const confirmButton = within(dialog).getByRole('button', { name: 'Сбросить' });
@@ -321,6 +328,12 @@ describe('DataCleanup', () => {
     await waitFor(() => expect(confirmButton).toHaveAttribute('data-loading', 'true'));
     expect(confirmButton).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Отмена' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Очистить БД', hidden: true })).toBeDisabled();
+
+    // Clicking again or pressing Escape while pending does nothing
+    fireEvent.click(confirmButton);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeVisible();
     expect(requests).toBe(1);
 
     resolveReset();
@@ -402,6 +415,21 @@ describe('DataCleanup', () => {
       status: 422,
       detail: 'cleanup period start must be before end',
     });
+
+    // Rejects array body (400) and non-string from/to fields (422)
+    const arrayBodyResponse = await fetch('http://localhost/admin-api/v1/data/cleanup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify([]),
+    });
+    expect(arrayBodyResponse.status).toBe(400);
+
+    const nonStringFieldResponse = await fetch('http://localhost/admin-api/v1/data/cleanup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 12345 }),
+    });
+    expect(nonStringFieldResponse.status).toBe(422);
   });
 
   it('закрывает модалку и показывает красное уведомление с detail и запасной текст при ошибках сброса', async () => {

@@ -7,23 +7,31 @@ import { formatDeletedSummary } from '@/features/data-cleanup/period';
 const cleanupErrorFallback = 'Не удалось очистить данные';
 const resetErrorFallback = 'Не удалось сбросить данные расследований';
 
+type ApiResult = {
+  data?: DataCleanupOutputBody;
+  error?: { detail?: unknown };
+  response: Response;
+};
+
 function getErrorDetail(error: { detail?: unknown } | undefined, fallback: string): string {
   return error && typeof error.detail === 'string' && error.detail.trim() ? error.detail : fallback;
 }
 
-export function useCleanupData(onSettled?: () => void) {
+function useDataCleanupMutation<TVariables>(
+  request: (variables: TVariables) => Promise<ApiResult>,
+  fallbackError: string,
+  onSettled?: () => void
+) {
   const inFlightRef = useRef(false);
 
   const mutation = useMutation({
-    mutationFn: async (body: CleanupDataInputBody): Promise<DataCleanupOutputBody> => {
-      const { data, error, response } = await apiClient
-        .POST('/admin-api/v1/data/cleanup', { body })
-        .catch(() => {
-          throw new Error(cleanupErrorFallback);
-        });
+    mutationFn: async (variables: TVariables): Promise<DataCleanupOutputBody> => {
+      const { data, error, response } = await request(variables).catch(() => {
+        throw new Error(fallbackError);
+      });
 
       if (!response.ok || !data) {
-        throw new Error(getErrorDetail(error, cleanupErrorFallback));
+        throw new Error(getErrorDetail(error, fallbackError));
       }
 
       return data;
@@ -37,7 +45,7 @@ export function useCleanupData(onSettled?: () => void) {
     onError: (error) => {
       notifications.show({
         color: 'red',
-        message: error.message || cleanupErrorFallback,
+        message: error.message || fallbackError,
       });
     },
     onSettled: () => {
@@ -48,59 +56,33 @@ export function useCleanupData(onSettled?: () => void) {
 
   return {
     pending: mutation.isPending,
-    execute(body: CleanupDataInputBody) {
+    execute(variables: TVariables) {
       if (inFlightRef.current || mutation.isPending) {
         return;
       }
       inFlightRef.current = true;
-      mutation.mutate(body);
+      mutation.mutate(variables);
     },
   };
 }
 
+export function useCleanupData(onSettled?: () => void) {
+  return useDataCleanupMutation(
+    (body: CleanupDataInputBody) => apiClient.POST('/admin-api/v1/data/cleanup', { body }),
+    cleanupErrorFallback,
+    onSettled
+  );
+}
+
 export function useResetData(onSettled?: () => void) {
-  const inFlightRef = useRef(false);
-
-  const mutation = useMutation({
-    mutationFn: async (): Promise<DataCleanupOutputBody> => {
-      const { data, error, response } = await apiClient
-        .POST('/admin-api/v1/data/reset')
-        .catch(() => {
-          throw new Error(resetErrorFallback);
-        });
-
-      if (!response.ok || !data) {
-        throw new Error(getErrorDetail(error, resetErrorFallback));
-      }
-
-      return data;
-    },
-    onSuccess: (data) => {
-      notifications.show({
-        color: 'green',
-        message: formatDeletedSummary(data),
-      });
-    },
-    onError: (error) => {
-      notifications.show({
-        color: 'red',
-        message: error.message || resetErrorFallback,
-      });
-    },
-    onSettled: () => {
-      inFlightRef.current = false;
-      onSettled?.();
-    },
-  });
+  const { pending, execute } = useDataCleanupMutation(
+    () => apiClient.POST('/admin-api/v1/data/reset'),
+    resetErrorFallback,
+    onSettled
+  );
 
   return {
-    pending: mutation.isPending,
-    execute() {
-      if (inFlightRef.current || mutation.isPending) {
-        return;
-      }
-      inFlightRef.current = true;
-      mutation.mutate();
-    },
+    pending,
+    execute: () => execute(undefined),
   };
 }
