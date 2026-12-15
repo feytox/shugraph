@@ -1,0 +1,58 @@
+services:
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.158.0
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=14d
+    ports:
+      - 127.0.0.1:${VICTORIAMETRICS_PORT:-8428}:8428
+    volumes:
+      - victoriametrics-data:/storage
+    restart: unless-stopped
+
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=7d
+    ports:
+      - 127.0.0.1:${VICTORIALOGS_PORT:-9428}:9428
+    volumes:
+      - victorialogs-data:/storage
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command:
+      - --config=/etc/otelcol-contrib/config.yaml
+    ports:
+      - 127.0.0.1:${OTEL_GRPC_PORT:-4317}:4317
+      - 127.0.0.1:${OTEL_HTTP_PORT:-4318}:4318
+    volumes:
+      - ./infra/monitoring/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+    depends_on:
+      - victoriametrics
+      - victorialogs
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_INSTALL_PLUGINS: victoriametrics-logs-datasource
+    ports:
+      - 127.0.0.1:${GRAFANA_PORT:-3001}:3000
+    volumes:
+      - ./infra/monitoring/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+    depends_on:
+      - victoriametrics
+      - victorialogs
+    restart: unless-stopped
+
+volumes:
+  victoriametrics-data:
+  victorialogs-data:
