@@ -1,0 +1,157 @@
+//go:build integration
+
+package app
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
+	"github.com/feytox/shugraph/backend/graph-api/internal/handler"
+)
+
+func TestGroups_RingNextToChain(t *testing.T) {
+	sc := loadScenario(t, "chain_and_ring")
+
+	clearEventTables(t)
+	playScenario(t, sc)
+
+	onlyRing := func(groups []storedGroup) []storedGroup {
+		return slices.DeleteFunc(groups, func(group storedGroup) bool {
+			return group.Scheme != string(domain.GroupSchemeRing)
+		})
+	}
+
+	require.Equal(t, onlyRing(expectedGroups(t, sc)), onlyRing(storedGroups(t)))
+	requireRingFeatures(t, 2, 96)
+}
+
+func TestGroups_RingInReverseOrderGivesSameGroup(t *testing.T) {
+	sc := loadScenario(t, "ring")
+	slices.Reverse(sc.Events)
+
+	clearEventTables(t)
+	playScenario(t, sc)
+
+	require.Equal(t, expectedGroups(t, sc), storedGroups(t))
+	requireRingFeatures(t, 2, 97)
+}
+
+func TestGroups_RingGrowsUntilFrozen(t *testing.T) {
+	clearEventTables(t)
+
+	putRound(t, 1, 0)
+	require.Empty(t, storedGroups(t))
+
+	putRound(t, 2, 10)
+	require.Equal(t, ringRisk(95, 15, 0), onlyGroup(t).Risk)
+	requireRingFeatures(t, 2, 100)
+
+	putRound(t, 3, 35)
+
+	group := onlyGroup(t)
+	require.Equal(t, []string{"acc-a", "acc-b", "acc-c"}, group.Members)
+	require.Len(t, group.Events, 9)
+	require.Equal(t, ringRisk(100, 10, 10), group.Risk)
+	requireRingFeatures(t, 3, 100)
+
+	putLogins(t, "dev-other", 37+24*60+1, "x")
+
+	frozen := onlyGroup(t)
+	require.True(t, frozen.IsFrozen)
+
+	putRound(t, 4, 60)
+	require.Equal(t, frozen, onlyGroup(t))
+
+	putRound(t, 5, 70)
+
+	groups := storedGroups(t)
+	require.Len(t, groups, 2)
+	require.Equal(t, frozen, groups[0])
+	require.Equal(t, []string{
+		"round-4-0", "round-4-1", "round-4-2", "round-5-0", "round-5-1", "round-5-2",
+	}, groups[1].Events)
+}
+
+func TestGroups_RingsWithDifferentAccountsAreSeparate(t *testing.T) {
+	clearEventTables(t)
+
+	putRound(t, 1, 0)
+	putRound(t, 2, 10)
+
+	for round := range 2 {
+		for hop, link := range [][2]string{{"a", "b"}, {"b", "c"}, {"c", "d"}, {"d", "a"}} {
+			putRingTransfer(t, fmt.Sprintf("wide-%d-%d", round, hop), 20+round*10+hop, link)
+		}
+	}
+
+	var members [][]string
+	for _, group := range storedGroups(t) {
+		members = append(members, group.Members)
+	}
+
+	require.ElementsMatch(t, [][]string{
+		{"acc-a", "acc-b", "acc-c"},
+		{"acc-a", "acc-b", "acc-c", "acc-d"},
+	}, members)
+}
+
+func TestGroups_RingKeepsRoundsAfterLateTransfer(t *testing.T) {
+	clearEventTables(t)
+
+	putRound(t, 1, 0)
+	putRound(t, 2, 10)
+
+	opened := onlyGroup(t)
+
+	putRingTransfer(t, "late", 1, [2]string{"c", "a"})
+	require.Equal(t, opened, onlyGroup(t))
+
+	putRound(t, 3, 20)
+	require.Subset(t, onlyGroup(t).Events, opened.Events)
+	require.Len(t, onlyGroup(t).Events, 9)
+}
+
+func ringRisk(score, speed, rounds int) storedRisk {
+	return storedRisk{
+		Score: score,
+		Level: "high",
+		Parts: map[string]int{"scheme": 65, "speed": speed, "rounds": rounds, "accounts": 0, "preserved": 15},
+	}
+}
+
+func requireRingFeatures(t *testing.T, rounds, preservedPercent int) {
+	t.Helper()
+
+	var features []byte
+	require.NoError(t, testPool.QueryRow(t.Context(), "SELECT features FROM groups WHERE scheme = 'ring'").Scan(&features))
+	require.JSONEq(t, fmt.Sprintf(`{"ring":{"rounds_count":%d,"preserved_percent":%d}}`, rounds, preservedPercent), string(features))
+}
+
+func putRound(t *testing.T, number, minute int) {
+	t.Helper()
+
+	for hop, link := range [][2]string{{"a", "b"}, {"b", "c"}, {"c", "a"}} {
+		putRingTransfer(t, fmt.Sprintf("round-%d-%d", number, hop), minute+hop, link)
+	}
+}
+
+func putRingTransfer(t *testing.T, eventID string, minute int, link [2]string) {
+	t.Helper()
+
+	transfer := handler.TransferPayload{
+		OccurredAt:    eventTime.Add(time.Duration(minute) * time.Minute),
+		FromAccountID: "acc-" + link[0],
+		FromClientID:  "cli-" + link[0],
+		ToAccountID:   "acc-" + link[1],
+		ToClientID:    "cli-" + link[1],
+		Amount:        10000,
+	}
+
+	require.Equal(t, http.StatusCreated, putEvent(t, transfersPath+eventID, transfer))
+}
