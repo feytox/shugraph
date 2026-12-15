@@ -42,18 +42,18 @@ gRPC доступен на `otel-collector.monitoring.svc.cluster.local:4317`.
 Примеры запросов в Grafana Explore:
 
 - **Логи `prod` (VictoriaLogs, LogsQL)**:
-  - все ошибки сервисов: `k8s.namespace.name:="prod" AND _msg:* AND level:="ERROR"`
+  - ошибки сервисов: `k8s.namespace.name:="prod" AND severity_text:="ERROR"`
   - логи `graph-api`: `service.name:="graph-api"`
 - **Метрики подов и лимитов (VictoriaMetrics, MetricsQL / PromQL)**:
   - рабочая память контейнеров `prod`: `container_memory_working_set_bytes{k8s_namespace_name="prod"}`
   - лимит памяти контейнеров `prod`: `k8s_container_memory_limit_bytes{k8s_namespace_name="prod"}`
-  - доля памяти от лимита: `container_memory_working_set_bytes{k8s_namespace_name="prod"} / k8s_container_memory_limit_bytes{k8s_namespace_name="prod"}`
+  - доля памяти от лимита: `container_memory_working_set_bytes{k8s_namespace_name="prod"} / on(k8s_namespace_name, k8s_pod_name, k8s_container_name) k8s_container_memory_limit_bytes{k8s_namespace_name="prod"}`
   - CPU контейнеров `prod`: `container_cpu_usage{k8s_namespace_name="prod"}`
-  - лимит CPU контейнеров `prod`: `k8s_container_cpu_limit{k8s_namespace_name="prod"}`
+  - доля CPU от лимита: `container_cpu_usage{k8s_namespace_name="prod"} / on(k8s_namespace_name, k8s_pod_name, k8s_container_name) k8s_container_cpu_limit{k8s_namespace_name="prod"}`
 - **Метрики узла**:
-  - загрузка CPU узла: `system_cpu_utilization`
-  - память узла: `system_memory_usage`
-  - диск узла: `system_filesystem_usage`
+  - CPU узла: `k8s_node_cpu_usage` и `system_cpu_time_seconds_total`
+  - память узла: `system_memory_usage_bytes` и `k8s_node_memory_working_set_bytes`
+  - диск узла: `system_filesystem_usage_bytes` и `k8s_node_filesystem_usage_bytes`
 
 ## Локальный запуск
 
