@@ -12,19 +12,38 @@ import (
 	"github.com/google/uuid"
 )
 
+const addRingRound = `-- name: AddRingRound :exec
+INSERT INTO ring_round_transfers (group_id, event_id, round_number, position)
+SELECT $1::uuid,
+       round_event.event_id,
+       (SELECT COALESCE(max(rt.round_number), 0) + 1 FROM ring_round_transfers rt WHERE rt.group_id = $1::uuid),
+       round_event.position
+FROM unnest($2::text[]) WITH ORDINALITY AS round_event (event_id, position)
+`
+
+type AddRingRoundParams struct {
+	GroupID  uuid.UUID `db:"group_id"`
+	EventIds []string  `db:"event_ids"`
+}
+
+func (q *Queries) AddRingRound(ctx context.Context, arg AddRingRoundParams) error {
+	_, err := q.db.Exec(ctx, addRingRound, arg.GroupID, arg.EventIds)
+	return err
+}
+
 const listOpenRingGroupTransfers = `-- name: ListOpenRingGroupTransfers :many
 SELECT g.id AS group_id,
        ARRAY(SELECT m.account_id FROM group_members m WHERE m.group_id = g.id)::text[] AS account_ids,
-       e.event_id, e.occurred_at, t.from_account_id, t.to_account_id, t.amount
+       rt.round_number, e.event_id, e.occurred_at, t.from_account_id, t.to_account_id, t.amount
 FROM groups g
 JOIN group_members sender ON sender.group_id = g.id AND sender.account_id = $1
 JOIN group_members receiver ON receiver.group_id = g.id AND receiver.account_id = $2
-JOIN group_events ge ON ge.group_id = g.id
-JOIN events e ON e.event_id = ge.event_id
-JOIN transfers t ON t.event_id = ge.event_id
+JOIN ring_round_transfers rt ON rt.group_id = g.id
+JOIN events e ON e.event_id = rt.event_id
+JOIN transfers t ON t.event_id = rt.event_id
 WHERE g.scheme = 'ring'
   AND NOT g.is_frozen
-ORDER BY g.id
+ORDER BY g.id, rt.round_number, rt.position
 `
 
 type ListOpenRingGroupTransfersParams struct {
@@ -35,6 +54,7 @@ type ListOpenRingGroupTransfersParams struct {
 type ListOpenRingGroupTransfersRow struct {
 	GroupID       uuid.UUID `db:"group_id"`
 	AccountIds    []string  `db:"account_ids"`
+	RoundNumber   int32     `db:"round_number"`
 	EventID       string    `db:"event_id"`
 	OccurredAt    time.Time `db:"occurred_at"`
 	FromAccountID string    `db:"from_account_id"`
@@ -54,6 +74,7 @@ func (q *Queries) ListOpenRingGroupTransfers(ctx context.Context, arg ListOpenRi
 		if err := rows.Scan(
 			&i.GroupID,
 			&i.AccountIds,
+			&i.RoundNumber,
 			&i.EventID,
 			&i.OccurredAt,
 			&i.FromAccountID,

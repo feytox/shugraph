@@ -68,15 +68,20 @@ func (a addressDetector) assembleAddress(ctx context.Context, addressID string, 
 		return err
 	}
 
-	return groupAssembly{
+	groupID, found, err := a.addresses.FindOpenGroup(ctx, addressID)
+	if err != nil {
+		return err
+	}
+
+	_, err = groupAssembly{
 		scheme:   domain.GroupSchemeAddress,
 		eventAt:  eventAt,
 		evidence: evidence,
-		findOpen: func(ctx context.Context) (uuid.UUID, bool, error) {
-			return a.addresses.FindOpenGroup(ctx, addressID)
-		},
-		score: a.score,
+		open:     openGroup{id: groupID, found: found},
+		score:    a.score,
 	}.save(ctx, a.groups)
+
+	return err
 }
 
 func (a addressDetector) detectEvidence(

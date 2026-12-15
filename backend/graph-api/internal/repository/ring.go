@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
@@ -28,7 +29,10 @@ func (p *PgRingRepository) ListOpenGroups(ctx context.Context, link domain.Trans
 		return nil, fmt.Errorf("list open ring groups: %w", err)
 	}
 
-	var rings []domain.OpenRing
+	var (
+		rings     []domain.OpenRing
+		lastRound int32
+	)
 
 	for _, row := range rows {
 		if len(rings) == 0 || rings[len(rings)-1].GroupID != row.GroupID {
@@ -37,7 +41,13 @@ func (p *PgRingRepository) ListOpenGroups(ctx context.Context, link domain.Trans
 		}
 
 		ring := &rings[len(rings)-1]
-		ring.Transfers = append(ring.Transfers, domain.RingTransfer{
+		if len(ring.Rounds) == 0 || lastRound != row.RoundNumber {
+			ring.Rounds = append(ring.Rounds, nil)
+			lastRound = row.RoundNumber
+		}
+
+		round := &ring.Rounds[len(ring.Rounds)-1]
+		*round = append(*round, domain.RingTransfer{
 			TransferLink: domain.TransferLink{
 				EventID:       row.EventID,
 				FromAccountID: row.FromAccountID,
@@ -49,6 +59,17 @@ func (p *PgRingRepository) ListOpenGroups(ctx context.Context, link domain.Trans
 	}
 
 	return rings, nil
+}
+
+func (p *PgRingRepository) AddRounds(ctx context.Context, groupID uuid.UUID, rounds []domain.RingRound) error {
+	for _, round := range rounds {
+		err := p.queries.AddRingRound(ctx, db.AddRingRoundParams{GroupID: groupID, EventIds: round.EventIDs()})
+		if err != nil {
+			return fmt.Errorf("add ring round: %w", err)
+		}
+	}
+
+	return nil
 }
 
 func (p *PgRingRepository) ListTransfersAround(

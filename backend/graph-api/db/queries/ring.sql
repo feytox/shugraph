@@ -1,16 +1,24 @@
 -- name: ListOpenRingGroupTransfers :many
 SELECT g.id AS group_id,
        ARRAY(SELECT m.account_id FROM group_members m WHERE m.group_id = g.id)::text[] AS account_ids,
-       e.event_id, e.occurred_at, t.from_account_id, t.to_account_id, t.amount
+       rt.round_number, e.event_id, e.occurred_at, t.from_account_id, t.to_account_id, t.amount
 FROM groups g
 JOIN group_members sender ON sender.group_id = g.id AND sender.account_id = sqlc.arg(from_account_id)
 JOIN group_members receiver ON receiver.group_id = g.id AND receiver.account_id = sqlc.arg(to_account_id)
-JOIN group_events ge ON ge.group_id = g.id
-JOIN events e ON e.event_id = ge.event_id
-JOIN transfers t ON t.event_id = ge.event_id
+JOIN ring_round_transfers rt ON rt.group_id = g.id
+JOIN events e ON e.event_id = rt.event_id
+JOIN transfers t ON t.event_id = rt.event_id
 WHERE g.scheme = 'ring'
   AND NOT g.is_frozen
-ORDER BY g.id;
+ORDER BY g.id, rt.round_number, rt.position;
+
+-- name: AddRingRound :exec
+INSERT INTO ring_round_transfers (group_id, event_id, round_number, position)
+SELECT sqlc.arg(group_id)::uuid,
+       round_event.event_id,
+       (SELECT COALESCE(max(rt.round_number), 0) + 1 FROM ring_round_transfers rt WHERE rt.group_id = sqlc.arg(group_id)::uuid),
+       round_event.position
+FROM unnest(sqlc.arg(event_ids)::text[]) WITH ORDINALITY AS round_event (event_id, position);
 
 -- name: ListRingTransfersAround :many
 WITH RECURSIVE available AS NOT MATERIALIZED (

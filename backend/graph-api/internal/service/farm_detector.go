@@ -77,15 +77,20 @@ func (a farmDetector) assembleFarm(ctx context.Context, deviceID string, eventAt
 		return err
 	}
 
-	return groupAssembly{
+	groupID, found, err := a.farms.FindOpenGroup(ctx, deviceID)
+	if err != nil {
+		return err
+	}
+
+	_, err = groupAssembly{
 		scheme:   domain.GroupSchemeFarm,
 		eventAt:  eventAt,
 		evidence: a.rules.FarmEvidence(farm, transfers),
-		findOpen: func(ctx context.Context) (uuid.UUID, bool, error) {
-			return a.farms.FindOpenGroup(ctx, deviceID)
-		},
-		score: a.score,
+		open:     openGroup{id: groupID, found: found},
+		score:    a.score,
 	}.save(ctx, a.groups)
+
+	return err
 }
 
 func (a farmDetector) score(

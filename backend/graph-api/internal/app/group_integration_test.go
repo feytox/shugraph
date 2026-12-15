@@ -175,19 +175,33 @@ func TestGroups_FarmGrowsUntilFrozen(t *testing.T) {
 	require.Equal(t, farmRisk(75, "high", 20, 5, 0), onlyGroup(t).Risk)
 }
 
-func TestGroups_FarmFreezesOnlyFarmGroups(t *testing.T) {
+func TestGroups_LoginFreezesOnlyStaleGroups(t *testing.T) {
 	clearEventTables(t)
+
+	putLogins(t, "dev-farm", 0, "a", "b", "c")
+	putRound(t, 1, 5)
+	putRound(t, 2, 10)
 	insertTestGroup(t, testGroupID, domain.GroupSchemeFarm)
-	insertTestGroup(t, testRingGroupID, domain.GroupSchemeChain)
+	insertTestGroup(t, testRingGroupID, domain.GroupSchemeRing)
 
-	putLogins(t, "dev-other", 0, "x")
+	putLogins(t, "dev-other", 20, "x")
 
-	frozen := make(map[string]bool)
-	for _, group := range storedGroups(t) {
-		frozen[group.Scheme] = group.IsFrozen
+	type groupAge struct {
+		scheme  string
+		isStale bool
 	}
 
-	require.Equal(t, map[string]bool{"farm": true, "chain": false}, frozen)
+	frozen := make(map[groupAge]bool)
+	for _, group := range storedGroups(t) {
+		frozen[groupAge{scheme: group.Scheme, isStale: group.LastEventAt.Before(eventTime)}] = group.IsFrozen
+	}
+
+	require.Equal(t, map[groupAge]bool{
+		{scheme: "farm", isStale: true}:  true,
+		{scheme: "ring", isStale: true}:  true,
+		{scheme: "farm", isStale: false}: false,
+		{scheme: "ring", isStale: false}: false,
+	}, frozen)
 }
 
 func TestGroups_FarmRiskGrowsWhenCollectorAppears(t *testing.T) {

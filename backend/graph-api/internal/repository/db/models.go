@@ -75,6 +75,13 @@ type Note struct {
 	CreatedAt time.Time `db:"created_at"`
 }
 
+type RingRoundTransfer struct {
+	GroupID     uuid.UUID `db:"group_id"`
+	EventID     string    `db:"event_id"`
+	RoundNumber int32     `db:"round_number"`
+	Position    int32     `db:"position"`
+}
+
 type Transfer struct {
 	EventID       string `db:"event_id"`
 	FromAccountID string `db:"from_account_id"`

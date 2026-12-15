@@ -12,6 +12,7 @@ import (
 
 type ringRepository interface {
 	ListOpenGroups(ctx context.Context, link domain.TransferLink) ([]domain.OpenRing, error)
+	AddRounds(ctx context.Context, groupID uuid.UUID, rounds []domain.RingRound) error
 	ListTransfersAround(
 		ctx context.Context,
 		link domain.TransferLink,
@@ -47,8 +48,8 @@ func (a ringDetector) AfterTransfer(ctx context.Context, event domain.TransferEv
 		return err
 	}
 
-	accountSets := a.rules.Ring.AccountSets(transfers, link)
-	if len(accountSets) == 0 {
+	candidates := a.rules.Ring.Candidates(transfers, link)
+	if len(candidates) == 0 {
 		return nil
 	}
 
@@ -57,29 +58,28 @@ func (a ringDetector) AfterTransfer(ctx context.Context, event domain.TransferEv
 		return err
 	}
 
-	byLink := domain.NewRingTransferIndex(transfers)
-
-	for _, accountIDs := range accountSets {
-		openRing, found := domain.FindOpenRing(openRings, accountIDs)
-
-		ring, ok := a.rules.DetectRing(accountIDs, byLink.Among(accountIDs), openRing.Transfers, event.EventID)
-		if !ok {
-			continue
-		}
-
-		assembly := groupAssembly{
-			scheme:   domain.GroupSchemeRing,
-			eventAt:  event.OccurredAt,
-			evidence: ring.Evidence(),
-			findOpen: func(context.Context) (uuid.UUID, bool, error) { return openRing.GroupID, found, nil },
-			score:    a.scoreRing(ring.Facts()),
-		}
-		if err := assembly.save(ctx, a.groups); err != nil {
-			return fmt.Errorf("assemble ring of accounts %v: %w", accountIDs, err)
+	for _, ring := range a.rules.DetectRings(candidates, openRings, event.EventID, event.OccurredAt) {
+		if err := a.saveRing(ctx, ring, event.OccurredAt); err != nil {
+			return fmt.Errorf("assemble ring of accounts %v: %w", ring.AccountIDs, err)
 		}
 	}
 
 	return nil
+}
+
+func (a ringDetector) saveRing(ctx context.Context, ring domain.Ring, eventAt time.Time) error {
+	groupID, err := groupAssembly{
+		scheme:   domain.GroupSchemeRing,
+		eventAt:  eventAt,
+		evidence: ring.Evidence(),
+		open:     openGroup{id: ring.OpenGroupID, found: ring.HasOpenGroup},
+		score:    a.scoreRing(ring.Facts()),
+	}.save(ctx, a.groups)
+	if err != nil {
+		return err
+	}
+
+	return a.rings.AddRounds(ctx, groupID, ring.NewRounds)
 }
 
 func (a ringDetector) prepare(ctx context.Context, eventAt time.Time) error {

@@ -21,11 +21,16 @@ type groupAssemblyRepository interface {
 
 type groupScore func(ctx context.Context, groupID uuid.UUID, stats domain.GroupStats) (domain.Risk, domain.SchemeFeatures, error)
 
+type openGroup struct {
+	id    uuid.UUID
+	found bool
+}
+
 type groupAssembly struct {
 	scheme   domain.GroupScheme
 	eventAt  time.Time
 	evidence domain.GroupEvidence
-	findOpen func(ctx context.Context) (id uuid.UUID, found bool, err error)
+	open     openGroup
 	score    groupScore
 }
 
@@ -42,33 +47,32 @@ func lockAndFreezeStale(
 	return groups.FreezeStale(ctx, scheme, staleBefore)
 }
 
-func (a groupAssembly) save(ctx context.Context, groups groupAssemblyRepository) error {
+func (a groupAssembly) save(ctx context.Context, groups groupAssemblyRepository) (uuid.UUID, error) {
 	groupID, err := a.ensureGroup(ctx, groups)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 
 	if err := groups.AddEvidence(ctx, groupID, a.evidence); err != nil {
-		return err
+		return uuid.Nil, err
 	}
 
 	stats, err := groups.RefreshStats(ctx, groupID)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 
 	risk, features, err := a.score(ctx, groupID, stats)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 
-	return groups.UpdateRiskAndFeatures(ctx, groupID, risk, features)
+	return groupID, groups.UpdateRiskAndFeatures(ctx, groupID, risk, features)
 }
 
 func (a groupAssembly) ensureGroup(ctx context.Context, groups groupAssemblyRepository) (uuid.UUID, error) {
-	id, found, err := a.findOpen(ctx)
-	if err != nil || found {
-		return id, err
+	if a.open.found {
+		return a.open.id, nil
 	}
 
 	group := domain.Group{
