@@ -22,4 +22,5 @@ export type GroupListResponse = components['schemas']['GroupListOutputBody'];
 export type GroupSolutionInput = components['schemas']['GroupSolutionInputBody'];
 export type GroupSolutionResponse = components['schemas']['GroupSolutionOutputBody'];
 export type GroupGraph = components['schemas']['GroupGraph'];
+export type CurrentUser = components['schemas']['UserOutputBody'];
 export type GraphNode = components['schemas']['GraphNode'];

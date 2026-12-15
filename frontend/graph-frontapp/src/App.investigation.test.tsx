@@ -5,6 +5,7 @@ import { apiClient, type ErrorModel, type Group, type GroupItem } from '@/api/cl
 import { createGroupsDemo } from '@/mocks/groupsDemo';
 import { mockGroups } from '@/mocks/groupGraphs';
 import { groupsPage } from '@/mocks/groupsPage';
+import { currentUser } from '@/mocks/currentUser';
 import { server } from '@/mocks/server';
 import { advance, renderScreen, waitForScreen } from '@/test/renderScreen';
 
@@ -265,6 +266,7 @@ it.each([
     fireEvent.change(comment, { target: { value: `  ${decisionComment}  ` } });
     fireEvent.click(actionButton);
     expect(await card().findByText(label)).toBeVisible();
+    expect(await card().findByText(currentUser.name)).toBeVisible();
     expect(requests).toEqual([
       {
         path: `${farmDetailPath}/solution`,

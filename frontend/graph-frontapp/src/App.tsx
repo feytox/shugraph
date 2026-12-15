@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core';
+import { AppHeader } from '@/features/app-header/AppHeader';
 import { GroupCard } from '@/features/group-card/GroupCard';
 import { GroupNotFound, useGroupDetails } from '@/features/group-card/useGroupDetails';
 import { GroupDecision } from '@/features/group-decision/GroupDecision';
@@ -82,8 +83,11 @@ function SelectedGroup({ groupId }: { groupId: string }) {
 
 export function App() {
   return (
-    <MantineProvider theme={theme}>
-      <AnalystScreen />
+    <MantineProvider theme={theme} env={import.meta.env.MODE === 'test' ? 'test' : undefined}>
+      <div className={classes.page}>
+        <AppHeader />
+        <AnalystScreen />
+      </div>
     </MantineProvider>
   );
 }
