@@ -28,6 +28,10 @@ on:
         description: Обновить cert-manager (stage)
         type: boolean
         default: false
+      update-monitoring:
+        description: Обновить мониторинг (stage)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -293,6 +297,16 @@ jobs:
             kubectl apply --server-side -f -
 
           helmfile -f infra/k3s/authelia/helmfile.yaml.gotmpl sync
+
+      - name: Install monitoring
+        if: inputs.environment == 'prod' || inputs.update-monitoring
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+        run: |
+          kubectl create namespace monitoring --dry-run=client -o yaml |
+            kubectl apply --server-side -f -
+
+          helmfile -f infra/k3s/monitoring/helmfile.yaml.gotmpl sync
 
       - name: Deploy
         working-directory: infra/deploy

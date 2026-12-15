@@ -1,0 +1,76 @@
+# Мониторинг
+
+Стек мониторинга живет в отдельном namespace `monitoring`, не зависит от `prod` и `stage` и запускается с `priorityClassName: prod`. Конфигурация и Helmfile: [infra/k3s/monitoring/](../../k3s/monitoring/helmfile.yaml.gotmpl).
+
+## Компоненты
+
+- **VictoriaMetrics** (`victoriametrics.monitoring.svc.cluster.local:8428`) - хранение метрик, ретеншн 14 дней, PVC 2 GiB.
+- **VictoriaLogs** (`victorialogs.monitoring.svc.cluster.local:9428`) - хранение логов, ретеншн 7 дней, PVC 2 GiB.
+- **OpenTelemetry Collector** (`otel-collector.monitoring.svc.cluster.local`, DaemonSet):
+  - читает логи подов `prod` (`/var/log/pods/prod_*/*/*.log`), парсит CRI и JSON-поля сервисов (`timestamp`, `level`, `message`, `service.name`, `request_id` и др.), добавляет k8s-метаданные и отправляет в VictoriaLogs;
+  - принимает OTLP от сервисов по gRPC (`4317`) и HTTP (`4318`) и отправляет метрики в VictoriaMetrics;
+  - собирает метрики узла (`host_metrics`), подов/контейнеров (`kubelet_stats`) и лимитов/состояния объектов кластера (`k8s_cluster`).
+- **Grafana** (`https://grafana.shugraph.feytox.ru`) - преднастроенные datasource VictoriaMetrics и VictoriaLogs (плагин `victoriametrics-logs-datasource`). Дашборды и алерты хранятся в git (см. values в `infra/k3s/monitoring/values/grafana.yaml`).
+
+## Доступ в Grafana
+
+Вход работает через Authelia (`auth.proxy` с заголовками `Remote-User` и `Remote-Name`). Доступ открыт пользователям из группы `monitoring` (см. [authelia.md](authelia.md)).
+
+Если Authelia недоступна, интерфейс Grafana можно открыть через `kubectl port-forward` на сервис `grafana` в namespace `monitoring` (сбор метрик и логов от Authelia не зависит).
+
+## Деплой
+
+Workflow `deploy` синхронизирует `infra/k3s/monitoring/helmfile.yaml.gotmpl` при каждом деплое на `prod`. Чтобы обновить мониторинг с ветки PR без выкладки на `prod`, передай флаг `update-monitoring`:
+
+```bash
+gh workflow run deploy.yml --ref <ветка> -f environment=stage -f update-monitoring=true
+```
+
+## Подключение сервисов (OTLP)
+
+Внутри кластера сервисы отправляют метрики по OTLP/HTTP на:
+
+```text
+OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.monitoring.svc.cluster.local:4318
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+```
+
+gRPC доступен на `otel-collector.monitoring.svc.cluster.local:4317`.
+
+## Основные метрики и логи
+
+Примеры запросов в Grafana Explore:
+
+- **Логи `prod` (VictoriaLogs, LogsQL)**:
+  - все ошибки сервисов: `k8s.namespace.name:="prod" AND _msg:* AND level:="ERROR"`
+  - логи `graph-api`: `service.name:="graph-api"`
+- **Метрики подов и лимитов (VictoriaMetrics, MetricsQL / PromQL)**:
+  - рабочая память контейнеров `prod`: `container_memory_working_set_bytes{k8s_namespace_name="prod"}`
+  - лимит памяти контейнеров `prod`: `k8s_container_memory_limit_bytes{k8s_namespace_name="prod"}`
+  - доля памяти от лимита: `container_memory_working_set_bytes{k8s_namespace_name="prod"} / k8s_container_memory_limit_bytes{k8s_namespace_name="prod"}`
+  - CPU контейнеров `prod`: `container_cpu_usage{k8s_namespace_name="prod"}`
+  - лимит CPU контейнеров `prod`: `k8s_container_cpu_limit{k8s_namespace_name="prod"}`
+- **Метрики узла**:
+  - загрузка CPU узла: `system_cpu_utilization`
+  - память узла: `system_memory_usage`
+  - диск узла: `system_filesystem_usage`
+
+## Локальный запуск
+
+Для локальной проверки отправки OTLP-метрик и логов (например, при разработке сервисов) есть опциональный файл [compose.monitoring.yaml](../../../compose.monitoring.yaml):
+
+```bash
+docker compose -f compose.yaml -f compose.monitoring.yaml up -d
+```
+
+Или отдельно без основных сервисов:
+
+```bash
+docker compose -f compose.monitoring.yaml up -d
+```
+
+Локальные адреса:
+- Grafana (без логина): `http://127.0.0.1:3001`
+- OTel Collector OTLP HTTP / gRPC: `http://127.0.0.1:4318` / `127.0.0.1:4317`
+- VictoriaMetrics: `http://127.0.0.1:8428`
+- VictoriaLogs: `http://127.0.0.1:9428`
