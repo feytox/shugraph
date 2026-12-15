@@ -61,10 +61,10 @@ func TestGroupRules_DetectAddress(t *testing.T) {
 		groups := rules.DetectAddress(logins, base.Add(90*time.Minute))
 		require.Len(t, groups, 1)
 		require.Len(t, groups[0].Logins, 5)
-		require.Equal(t, []string{"acc-1", "acc-1b", "acc-2", "acc-3", "acc-4"}, groups[0].AccountIDs())
+		require.Equal(t, []string{"acc-1", "acc-1b", "acc-2", "acc-3", "acc-4"}, AddressAccountIDs(groups))
 	})
 
-	t.Run("returns later candidate when earlier cluster has no collector", func(t *testing.T) {
+	t.Run("returns a candidate for each burst on the address", func(t *testing.T) {
 		logins := []AddressLogin{
 			{EventID: "n1", OccurredAt: base.Add(-5 * time.Hour), AccountID: "acc-n1", ClientID: "cli-n1", DeviceID: "dev-n1"},
 			{EventID: "n2", OccurredAt: base.Add(-5*time.Hour + time.Minute), AccountID: "acc-n2", ClientID: "cli-n2", DeviceID: "dev-n2"},
@@ -78,42 +78,107 @@ func TestGroupRules_DetectAddress(t *testing.T) {
 
 		groups := rules.DetectAddress(logins, base.Add(10*time.Minute))
 		require.Len(t, groups, 2)
-		require.Equal(t, []string{"acc-1", "acc-2", "acc-3", "acc-4"}, groups[1].AccountIDs())
+		require.Equal(t, []string{"acc-1", "acc-2", "acc-3", "acc-4"}, AddressAccountIDs(groups[1:]))
+	})
+	t.Run("ignores previous day login when counting burst", func(t *testing.T) {
+		logins := append(burstLogins(base, "1", "2", "3", "4"), addressLogin(base.Add(-22*time.Hour), "1"))
+
+		groups := rules.DetectAddress(logins, base.Add(30*time.Minute))
+		require.Len(t, groups, 1)
+		require.Equal(t, base, groups[0].Window.Start)
+		require.Len(t, groups[0].Logins, 4)
+	})
+
+	t.Run("skips candidates nested in an earlier one", func(t *testing.T) {
+		logins := burstLogins(base, "1", "2", "3", "4", "5", "6", "7")
+
+		groups := rules.DetectAddress(logins, base.Add(30*time.Minute))
+		require.Len(t, groups, 1)
+		require.Len(t, groups[0].Logins, 7)
 	})
 }
 
-func TestGroupRules_AddressEvidence(t *testing.T) {
-	base := time.Date(2026, 11, 19, 18, 0, 0, 0, time.UTC)
-	rules := testAddressRules()
-	group := AddressGroup{
-		Logins: []AddressLogin{
-			{EventID: "l1", OccurredAt: base, AccountID: "acc-1", ClientID: "cli-1", DeviceID: "dev-1"},
-			{EventID: "l2", OccurredAt: base, AccountID: "acc-2", ClientID: "cli-2", DeviceID: "dev-2"},
-			{EventID: "l3", OccurredAt: base, AccountID: "acc-3", ClientID: "cli-3", DeviceID: "dev-3"},
-			{EventID: "l4", OccurredAt: base, AccountID: "acc-4", ClientID: "cli-4", DeviceID: "dev-3"},
-		},
+func addressLogin(at time.Time, client string) AddressLogin {
+	return AddressLogin{
+		EventID:    "login-" + client + at.Format("-02T15:04"),
+		OccurredAt: at,
+		AccountID:  "acc-" + client,
+		ClientID:   "cli-" + client,
+		DeviceID:   "dev-" + client,
+	}
+}
+
+func burstLogins(start time.Time, clients ...string) []AddressLogin {
+	logins := make([]AddressLogin, 0, len(clients))
+	for minute, client := range clients {
+		logins = append(logins, addressLogin(start.Add(time.Duration(minute)*time.Minute), client))
 	}
 
-	t.Run("requires collector with at least two senders", func(t *testing.T) {
-		transfers := []AddressTransfer{
-			{EventID: "t1", FromAccountID: "acc-1", ToAccountID: "acc-shop"},
-			{EventID: "t2", FromAccountID: "acc-2", ToAccountID: "acc-other"},
-		}
+	return logins
+}
 
-		_, ok := rules.AddressEvidence(group, transfers)
+func addressTransfer(at time.Time, client, toAccountID string) AddressTransfer {
+	return AddressTransfer{
+		TransferLink: TransferLink{EventID: "transfer-" + client, FromAccountID: "acc-" + client, ToAccountID: toAccountID},
+		OccurredAt:   at,
+	}
+}
+
+func TestGroupRules_BestAddressEvidence(t *testing.T) {
+	base := time.Date(2026, 11, 19, 18, 0, 0, 0, time.UTC)
+	paidAt := base.Add(70 * time.Minute)
+	rules := testAddressRules()
+	crowd := burstLogins(base, "1", "2", "3", "4")
+
+	t.Run("requires collector with at least two senders", func(t *testing.T) {
+		_, ok := rules.BestAddressEvidence(rules.DetectAddress(crowd, paidAt), []AddressTransfer{
+			addressTransfer(paidAt, "1", "acc-shop"),
+			addressTransfer(paidAt, "2", "acc-other"),
+		}, nil)
+		require.False(t, ok)
+	})
+
+	t.Run("ignores transfers outside group window", func(t *testing.T) {
+		_, ok := rules.BestAddressEvidence(rules.DetectAddress(crowd, paidAt), []AddressTransfer{
+			addressTransfer(base.Add(-time.Minute), "1", "acc-collector"),
+			addressTransfer(paidAt, "2", "acc-collector"),
+		}, nil)
 		require.False(t, ok)
 	})
 
 	t.Run("includes member logins and collector transfers", func(t *testing.T) {
-		transfers := []AddressTransfer{
-			{EventID: "t1", FromAccountID: "acc-1", ToAccountID: "acc-collector"},
-			{EventID: "t2", FromAccountID: "acc-2", ToAccountID: "acc-collector"},
-			{EventID: "t-noise", FromAccountID: "acc-3", ToAccountID: "acc-shop"},
-		}
-
-		evidence, ok := rules.AddressEvidence(group, transfers)
+		evidence, ok := rules.BestAddressEvidence(rules.DetectAddress(crowd, paidAt), []AddressTransfer{
+			addressTransfer(paidAt, "1", "acc-collector"),
+			addressTransfer(paidAt, "2", "acc-collector"),
+			addressTransfer(paidAt, "3", "acc-shop"),
+		}, nil)
 		require.True(t, ok)
-		require.Equal(t, []string{"l1", "l2", "l3", "l4", "t1", "t2"}, evidence.EventIDs)
+		require.Equal(t, []string{
+			"login-1-19T18:00", "login-2-19T18:01", "login-3-19T18:02", "login-4-19T18:03", "transfer-1", "transfer-2",
+		}, evidence.EventIDs)
 		require.Equal(t, []string{"acc-1", "acc-2", "acc-3", "acc-4", "acc-collector"}, evidence.AccountIDs)
+	})
+
+	t.Run("prefers candidate with more senders", func(t *testing.T) {
+		logins := append(burstLogins(base, "noise", "1", "2", "3"), addressLogin(base.Add(61*time.Minute), "4"))
+
+		evidence, ok := rules.BestAddressEvidence(rules.DetectAddress(logins, paidAt), []AddressTransfer{
+			addressTransfer(paidAt, "1", "acc-collector"),
+			addressTransfer(paidAt, "2", "acc-collector"),
+			addressTransfer(paidAt, "3", "acc-collector"),
+			addressTransfer(paidAt, "4", "acc-collector"),
+		}, nil)
+		require.True(t, ok)
+		require.Equal(t, []string{"acc-1", "acc-2", "acc-3", "acc-4", "acc-collector"}, evidence.AccountIDs)
+	})
+
+	t.Run("rejects candidate that stretches open group beyond burst window", func(t *testing.T) {
+		openGroupLogins := burstLogins(base.Add(5*time.Hour), "5", "6", "7", "8")
+
+		_, ok := rules.BestAddressEvidence(rules.DetectAddress(crowd, paidAt), []AddressTransfer{
+			addressTransfer(paidAt, "1", "acc-collector"),
+			addressTransfer(paidAt, "2", "acc-collector"),
+		}, openGroupLogins)
+		require.False(t, ok)
 	})
 }

@@ -40,8 +40,19 @@ WHERE l.address_id = sqlc.arg(address_id)
         AND g.is_frozen
   );
 
+-- name: ListOpenAddressGroupLogins :many
+SELECT e.event_id, e.occurred_at, l.account_id, a.client_id, l.device_id
+FROM groups g
+JOIN group_events ge ON ge.group_id = g.id
+JOIN events e ON e.event_id = ge.event_id
+JOIN login_events l ON l.event_id = ge.event_id
+JOIN accounts a ON a.id = l.account_id
+WHERE g.scheme = 'address'
+  AND NOT g.is_frozen
+  AND l.address_id = sqlc.arg(address_id);
+
 -- name: ListAddressTransfers :many
-SELECT e.event_id, t.from_account_id, t.to_account_id
+SELECT e.event_id, e.occurred_at, t.from_account_id, t.to_account_id
 FROM transfers t
 JOIN events e ON e.event_id = t.event_id
 WHERE t.from_account_id = ANY (sqlc.arg(from_account_ids)::text[])

@@ -51,7 +51,7 @@ SELECT count(*)::int AS clients_count,
            JOIN login_events l2 ON l2.event_id = ge2.event_id
            WHERE ge2.group_id = $1
        ), 0)::int AS devices_count,
-       COALESCE(FLOOR(EXTRACT(EPOCH FROM (max(first_at) - min(first_at))) / 60), 0)::int AS burst_minutes
+       COALESCE(FLOOR(EXTRACT(EPOCH FROM (max(first_at) - min(first_at))))::bigint / 60, 0)::int AS burst_minutes
 FROM (
     SELECT min(e.occurred_at) AS first_at
     FROM group_events ge
@@ -134,7 +134,7 @@ func (q *Queries) ListAddressLogins(ctx context.Context, arg ListAddressLoginsPa
 }
 
 const listAddressTransfers = `-- name: ListAddressTransfers :many
-SELECT e.event_id, t.from_account_id, t.to_account_id
+SELECT e.event_id, e.occurred_at, t.from_account_id, t.to_account_id
 FROM transfers t
 JOIN events e ON e.event_id = t.event_id
 WHERE t.from_account_id = ANY ($1::text[])
@@ -156,9 +156,10 @@ type ListAddressTransfersParams struct {
 }
 
 type ListAddressTransfersRow struct {
-	EventID       string `db:"event_id"`
-	FromAccountID string `db:"from_account_id"`
-	ToAccountID   string `db:"to_account_id"`
+	EventID       string    `db:"event_id"`
+	OccurredAt    time.Time `db:"occurred_at"`
+	FromAccountID string    `db:"from_account_id"`
+	ToAccountID   string    `db:"to_account_id"`
 }
 
 func (q *Queries) ListAddressTransfers(ctx context.Context, arg ListAddressTransfersParams) ([]ListAddressTransfersRow, error) {
@@ -170,7 +171,58 @@ func (q *Queries) ListAddressTransfers(ctx context.Context, arg ListAddressTrans
 	items := []ListAddressTransfersRow{}
 	for rows.Next() {
 		var i ListAddressTransfersRow
-		if err := rows.Scan(&i.EventID, &i.FromAccountID, &i.ToAccountID); err != nil {
+		if err := rows.Scan(
+			&i.EventID,
+			&i.OccurredAt,
+			&i.FromAccountID,
+			&i.ToAccountID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenAddressGroupLogins = `-- name: ListOpenAddressGroupLogins :many
+SELECT e.event_id, e.occurred_at, l.account_id, a.client_id, l.device_id
+FROM groups g
+JOIN group_events ge ON ge.group_id = g.id
+JOIN events e ON e.event_id = ge.event_id
+JOIN login_events l ON l.event_id = ge.event_id
+JOIN accounts a ON a.id = l.account_id
+WHERE g.scheme = 'address'
+  AND NOT g.is_frozen
+  AND l.address_id = $1
+`
+
+type ListOpenAddressGroupLoginsRow struct {
+	EventID    string    `db:"event_id"`
+	OccurredAt time.Time `db:"occurred_at"`
+	AccountID  string    `db:"account_id"`
+	ClientID   string    `db:"client_id"`
+	DeviceID   string    `db:"device_id"`
+}
+
+func (q *Queries) ListOpenAddressGroupLogins(ctx context.Context, addressID string) ([]ListOpenAddressGroupLoginsRow, error) {
+	rows, err := q.db.Query(ctx, listOpenAddressGroupLogins, addressID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOpenAddressGroupLoginsRow{}
+	for rows.Next() {
+		var i ListOpenAddressGroupLoginsRow
+		if err := rows.Scan(
+			&i.EventID,
+			&i.OccurredAt,
+			&i.AccountID,
+			&i.ClientID,
+			&i.DeviceID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

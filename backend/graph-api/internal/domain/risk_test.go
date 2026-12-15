@@ -215,7 +215,7 @@ func TestRiskRules_ScoreAddress(t *testing.T) {
 		},
 		{
 			name:      "scenario farm_and_address",
-			span:      45 * time.Minute,
+			span:      40 * time.Minute,
 			facts:     AddressFacts{ClientsCount: 4, DevicesCount: 2, BurstMinutes: 10},
 			wantScore: 60,
 			wantLevel: RiskLevelMedium,
@@ -223,11 +223,11 @@ func TestRiskRules_ScoreAddress(t *testing.T) {
 		},
 		{
 			name:      "high scale and slow burst",
-			span:      5 * time.Minute,
+			span:      35 * time.Minute,
 			facts:     AddressFacts{ClientsCount: 7, DevicesCount: 5, BurstMinutes: 35},
-			wantScore: 85,
+			wantScore: 75,
 			wantLevel: RiskLevelHigh,
-			wantParts: `{"scheme": 40, "speed": 20, "clients": 15, "devices": 10, "burst": 0}`,
+			wantParts: `{"scheme": 40, "speed": 10, "clients": 15, "devices": 10, "burst": 0}`,
 		},
 	}
 

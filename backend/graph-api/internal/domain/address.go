@@ -22,77 +22,151 @@ type AddressLogin struct {
 	DeviceID   string
 }
 
-type AddressTransfer = TransferLink
+type AddressTransfer struct {
+	TransferLink
+	OccurredAt time.Time
+}
 
 type AddressGroup struct {
 	Window TimeWindow
 	Logins []AddressLogin
 }
 
-type clientFirstLogin struct {
-	ClientID string
-	FirstAt  time.Time
-}
-
 func (r GroupRules) DetectAddress(logins []AddressLogin, at time.Time) []AddressGroup {
-	firstLogins := earliestClientLogins(logins)
-	end := 0
+	sorted := sortedAddressLogins(logins)
+	covered := make(map[string]struct{})
+	coveredEnd, end := 0, 0
 
 	var groups []AddressGroup
 
-	for start, first := range firstLogins {
-		burstWindow := TimeWindow{Start: first.FirstAt, End: first.FirstAt.Add(r.Address.BurstWindow)}
+	for start, first := range sorted {
+		burstWindow := TimeWindow{Start: first.OccurredAt, End: first.OccurredAt.Add(r.Address.BurstWindow)}
 
-		for ; end < len(firstLogins) && burstWindow.Contains(firstLogins[end].FirstAt); end++ {
+		for ; end < len(sorted) && burstWindow.Contains(sorted[end].OccurredAt); end++ {
 		}
 
-		groupWindow := TimeWindow{Start: first.FirstAt, End: first.FirstAt.Add(r.Window)}
-		if !groupWindow.Contains(at) || end-start < r.Address.MinClients {
+		groupWindow := TimeWindow{Start: first.OccurredAt, End: first.OccurredAt.Add(r.Window)}
+		if !groupWindow.Contains(at) || !hasClientOutside(sorted[max(start, coveredEnd):end], covered) {
 			continue
 		}
 
-		matched := collectClientLogins(logins, firstLogins[start:end], groupWindow)
+		clients := uniqueClients(sorted[start:end])
+		if len(clients) < r.Address.MinClients {
+			continue
+		}
+
+		matched := collectClientLogins(sorted[start:], clients, groupWindow)
 		if uniqueDevicesCount(matched) < r.Address.MinDevices {
 			continue
 		}
 
-		groups = append(groups, AddressGroup{
-			Window: groupWindow,
-			Logins: matched,
-		})
+		groups = append(groups, AddressGroup{Window: groupWindow, Logins: matched})
+		covered, coveredEnd = clients, end
 	}
 
 	return groups
 }
 
-func (g AddressGroup) AccountIDs() []string {
-	return slices.Sorted(maps.Keys(g.members()))
+func AddressAccountIDs(groups []AddressGroup) []string {
+	accounts := make(accountSet)
+	for _, group := range groups {
+		maps.Copy(accounts, group.members())
+	}
+
+	return slices.Sorted(maps.Keys(accounts))
 }
 
-func (r GroupRules) AddressEvidence(group AddressGroup, transfers []AddressTransfer) (GroupEvidence, bool) {
-	members := group.members()
-	collectors := collectorAccounts(members, transfers, r.Address.MinCollectorSenders)
+func (r GroupRules) BestAddressEvidence(
+	candidates []AddressGroup,
+	transfers []AddressTransfer,
+	openGroupLogins []AddressLogin,
+) (GroupEvidence, bool) {
+	var (
+		best      AddressGroup
+		bestLinks collectorLinks
+	)
 
-	if len(collectors) == 0 {
-		return GroupEvidence{}, false
-	}
+	for _, candidate := range candidates {
+		if !r.Address.fitsOpenGroup(candidate, openGroupLogins) {
+			continue
+		}
 
-	events := make([]string, 0, len(group.Logins)+len(transfers))
-	for _, login := range group.Logins {
-		events = append(events, login.EventID)
-	}
+		links := r.Address.collectorLinks(candidate, transfers)
+		if len(links.collectors) == 0 {
+			continue
+		}
 
-	for _, transfer := range transfers {
-		if members.has(transfer.FromAccountID) && collectors.has(transfer.ToAccountID) {
-			events = append(events, transfer.EventID)
+		order := cmp.Or(
+			cmp.Compare(len(links.senders), len(bestLinks.senders)),
+			cmp.Compare(len(uniqueClients(candidate.Logins)), len(uniqueClients(best.Logins))),
+			candidate.Window.Start.Compare(best.Window.Start),
+		)
+		if order > 0 {
+			best, bestLinks = candidate, links
 		}
 	}
 
-	accounts := maps.Clone(members)
-	maps.Copy(accounts, collectors)
+	if len(bestLinks.collectors) == 0 {
+		return GroupEvidence{}, false
+	}
+
+	return best.evidence(bestLinks), true
+}
+
+func (r AddressRules) fitsOpenGroup(candidate AddressGroup, openGroupLogins []AddressLogin) bool {
+	if len(openGroupLogins) == 0 {
+		return true
+	}
+
+	firstLogins := slices.Collect(maps.Values(firstLoginByClient(slices.Concat(openGroupLogins, candidate.Logins))))
+	earliest := slices.MinFunc(firstLogins, time.Time.Compare)
+	latest := slices.MaxFunc(firstLogins, time.Time.Compare)
+
+	return latest.Sub(earliest) <= r.BurstWindow
+}
+
+type collectorLinks struct {
+	collectors accountSet
+	senders    accountSet
+	eventIDs   []string
+}
+
+func (r AddressRules) collectorLinks(group AddressGroup, transfers []AddressTransfer) collectorLinks {
+	members := group.members()
+
+	inWindow := make([]TransferLink, 0, len(transfers))
+	for _, transfer := range transfers {
+		if group.Window.Contains(transfer.OccurredAt) {
+			inWindow = append(inWindow, transfer.TransferLink)
+		}
+	}
+
+	links := collectorLinks{
+		collectors: collectorAccounts(members, inWindow, r.MinCollectorSenders),
+		senders:    make(accountSet),
+	}
+
+	for _, transfer := range inWindow {
+		if members.has(transfer.FromAccountID) && links.collectors.has(transfer.ToAccountID) {
+			links.senders[transfer.FromAccountID] = struct{}{}
+			links.eventIDs = append(links.eventIDs, transfer.EventID)
+		}
+	}
+
+	return links
+}
+
+func (g AddressGroup) evidence(links collectorLinks) GroupEvidence {
+	events := slices.Clone(links.eventIDs)
+	for _, login := range g.Logins {
+		events = append(events, login.EventID)
+	}
+
+	accounts := g.members()
+	maps.Copy(accounts, links.collectors)
 	slices.Sort(events)
 
-	return GroupEvidence{EventIDs: events, AccountIDs: slices.Sorted(maps.Keys(accounts))}, true
+	return GroupEvidence{EventIDs: events, AccountIDs: slices.Sorted(maps.Keys(accounts))}
 }
 
 func (g AddressGroup) members() accountSet {
@@ -104,43 +178,47 @@ func (g AddressGroup) members() accountSet {
 	return members
 }
 
-func earliestClientLogins(logins []AddressLogin) []clientFirstLogin {
-	earliest := make(map[string]time.Time)
+func sortedAddressLogins(logins []AddressLogin) []AddressLogin {
+	return slices.SortedFunc(slices.Values(logins), func(a, b AddressLogin) int {
+		return cmp.Or(a.OccurredAt.Compare(b.OccurredAt), cmp.Compare(a.EventID, b.EventID))
+	})
+}
+
+func firstLoginByClient(logins []AddressLogin) map[string]time.Time {
+	first := make(map[string]time.Time)
 	for _, login := range logins {
-		prev, ok := earliest[login.ClientID]
+		prev, ok := first[login.ClientID]
 		if !ok || login.OccurredAt.Before(prev) {
-			earliest[login.ClientID] = login.OccurredAt
+			first[login.ClientID] = login.OccurredAt
 		}
 	}
 
-	result := make([]clientFirstLogin, 0, len(earliest))
-	for clientID, firstAt := range earliest {
-		result = append(result, clientFirstLogin{ClientID: clientID, FirstAt: firstAt})
-	}
-
-	slices.SortFunc(result, func(a, b clientFirstLogin) int {
-		return cmp.Or(a.FirstAt.Compare(b.FirstAt), cmp.Compare(a.ClientID, b.ClientID))
-	})
-
-	return result
+	return first
 }
 
-func collectClientLogins(logins []AddressLogin, clients []clientFirstLogin, window TimeWindow) []AddressLogin {
-	allowed := make(map[string]struct{}, len(clients))
-	for _, client := range clients {
-		allowed[client.ClientID] = struct{}{}
+func uniqueClients(logins []AddressLogin) map[string]struct{} {
+	clients := make(map[string]struct{})
+	for _, login := range logins {
+		clients[login.ClientID] = struct{}{}
 	}
 
-	matched := make([]AddressLogin, 0, len(logins))
+	return clients
+}
+
+func hasClientOutside(logins []AddressLogin, clients map[string]struct{}) bool {
+	return slices.ContainsFunc(logins, func(login AddressLogin) bool {
+		_, ok := clients[login.ClientID]
+		return !ok
+	})
+}
+
+func collectClientLogins(logins []AddressLogin, clients map[string]struct{}, window TimeWindow) []AddressLogin {
+	matched := make([]AddressLogin, 0, len(clients))
 	for _, login := range logins {
-		if _, ok := allowed[login.ClientID]; ok && window.Contains(login.OccurredAt) {
+		if _, ok := clients[login.ClientID]; ok && window.Contains(login.OccurredAt) {
 			matched = append(matched, login)
 		}
 	}
-
-	slices.SortFunc(matched, func(a, b AddressLogin) int {
-		return cmp.Or(a.OccurredAt.Compare(b.OccurredAt), cmp.Compare(a.EventID, b.EventID))
-	})
 
 	return matched
 }

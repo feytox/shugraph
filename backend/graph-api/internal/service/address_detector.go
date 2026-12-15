@@ -14,6 +14,7 @@ type addressRepository interface {
 	FindOpenGroup(ctx context.Context, addressID string) (id uuid.UUID, found bool, err error)
 	ListRecentAccountAddresses(ctx context.Context, accountID string, window domain.TimeWindow) ([]string, error)
 	ListLogins(ctx context.Context, addressID string, window domain.TimeWindow) ([]domain.AddressLogin, error)
+	ListOpenGroupLogins(ctx context.Context, addressID string) ([]domain.AddressLogin, error)
 	ListTransfers(ctx context.Context, fromAccountIDs []string, window domain.TimeWindow) ([]domain.AddressTransfer, error)
 	GroupFacts(ctx context.Context, groupID uuid.UUID) (domain.AddressFacts, error)
 }
@@ -67,39 +68,9 @@ func (a addressDetector) prepare(ctx context.Context, eventAt time.Time) error {
 }
 
 func (a addressDetector) assembleAddress(ctx context.Context, addressID string, eventAt time.Time) error {
-	around := domain.TimeWindow{Start: eventAt.Add(-a.rules.Window), End: eventAt.Add(a.rules.Window)}
-
-	logins, err := a.addresses.ListLogins(ctx, addressID, around)
-	if err != nil {
+	evidence, found, err := a.detectEvidence(ctx, addressID, eventAt)
+	if err != nil || !found {
 		return err
-	}
-
-	candidates := a.rules.DetectAddress(logins, eventAt)
-	if len(candidates) == 0 {
-		return nil
-	}
-
-	var matched domain.GroupEvidence
-
-	found := false
-
-	for _, candidate := range candidates {
-		transfers, err := a.addresses.ListTransfers(ctx, candidate.AccountIDs(), candidate.Window)
-		if err != nil {
-			return err
-		}
-
-		evidence, ok := a.rules.AddressEvidence(candidate, transfers)
-		if ok {
-			matched = evidence
-			found = true
-
-			break
-		}
-	}
-
-	if !found {
-		return nil
 	}
 
 	groupID, err := a.ensureAddressGroup(ctx, addressID, eventAt)
@@ -107,7 +78,7 @@ func (a addressDetector) assembleAddress(ctx context.Context, addressID string, 
 		return err
 	}
 
-	if err := a.groups.AddEvidence(ctx, groupID, matched); err != nil {
+	if err := a.groups.AddEvidence(ctx, groupID, evidence); err != nil {
 		return err
 	}
 
@@ -131,6 +102,38 @@ func (a addressDetector) assembleAddress(ctx context.Context, addressID string, 
 	}
 
 	return a.groups.UpdateRiskAndFeatures(ctx, groupID, risk, features)
+}
+
+func (a addressDetector) detectEvidence(
+	ctx context.Context,
+	addressID string,
+	eventAt time.Time,
+) (evidence domain.GroupEvidence, found bool, err error) {
+	around := domain.TimeWindow{Start: eventAt.Add(-a.rules.Window), End: eventAt.Add(a.rules.Window)}
+
+	logins, err := a.addresses.ListLogins(ctx, addressID, around)
+	if err != nil {
+		return domain.GroupEvidence{}, false, err
+	}
+
+	candidates := a.rules.DetectAddress(logins, eventAt)
+	if len(candidates) == 0 {
+		return domain.GroupEvidence{}, false, nil
+	}
+
+	transfers, err := a.addresses.ListTransfers(ctx, domain.AddressAccountIDs(candidates), around)
+	if err != nil {
+		return domain.GroupEvidence{}, false, err
+	}
+
+	openGroupLogins, err := a.addresses.ListOpenGroupLogins(ctx, addressID)
+	if err != nil {
+		return domain.GroupEvidence{}, false, err
+	}
+
+	evidence, found = a.rules.BestAddressEvidence(candidates, transfers, openGroupLogins)
+
+	return evidence, found, nil
 }
 
 func (a addressDetector) ensureAddressGroup(ctx context.Context, addressID string, eventAt time.Time) (uuid.UUID, error) {

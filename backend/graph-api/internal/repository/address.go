@@ -81,13 +81,21 @@ func (p *PgAddressRepository) ListLogins(
 
 	logins := make([]domain.AddressLogin, 0, len(rows))
 	for _, row := range rows {
-		logins = append(logins, domain.AddressLogin{
-			EventID:    row.EventID,
-			OccurredAt: row.OccurredAt,
-			AccountID:  row.AccountID,
-			ClientID:   row.ClientID,
-			DeviceID:   row.DeviceID,
-		})
+		logins = append(logins, domain.AddressLogin(row))
+	}
+
+	return logins, nil
+}
+
+func (p *PgAddressRepository) ListOpenGroupLogins(ctx context.Context, addressID string) ([]domain.AddressLogin, error) {
+	rows, err := p.queries.ListOpenAddressGroupLogins(ctx, addressID)
+	if err != nil {
+		return nil, fmt.Errorf("list open address group logins: %w", err)
+	}
+
+	logins := make([]domain.AddressLogin, 0, len(rows))
+	for _, row := range rows {
+		logins = append(logins, domain.AddressLogin(row))
 	}
 
 	return logins, nil
@@ -110,9 +118,12 @@ func (p *PgAddressRepository) ListTransfers(
 	transfers := make([]domain.AddressTransfer, 0, len(rows))
 	for _, row := range rows {
 		transfers = append(transfers, domain.AddressTransfer{
-			EventID:       row.EventID,
-			FromAccountID: row.FromAccountID,
-			ToAccountID:   row.ToAccountID,
+			TransferLink: domain.TransferLink{
+				EventID:       row.EventID,
+				FromAccountID: row.FromAccountID,
+				ToAccountID:   row.ToAccountID,
+			},
+			OccurredAt: row.OccurredAt,
 		})
 	}
 
