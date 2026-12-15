@@ -1,0 +1,125 @@
+fullnameOverride: otel-collector
+mode: daemonset
+priorityClassName: prod
+
+image:
+  repository: otel/opentelemetry-collector-k8s
+
+service:
+  enabled: true
+
+ports:
+  otlp:
+    enabled: true
+    containerPort: 4317
+    servicePort: 4317
+    hostPort: null
+    protocol: TCP
+    appProtocol: grpc
+  otlp-http:
+    enabled: true
+    containerPort: 4318
+    servicePort: 4318
+    hostPort: null
+    protocol: TCP
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+presets:
+  logsCollection:
+    enabled: true
+    includeCollectorLogs: false
+  kubernetesAttributes:
+    enabled: true
+  hostMetrics:
+    enabled: true
+  kubeletMetrics:
+    enabled: true
+  clusterMetrics:
+    enabled: true
+
+config:
+  receivers:
+    jaeger: null
+    prometheus: null
+    zipkin: null
+    file_log:
+      include:
+        - /var/log/pods/prod_*/*/*.log
+      operators:
+        - type: container
+          id: container-parser
+          add_metadata_from_filepath: true
+        - type: json_parser
+          id: json-parser
+          if: 'body matches "^\\{"'
+          on_error: send
+          timestamp:
+            parse_from: attributes.timestamp
+            layout_type: gotime
+            layout: "2006-01-02T15:04:05.000Z"
+          severity:
+            parse_from: attributes.level
+        - type: move
+          id: move-message
+          if: 'attributes.message != nil'
+          from: attributes.message
+          to: body
+        - type: remove
+          id: remove-timestamp
+          if: 'attributes.timestamp != nil'
+          field: attributes.timestamp
+        - type: remove
+          id: remove-level
+          if: 'attributes.level != nil'
+          field: attributes.level
+    kubelet_stats:
+      insecure_skip_verify: true
+      collection_interval: 30s
+    host_metrics:
+      collection_interval: 30s
+    k8s_cluster:
+      collection_interval: 30s
+
+  exporters:
+    debug: null
+    otlp_http/victoriametrics:
+      endpoint: http://victoriametrics.monitoring.svc.cluster.local:8428/opentelemetry
+      tls:
+        insecure: true
+    otlp_http/victorialogs:
+      endpoint: http://victorialogs.monitoring.svc.cluster.local:9428/insert/opentelemetry
+      tls:
+        insecure: true
+
+  service:
+    pipelines:
+      metrics:
+        receivers:
+          - otlp
+          - host_metrics
+          - kubelet_stats
+          - k8s_cluster
+        exporters:
+          - otlp_http/victoriametrics
+      logs:
+        receivers:
+          - otlp
+          - file_log
+        exporters:
+          - otlp_http/victorialogs
+      traces: null
