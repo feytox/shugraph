@@ -59,12 +59,7 @@ func (a addressDetector) AfterTransfer(ctx context.Context, event domain.Transfe
 }
 
 func (a addressDetector) prepare(ctx context.Context, eventAt time.Time) error {
-	const scheme = domain.GroupSchemeAddress
-	if err := a.groups.LockAssembly(ctx, scheme); err != nil {
-		return err
-	}
-
-	return a.groups.FreezeStale(ctx, scheme, eventAt.Add(-a.rules.Window))
+	return lockAndFreezeStale(ctx, a.groups, domain.GroupSchemeAddress, eventAt.Add(-a.rules.Window))
 }
 
 func (a addressDetector) assembleAddress(ctx context.Context, addressID string, eventAt time.Time) error {
@@ -73,35 +68,15 @@ func (a addressDetector) assembleAddress(ctx context.Context, addressID string, 
 		return err
 	}
 
-	groupID, err := a.ensureAddressGroup(ctx, addressID, eventAt)
-	if err != nil {
-		return err
-	}
-
-	if err := a.groups.AddEvidence(ctx, groupID, evidence); err != nil {
-		return err
-	}
-
-	stats, err := a.groups.RefreshStats(ctx, groupID)
-	if err != nil {
-		return err
-	}
-
-	facts, err := a.addresses.GroupFacts(ctx, groupID)
-	if err != nil {
-		return err
-	}
-
-	risk := a.rules.Risk.ScoreAddress(stats, facts)
-	features := domain.SchemeFeatures{
-		Address: &domain.AddressFeatures{
-			ClientsCount: facts.ClientsCount,
-			DevicesCount: facts.DevicesCount,
-			BurstMinutes: facts.BurstMinutes,
+	return groupAssembly{
+		scheme:   domain.GroupSchemeAddress,
+		eventAt:  eventAt,
+		evidence: evidence,
+		findOpen: func(ctx context.Context) (uuid.UUID, bool, error) {
+			return a.addresses.FindOpenGroup(ctx, addressID)
 		},
-	}
-
-	return a.groups.UpdateRiskAndFeatures(ctx, groupID, risk, features)
+		score: a.score,
+	}.save(ctx, a.groups)
 }
 
 func (a addressDetector) detectEvidence(
@@ -136,28 +111,21 @@ func (a addressDetector) detectEvidence(
 	return evidence, found, nil
 }
 
-func (a addressDetector) ensureAddressGroup(ctx context.Context, addressID string, eventAt time.Time) (uuid.UUID, error) {
-	id, found, err := a.addresses.FindOpenGroup(ctx, addressID)
-	if err != nil || found {
-		return id, err
+func (a addressDetector) score(
+	ctx context.Context,
+	groupID uuid.UUID,
+	stats domain.GroupStats,
+) (domain.Risk, domain.SchemeFeatures, error) {
+	facts, err := a.addresses.GroupFacts(ctx, groupID)
+	if err != nil {
+		return domain.Risk{}, domain.SchemeFeatures{}, err
 	}
 
-	stats := domain.GroupStats{FirstEventAt: eventAt, LastEventAt: eventAt}
-	risk := a.rules.Risk.ScoreAddress(stats, domain.AddressFacts{})
+	features := domain.SchemeFeatures{Address: &domain.AddressFeatures{
+		ClientsCount: facts.ClientsCount,
+		DevicesCount: facts.DevicesCount,
+		BurstMinutes: facts.BurstMinutes,
+	}}
 
-	group := domain.Group{
-		ID:           uuid.New(),
-		Scheme:       domain.GroupSchemeAddress,
-		RiskScore:    risk.Score,
-		RiskParts:    risk.Parts,
-		RiskLevel:    risk.Level,
-		FirstEventAt: stats.FirstEventAt,
-		LastEventAt:  stats.LastEventAt,
-	}
-
-	if err := a.groups.Create(ctx, group); err != nil {
-		return uuid.Nil, err
-	}
-
-	return group.ID, nil
+	return a.rules.Risk.ScoreAddress(stats, facts), features, nil
 }
