@@ -131,7 +131,7 @@ func (a addressDetector) detectEvidence(
 		return domain.GroupEvidence{}, false, err
 	}
 
-	evidence, found = a.rules.BestAddressEvidence(candidates, transfers, openGroupLogins)
+	evidence, found = a.rules.BestAddressEvidence(logins, transfers, openGroupLogins, eventAt)
 
 	return evidence, found, nil
 }

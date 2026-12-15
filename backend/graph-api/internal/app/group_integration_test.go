@@ -330,6 +330,21 @@ func TestGroups_AddressPrefersCrowdOverEarlierStranger(t *testing.T) {
 	requireAddressFeatures(t, `{"address":{"clients_count":4,"devices_count":4,"burst_minutes":50}}`)
 }
 
+func TestGroups_AddressFindsNestedCrowdAfterLateTransfer(t *testing.T) {
+	clearEventTables(t)
+
+	putCrowdLogins(t, 0, "stranger")
+	putCrowdLogins(t, 10, "a", "b", "c", "d")
+	putTransferToCollector(t, 24*60+5, "a")
+	require.Empty(t, storedGroups(t))
+
+	putTransferToCollector(t, 20, "b")
+
+	group := onlyGroup(t)
+	require.Equal(t, []string{"acc-a", "acc-b", "acc-c", "acc-collector", "acc-d"}, group.Members)
+	require.Equal(t, []string{"login-a", "login-b", "login-c", "login-d", "transfer-a", "transfer-b"}, group.Events)
+}
+
 func TestGroups_AddressDoesNotMergeDistantCrowds(t *testing.T) {
 	clearEventTables(t)
 
