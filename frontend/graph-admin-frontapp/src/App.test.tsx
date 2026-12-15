@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
+import { logoutUrl } from '@/features/app-header/logoutUrl';
+import { currentUser } from '@/mocks/currentUser';
 import { DEFAULT_SCENARIOS, problem } from '@/mocks/handlers';
 import { server } from '@/mocks/server';
 import { renderScreen } from '@/test/renderScreen';
@@ -44,11 +46,8 @@ function expectNotificationTone(text: string, color: 'green' | 'red') {
   expect(notification!.getAttribute('style') ?? '').toContain(`var(--mantine-color-${color}-`);
 }
 
-it('показывает список сценариев, задержку по умолчанию 1 и ссылку в рабочее место аналитика', async () => {
+it('показывает список сценариев и задержку по умолчанию 1', async () => {
   const list = await openReadyScreen();
-
-  const analystLink = screen.getByRole('link', { name: 'Рабочее место аналитика' });
-  expect(analystLink).toHaveAttribute('href', '/');
 
   const delayInput = screen.getByLabelText('Задержка между событиями (сек)');
   expect(delayInput).toHaveValue('1');
@@ -61,6 +60,30 @@ it('показывает список сценариев, задержку по 
     expect(within(row).getByText(scenarioId)).toBeVisible();
     expect(within(row).getByRole('button', { name: 'Запустить' })).toBeEnabled();
   }
+});
+
+it('показывает в шапке имя, ссылку в рабочее место аналитика и выход через Authelia', async () => {
+  renderScreen();
+  fireEvent.click(await screen.findByRole('button', { name: currentUser.name }));
+
+  expect(await screen.findByRole('menuitem', { name: 'Рабочее место аналитика' })).toHaveAttribute(
+    'href',
+    '/'
+  );
+  expect(await screen.findByRole('menuitem', { name: 'Выйти' })).toHaveAttribute(
+    'href',
+    logoutUrl(window.location)
+  );
+});
+
+it('оставляет выход, если не удалось узнать пользователя', async () => {
+  server.use(http.get('*/api/v1/whoami', () => new HttpResponse(null, { status: 500 })));
+  renderScreen();
+
+  expect(await screen.findByRole('link', { name: 'Выйти' })).toHaveAttribute(
+    'href',
+    logoutUrl(window.location)
+  );
 });
 
 it('запускает сценарий с задержкой по умолчанию delay_s=1', async () => {

@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
-import type { ErrorModel } from '@/api/client';
+import type { CurrentUser, ErrorModel } from '@/api/client';
+import { currentUser } from '@/mocks/currentUser';
 
 export const DEFAULT_SCENARIOS = [
   'device_farm',
@@ -11,6 +12,8 @@ export const DEFAULT_SCENARIOS = [
 
 export function createHandlers(scenarios: string[] = DEFAULT_SCENARIOS) {
   return [
+    http.get('*/api/v1/whoami', () => HttpResponse.json<CurrentUser>(currentUser)),
+
     http.get('*/admin-api/v1/scenarios', () => HttpResponse.json<string[]>(scenarios)),
 
     http.post<{ scenarioId: string }, never, undefined | ErrorModel>(
