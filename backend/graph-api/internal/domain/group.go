@@ -21,6 +21,7 @@ type GroupRules struct {
 	Window  time.Duration
 	Farm    FarmRules
 	Address AddressRules
+	Ring    RingRules
 	Risk    RiskRules
 }
 
