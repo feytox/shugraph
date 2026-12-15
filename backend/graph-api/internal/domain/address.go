@@ -33,11 +33,19 @@ type AddressGroup struct {
 }
 
 func (r GroupRules) DetectAddress(logins []AddressLogin, at time.Time) []AddressGroup {
+	return r.addressCandidates(logins, nil, at)
+}
+
+func (r GroupRules) addressCandidates(logins []AddressLogin, transfers []AddressTransfer, at time.Time) []AddressGroup {
 	sorted := sortedAddressLogins(logins)
+	eventTimes := sortedEventTimes(logins, transfers)
 	covered := make(map[string]struct{})
 	coveredEnd, end := 0, 0
 
-	var groups []AddressGroup
+	var (
+		groups        []AddressGroup
+		coveredWindow TimeWindow
+	)
 
 	for start, first := range sorted {
 		burstWindow := TimeWindow{Start: first.OccurredAt, End: first.OccurredAt.Add(r.Address.BurstWindow)}
@@ -46,7 +54,12 @@ func (r GroupRules) DetectAddress(logins []AddressLogin, at time.Time) []Address
 		}
 
 		groupWindow := TimeWindow{Start: first.OccurredAt, End: first.OccurredAt.Add(r.Window)}
-		if !groupWindow.Contains(at) || !hasClientOutside(sorted[max(start, coveredEnd):end], covered) {
+		if !groupWindow.Contains(at) {
+			continue
+		}
+
+		if !hasClientOutside(sorted[max(start, coveredEnd):end], covered) &&
+			!hasTimeBetween(eventTimes, coveredWindow.End, groupWindow.End) {
 			continue
 		}
 
@@ -61,7 +74,7 @@ func (r GroupRules) DetectAddress(logins []AddressLogin, at time.Time) []Address
 		}
 
 		groups = append(groups, AddressGroup{Window: groupWindow, Logins: matched})
-		covered, coveredEnd = clients, end
+		covered, coveredEnd, coveredWindow = clients, end, groupWindow
 	}
 
 	return groups
@@ -77,16 +90,17 @@ func AddressAccountIDs(groups []AddressGroup) []string {
 }
 
 func (r GroupRules) BestAddressEvidence(
-	candidates []AddressGroup,
+	logins []AddressLogin,
 	transfers []AddressTransfer,
 	openGroupLogins []AddressLogin,
+	at time.Time,
 ) (GroupEvidence, bool) {
 	var (
 		best      AddressGroup
 		bestLinks collectorLinks
 	)
 
-	for _, candidate := range candidates {
+	for _, candidate := range r.addressCandidates(logins, transfers, at) {
 		if !r.Address.fitsOpenGroup(candidate, openGroupLogins) {
 			continue
 		}
@@ -182,6 +196,33 @@ func sortedAddressLogins(logins []AddressLogin) []AddressLogin {
 	return slices.SortedFunc(slices.Values(logins), func(a, b AddressLogin) int {
 		return cmp.Or(a.OccurredAt.Compare(b.OccurredAt), cmp.Compare(a.EventID, b.EventID))
 	})
+}
+
+func sortedEventTimes(logins []AddressLogin, transfers []AddressTransfer) []time.Time {
+	times := make([]time.Time, 0, len(logins)+len(transfers))
+	for _, login := range logins {
+		times = append(times, login.OccurredAt)
+	}
+
+	for _, transfer := range transfers {
+		times = append(times, transfer.OccurredAt)
+	}
+
+	slices.SortFunc(times, time.Time.Compare)
+
+	return times
+}
+
+func hasTimeBetween(sorted []time.Time, after, until time.Time) bool {
+	next, _ := slices.BinarySearchFunc(sorted, after, func(at, target time.Time) int {
+		if at.After(target) {
+			return 1
+		}
+
+		return -1
+	})
+
+	return next < len(sorted) && !sorted[next].After(until)
 }
 
 func firstLoginByClient(logins []AddressLogin) map[string]time.Time {
