@@ -4,6 +4,7 @@ services:
     command:
       - -storageDataPath=/storage
       - -retentionPeriod=14d
+      - -opentelemetry.usePrometheusNaming=true
     ports:
       - 127.0.0.1:${VICTORIAMETRICS_PORT:-8428}:8428
     volumes:
