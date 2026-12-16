@@ -185,10 +185,6 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .shu-mark {
   aspect-ratio: 1;
   color: var(--yellow);
-}
-
-[data-theme='light'] .shu-mark {
-  color: var(--yellow);
   background: #191c21;
   border-radius: 5px;
   padding: 2.5px;
@@ -616,15 +612,45 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .sidebar h1 { font-family: var(--heading); font-size: 18px; font-weight: 700; letter-spacing: -0.015em; }
 .shell #filters-toggle[aria-expanded='true'] { background: var(--field); }
 .shell #filters-toggle.filtered { background: var(--active); }
-.filters { display: grid; gap: 8px; padding: 0 16px 12px; }
-.filters .field {
+.filters { display: grid; gap: 6px; padding: 0 16px 12px; }
+.filters .field, .filters .field:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-block: 4px;
+  padding: 0;
+  background: transparent;
 }
-.filters .field select { width: auto; max-width: 70%; text-align: right; }
+.filters .field span { font-size: 13px; }
+.filters .field select {
+  width: 138px;
+  max-width: 70%;
+  min-height: 34px;
+  padding: 6px 26px 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--field);
+  font: 500 13px/1.35 var(--sans);
+  cursor: pointer;
+}
+.filters .field select:hover { background-color: var(--hover); }
+@supports (appearance: base-select) {
+  .filters select, .filters select::picker(select) { appearance: base-select; }
+  .filters .field select { align-items: center; justify-content: space-between; padding-inline: 9px; }
+  .filters select::picker-icon { color: var(--muted); }
+  .filters select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--ink);
+    background: var(--panel);
+    box-shadow: 0 8px 24px #0003;
+  }
+  .filters option { padding: 6px; border-radius: 5px; font-size: 13px; }
+  .filters option:is(:hover, :focus-visible) { background: var(--hover); }
+  .filters option:checked { background: var(--selected-row); }
+}
 .groups { display: grid; }
 
 .group {
@@ -759,9 +785,9 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .shell .review-actions .btn { min-height: 34px; padding: 6px 10px; justify-content: center; }
 
 .graph-panel { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
-#zoom-reset { position: absolute; right: 12px; bottom: 12px; z-index: 3; }
-.shell #zoom-reset, .shell .node-card .btn { background: var(--panel); border: 1px solid var(--line); }
-.shell #zoom-reset:hover, .shell .node-card .btn:hover { background: var(--hover); }
+.graph-controls { position: absolute; right: 12px; bottom: 12px; z-index: 3; display: flex; gap: 6px; }
+.shell .graph-controls .btn, .shell .node-card .btn { background: var(--panel); border: 1px solid var(--line); }
+.shell .graph-controls .btn:hover, .shell .node-card .btn:hover { background: var(--hover); }
 .node-card {
   position: absolute;
   z-index: 3;
@@ -785,8 +811,17 @@ h1, h2, h3, p, dl, dd { margin: 0; }
     var(--canvas);
 }
 
-#scene, #edges, #nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
-#nodes { pointer-events: none; }
+#scene, #edges, #transfers, #nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
+#transfers, #nodes { pointer-events: none; }
+.transfer-edge { cursor: pointer; }
+.transfer-edge:focus { outline: none; }
+.transfer-edge path { fill: none; stroke: transparent; stroke-width: 14px; pointer-events: stroke; }
+.transfer-edge rect { fill: var(--canvas); pointer-events: all; }
+.transfer-edge text { fill: var(--transfer-label); text-anchor: middle; dominant-baseline: central; }
+.transfer-edge.dim .transfer-label { opacity: 0.18; }
+.transfer-edge:is(:hover, :focus-visible, [aria-pressed='true']) .transfer-label { opacity: 1; }
+.transfer-edge:is(:hover, :focus-visible, [aria-pressed='true']) rect { fill: var(--hover); stroke: var(--transfer); }
+.transfer-edge:focus-visible rect { stroke: var(--outline); stroke-width: 2px; }
 
 .node {
   position: absolute;
@@ -914,6 +949,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   .utc { margin-left: 0; }
 }
 
+@media (max-width: 460px) {
+  .groups { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 380px) {
   .brand { gap: 4px; }
   .cobrand-tbank, .cobrand-shu { gap: 4px; padding: 4px; font-size: 12px; }
@@ -928,18 +967,13 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 </style>
 
 <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-  <symbol id="shu-mark" viewBox="0.475 0.475 25.05 25.05">
-    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-      <path d="M3 5v16 M13 5v6m0 4v6 M23 5v6m0 4v6
-        M5 23h6m4 0h6 M4.42 4.42l7.16 7.16 M14.42 4.42l7.16 7.16"/>
-      <circle cx="3" cy="3" r="1.85"/>
-      <circle cx="13" cy="3" r="1.85"/>
-      <circle cx="23" cy="3" r="1.85"/>
-      <circle cx="13" cy="13" r="1.85"/>
-      <circle cx="23" cy="13" r="1.85"/>
-      <circle cx="3" cy="23" r="1.85"/>
-      <circle cx="13" cy="23" r="1.85"/>
-      <circle cx="23" cy="23" r="1.85"/>
+  <symbol id="shu-mark" viewBox="0 0 26 26">
+    <path d="M5 5l8 8 8-8M13 13v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+    <g fill="currentColor">
+      <circle cx="5" cy="5" r="3"/>
+      <circle cx="21" cy="5" r="3"/>
+      <circle cx="13" cy="13" r="3"/>
+      <circle cx="13" cy="21" r="3"/>
     </g>
   </symbol>
   <symbol id="icon-sun" viewBox="0 0 20 20">
@@ -1086,8 +1120,8 @@ h1, h2, h3, p, dl, dd { margin: 0; }
         </button>
       </div>
       <div class="filters" id="group-filters" hidden>
-        <label class="field"><span>Схема</span><select id="scheme"><option value="">Все схемы</option><option value="farm">Ферма</option><option value="address">Адрес</option><option value="chain">Цепочка</option><option value="ring">Кольцо</option></select></label>
-        <label class="field"><span>Статус</span><select id="group-status"><option value="">Все статусы</option><option value="new">Новая</option><option value="approved">Подтверждена</option><option value="declined">Отклонена</option></select></label>
+        <label class="field"><span>Схема</span><select id="scheme"><option value="">Все</option><option value="farm">Ферма</option><option value="address">Адрес</option><option value="chain">Цепочка</option><option value="ring">Кольцо</option></select></label>
+        <label class="field"><span>Статус</span><select id="group-status"><option value="">Все</option><option value="new">Новая</option><option value="approved">Подтверждена</option><option value="declined">Отклонена</option></select></label>
         <button type="button" class="btn btn-quiet" id="reset-filters" hidden>Сбросить фильтры</button>
       </div>
       <div class="groups" id="groups" aria-label="Группы"></div>
@@ -1101,21 +1135,27 @@ h1, h2, h3, p, dl, dd { margin: 0; }
       <div class="surface" id="surface" tabindex="0" aria-label="Область графа, клавиши плюс и минус меняют масштаб">
         <div id="scene">
           <canvas id="edges" aria-hidden="true"></canvas>
+          <svg id="transfers" role="group" aria-label="Переводы"></svg>
           <div id="nodes" role="group" aria-label="Узлы графа"></div>
         </div>
         <div class="graph-state" id="graph-state" role="status" hidden></div>
         <section class="panel node-card" id="node-card" aria-labelledby="node-card-title" hidden>
           <div class="node-card-header">
             <h3 id="node-card-title"></h3>
-            <button class="btn btn-icon btn-quiet" type="button" id="node-card-close" aria-label="Закрыть карточку счёта">
+            <button class="btn btn-icon btn-quiet" type="button" id="node-card-close" aria-label="Закрыть карточку">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
             </button>
           </div>
           <dl class="detail-list" id="node-card-details"></dl>
         </section>
-        <button class="btn btn-icon btn-quiet" type="button" id="zoom-reset" aria-label="Вписать граф в экран">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>
-        </button>
+        <div class="graph-controls" id="graph-controls">
+          <button class="btn btn-icon btn-quiet" type="button" id="layout-reset" aria-label="Сбросить расположение узлов" hidden>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 9a7 7 0 1 1 1.5 5.3M3 4v5h5"/></svg>
+          </button>
+          <button class="btn btn-icon btn-quiet" type="button" id="zoom-reset" aria-label="Вписать граф в экран">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>
+          </button>
+        </div>
       </div>
       <footer class="legend" id="graph-legend" aria-label="Легенда графа">
         <span data-node-kind="client"><i class="shape client"></i>Клиент</span>
@@ -1209,10 +1249,12 @@ for (const group of demo) {
 let chosen = demo[0];
 let visibleCount = 4;
 let selectedNode = null;
+let selectedTransfer = null;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 let camera = null;
 let graphNodes = [];
+const transferControls = new Map();
 const customPositions = new Map();
 let currentUserLabel = 'Аналитик #042';
 let authBusy = false;
@@ -1831,7 +1873,7 @@ function renderGroups(retainFocus) {
     button.addEventListener('click', () => {
       if (chosen === group) return;
       chosen = group;
-      camera = selectedNode = null;
+      camera = selectedNode = selectedTransfer = null;
       customPositions.clear();
       renderGroups(true);
       renderGroup();
@@ -1932,16 +1974,17 @@ function renderMode() {
   const mode = $('mode').value;
   const isGraph = mode === 'graph';
   $('scene').hidden = !isGraph;
-  $('zoom-reset').hidden = !isGraph;
+  $('graph-controls').hidden = !isGraph;
   $('graph-legend').hidden = !isGraph;
   if (!isGraph) $('node-card').hidden = true;
   const state = $('graph-state');
   state.hidden = isGraph;
   state.replaceChildren();
   if (isGraph) {
+    renderTransfers();
     renderNodes();
     renderLegend();
-    renderNodeCard();
+    renderGraphCard();
     return;
   }
   const messages = {
@@ -1986,21 +2029,39 @@ function renderLegend() {
   }
 }
 
-function renderNodeCard() {
+function renderGraphCard() {
   const node = graphNodes.find(({ id, type }) => id === selectedNode && type === 'account');
-  $('node-card').hidden = !node;
-  if (!node) return;
+  $('node-card').hidden = !node && !selectedTransfer;
+  if (selectedTransfer) {
+    const { source, target, amount, occurred_at } = selectedTransfer;
+    $('node-card-title').textContent = 'Перевод';
+    const account = (id) => graphNodes.find((entry) => entry.id === id).entity_id;
+    renderCardDetails([
+      ['Со счёта', account(source)],
+      ['На счёт', account(target)],
+      ['Сумма', money(amount)],
+      ['Время', `${lastEvent(occurred_at)} UTC`],
+    ]);
+  } else if (node) {
+    renderAccountCard(node);
+  }
+}
+
+function renderAccountCard(node) {
   const { nodes, ownerships, logins } = chosen.graph;
   const ownerId = ownerships.find(({ target }) => target === node.id)?.source;
   const loginIds = new Set(logins.filter(({ source }) => source === node.id).map(({ target }) => target));
   const loginValues = (type) => nodes.filter((entry) => entry.type === type && loginIds.has(entry.id))
     .map(({ entity_id }) => entity_id).join(', ') || 'Нет данных';
   $('node-card-title').textContent = `Счёт ${node.entity_id}`;
-  const details = [
+  renderCardDetails([
     ['Владелец', nodes.find(({ id }) => id === ownerId)?.entity_id ?? 'Нет данных'],
     ['Устройства', loginValues('device')],
     ['Сетевые адреса', loginValues('network_address')],
-  ];
+  ]);
+}
+
+function renderCardDetails(details) {
   $('node-card-details').replaceChildren(...details.map(([label, value]) => {
     const row = document.createElement('div');
     const term = document.createElement('dt');
@@ -2010,6 +2071,45 @@ function renderNodeCard() {
     row.append(term, description);
     return row;
   }));
+}
+
+function renderTransfers() {
+  const layer = $('transfers');
+  layer.replaceChildren();
+  transferControls.clear();
+  const svg = (tag) => document.createElementNS(layer.namespaceURI, tag);
+  for (const edge of chosen.graph.transfers) {
+    const group = svg('g');
+    const path = svg('path');
+    const label = svg('g');
+    const background = svg('rect');
+    const text = svg('text');
+    group.classList.add('transfer-edge');
+    group.setAttribute('role', 'button');
+    group.setAttribute('tabindex', '0');
+    group.setAttribute('aria-label', `Перевод: ${money(edge.amount)}, ${lastEvent(edge.occurred_at)} UTC, ${edge.source.split(':')[1]} → ${edge.target.split(':')[1]}`);
+    label.classList.add('transfer-label');
+    text.textContent = `${money(edge.amount)} · ${time(edge.occurred_at)}`;
+    background.setAttribute('y', '-7');
+    background.setAttribute('height', '14');
+    background.setAttribute('rx', '2');
+    label.append(background, text);
+    group.append(path, label);
+    group.onclick = () => {
+      if (ignorePanClick) return;
+      selectedNode = null;
+      selectedTransfer = selectedTransfer === edge ? null : edge;
+      renderGraphCard();
+      drawGraph();
+    };
+    group.onkeydown = (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      group.onclick();
+    };
+    layer.append(group);
+    transferControls.set(edge, { group, path, label, background, text });
+  }
 }
 
 function renderNodes() {
@@ -2083,7 +2183,8 @@ function renderNodes() {
         return;
       }
       selectedNode = selectedNode === node.id ? null : node.id;
-      renderNodeCard();
+      selectedTransfer = null;
+      renderGraphCard();
       drawGraph();
     };
     $('nodes').append(button);
@@ -2188,9 +2289,11 @@ function drawGraph() {
   }
   const { ownerships, logins, transfers } = chosen.graph;
   const active = selectedNode;
-  const neighbors = new Set([active]);
+  const neighbors = new Set(selectedTransfer ? [selectedTransfer.source, selectedTransfer.target] : [active]);
+  const hasSelection = Boolean(active || selectedTransfer);
+  $('layout-reset').hidden = !customPositions.size;
   const css = getComputedStyle(surface);
-  const colors = Object.fromEntries(['owner', 'login', 'transfer', 'transfer-label', 'canvas'].map((key) => [key, css.getPropertyValue(`--${key}`).trim()]));
+  const colors = Object.fromEntries(['owner', 'login', 'transfer'].map((key) => [key, css.getPropertyValue(`--${key}`).trim()]));
   const monoFont = css.getPropertyValue('--mono').trim() || 'Consolas, monospace';
   context.font = `11px ${monoFont}`;
   const occupied = [];
@@ -2217,12 +2320,12 @@ function drawGraph() {
       const key = edgeKey(edge);
       const index = seen.get(key) || 0;
       seen.set(key, index + 1);
-      const related = !active || edge.source === active || edge.target === active;
+      const related = selectedTransfer ? edge === selectedTransfer : edge.source === active || edge.target === active;
       if (related) { neighbors.add(edge.source); neighbors.add(edge.target); }
-      context.globalAlpha = active ? (related ? 1 : 0.15) : kind === 'owner' ? 0.65 : 1;
+      context.globalAlpha = hasSelection ? (related ? 1 : 0.15) : kind === 'owner' ? 0.65 : 1;
       const direction = edge.source < edge.target ? 1 : -1;
       const bend = direction * (index - (totals.get(key) - 1) / 2) * 40;
-      drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupied);
+      drawEdge(kind, edge, coordinates, colors, bend, width, height, monoFont, occupied, hasSelection && !related);
     }
   }
   for (const { id, button } of graphNodes) {
@@ -2230,13 +2333,13 @@ function drawGraph() {
     button.style.left = `${x}px`;
     button.style.top = `${y}px`;
     button.hidden = x < 16 || x > width - 16 || y < 16 || y > height - 16;
-    button.classList.toggle('dim', Boolean(active) && !neighbors.has(id));
+    button.classList.toggle('dim', hasSelection && !neighbors.has(id));
     button.setAttribute('aria-pressed', String(selectedNode === id));
   }
   context.globalAlpha = 1;
 }
 
-function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupied) {
+function drawEdge(kind, edge, coordinates, colors, bend, width, height, monoFont, occupied, dimmed) {
   const a = coordinates.get(edge.source);
   const b = coordinates.get(edge.target);
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
@@ -2265,25 +2368,24 @@ function drawEdge(kind, edge, coordinates, colors, bend, width, monoFont, occupi
   context.lineTo(x - 8 * Math.cos(tip + 0.42), y - 8 * Math.sin(tip + 0.42));
   context.closePath();
   context.fill();
-  const label = `${money(edge.amount)} · ${time(edge.occurred_at)}`;
-  context.font = `${width < 570 ? 9 : 11}px ${monoFont}`;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
+  const { group, path, label, background, text } = transferControls.get(edge);
+  const font = `${width < 570 ? 9 : 11}px ${monoFont}`;
+  context.font = font;
   const sharedLogin = chosen.item.scheme === 'farm' || chosen.item.scheme === 'address';
   const preferred = width < 570 && sharedLogin && b.y >= a.y ? 0.64 : 0.5;
-  const labelWidth = context.measureText(label).width + 8;
+  const labelWidth = context.measureText(text.textContent).width + 8;
   const labelPosition = placeTransferLabel(a, { x: midX, y: midY }, { x, y }, preferred, labelWidth, occupied);
   occupied.push(labelPosition);
 
-  context.save();
-  if (!selectedNode) context.globalAlpha = 1;
-  context.translate(labelPosition.x, labelPosition.y);
-  context.rotate(labelPosition.angle);
-  context.fillStyle = colors.canvas;
-  context.fillRect(-labelWidth / 2, -7, labelWidth, 14);
-  context.fillStyle = colors['transfer-label'];
-  context.fillText(label, 0, 0);
-  context.restore();
+  group.classList.toggle('dim', dimmed);
+  group.setAttribute('aria-pressed', String(selectedTransfer === edge));
+  const onScreen = labelPosition.x >= 0 && labelPosition.x <= width && labelPosition.y >= 0 && labelPosition.y <= height;
+  group.setAttribute('tabindex', onScreen ? '0' : '-1');
+  path.setAttribute('d', `M${a.x} ${a.y} Q${midX} ${midY} ${x} ${y}`);
+  label.setAttribute('transform', `translate(${labelPosition.x} ${labelPosition.y}) rotate(${labelPosition.angle * 180 / Math.PI})`);
+  background.setAttribute('x', String(-labelWidth / 2));
+  background.setAttribute('width', String(labelWidth));
+  text.style.font = font;
 }
 
 function placeTransferLabel(start, control, end, preferred, labelWidth, occupied) {
@@ -2367,10 +2469,19 @@ function zoomGraph(factor, x = surface.clientWidth / 2, y = surface.clientHeight
   drawGraph();
 }
 
-$('zoom-reset').onclick = () => { camera = null; drawGraph(); };
+function fitGraph() {
+  camera = null;
+  drawGraph();
+}
+$('zoom-reset').onclick = fitGraph;
+$('layout-reset').onclick = () => {
+  customPositions.clear();
+  fitGraph();
+  $('zoom-reset').focus({ preventScroll: true });
+};
 
 surface.addEventListener('wheel', (event) => {
-  if ($('scene').hidden || event.metaKey || event.target.closest('.node-card, #zoom-reset')) return;
+  if ($('scene').hidden || event.metaKey || event.target.closest('.node-card, .graph-controls')) return;
   if (!event.deltaX && !event.deltaY) return;
   event.preventDefault();
   const rect = surface.getBoundingClientRect();
@@ -2393,7 +2504,8 @@ surface.addEventListener('wheel', (event) => {
 let pan = null;
 let ignorePanClick = false;
 surface.addEventListener('pointerdown', (event) => {
-  if ($('scene').hidden || event.pointerType === 'touch' || event.button !== 0 || event.target !== canvas) return;
+  if ($('scene').hidden || event.pointerType === 'touch' || event.button !== 0) return;
+  if (event.target !== canvas && !event.target.closest('.transfer-edge')) return;
   pan = {
     id: event.pointerId,
     x: event.clientX,
@@ -2426,21 +2538,23 @@ surface.addEventListener('pointercancel', finishPan);
 surface.addEventListener('lostpointercapture', finishPan);
 surface.addEventListener('click', (event) => {
   if (!ignorePanClick && (event.target === surface || event.target === canvas)) {
-    selectedNode = null;
-    renderNodeCard();
+    selectedNode = selectedTransfer = null;
+    renderGraphCard();
     drawGraph();
   }
 });
 $('node-card-close').onclick = () => {
-  const node = graphNodes.find(({ id }) => id === selectedNode);
-  selectedNode = null;
-  renderNodeCard();
+  const transfer = transferControls.get(selectedTransfer)?.group;
+  const node = graphNodes.find(({ id }) => id === selectedNode)?.button;
+  selectedNode = selectedTransfer = null;
+  renderGraphCard();
   drawGraph();
-  (node?.button.hidden === false ? node.button : surface).focus({ preventScroll: true });
+  const trigger = transfer?.getAttribute('tabindex') === '0' ? transfer : node;
+  (trigger && !trigger.hidden ? trigger : surface).focus({ preventScroll: true });
 };
 surface.addEventListener('keydown', (event) => {
   if ($('scene').hidden) return;
-  if (event.key === 'Escape' && selectedNode) {
+  if (event.key === 'Escape' && (selectedNode || selectedTransfer)) {
     if (!$('node-card').hidden) $('node-card-close').click();
     else { selectedNode = null; drawGraph(); }
   }
