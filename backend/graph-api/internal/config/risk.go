@@ -16,6 +16,9 @@ type Risk struct {
 	FarmSchemePoints         int               `env:"RISK_FARM_SCHEME_POINTS" envDefault:"50"`
 	FarmPointsByClients      pointsByThreshold `env:"RISK_FARM_POINTS_BY_CLIENTS" envDefault:"3:0,4:5,5:10,6:15"`
 	FarmCollectorPoints      int               `env:"RISK_FARM_COLLECTOR_POINTS" envDefault:"10"`
+	ChainSchemePoints        int               `env:"RISK_CHAIN_SCHEME_POINTS" envDefault:"55"`
+	ChainPointsByHops        pointsByThreshold `env:"RISK_CHAIN_POINTS_BY_HOPS" envDefault:"3:0,4:10,5:15"`
+	ChainPointsByPreserved   pointsByThreshold `env:"RISK_CHAIN_POINTS_BY_PRESERVED" envDefault:"90:0,93:5,96:10,99:15"`
 }
 
 func (r Risk) Rules() domain.RiskRules {
@@ -26,6 +29,11 @@ func (r Risk) Rules() domain.RiskRules {
 			SchemePoints:    r.FarmSchemePoints,
 			ClientsPoints:   domain.RiskSteps[int](r.FarmPointsByClients),
 			CollectorPoints: r.FarmCollectorPoints,
+		},
+		Chain: domain.ChainRiskRules{
+			SchemePoints:    r.ChainSchemePoints,
+			HopsPoints:      domain.RiskSteps[int](r.ChainPointsByHops),
+			PreservedPoints: domain.RiskSteps[int](r.ChainPointsByPreserved),
 		},
 	}
 }
