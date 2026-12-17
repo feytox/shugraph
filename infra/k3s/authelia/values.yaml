@@ -1,0 +1,40 @@
+versionOverride: &version 4.39.28
+image:
+  tag: *version
+
+pod:
+  kind: Deployment
+  strategy:
+    type: Recreate
+
+persistence:
+  enabled: true
+
+ingress:
+  enabled: true
+  gatewayAPI:
+    enabled: true
+    parentRefs:
+      - name: traefik-gateway
+        namespace: kube-system
+        sectionName: websecure
+
+secret:
+  additionalSecrets:
+    authelia-users: {}
+
+configMap:
+  authentication_backend:
+    file:
+      enabled: true
+      path: /secrets/authelia-users/users.yml
+    password_change:
+      disable: true
+    password_reset:
+      disable: true
+  storage:
+    local:
+      enabled: true
+  notifier:
+    filesystem:
+      enabled: true

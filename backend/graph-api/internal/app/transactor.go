@@ -39,3 +39,10 @@ func solutionRepositories(tx pgx.Tx) service.GroupSolutionRepositories {
 		GroupAssemblyLocker: repository.NewPgGroupAssemblyRepository(tx),
 	}
 }
+
+func dataRepositories(tx pgx.Tx) service.DataRepositories {
+	return service.DataRepositories{
+		Data:   repository.NewPgDataRepository(tx),
+		Locker: repository.NewPgGroupAssemblyRepository(tx),
+	}
+}

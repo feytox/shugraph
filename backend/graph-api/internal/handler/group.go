@@ -21,7 +21,7 @@ const groupsTag = "Groups"
 type GroupService interface {
 	List(ctx context.Context, filter domain.GroupFilter) (service.GroupPage, error)
 	Get(ctx context.Context, id uuid.UUID) (service.GroupDetails, error)
-	Resolve(ctx context.Context, id uuid.UUID, status domain.GroupStatus, comment string) (domain.Group, error)
+	Resolve(ctx context.Context, id uuid.UUID, solution domain.GroupSolution) (domain.Group, error)
 }
 
 type groupHandlers struct {
@@ -63,8 +63,10 @@ func registerGroups(api huma.API, h *groupHandlers) {
 		Method:      http.MethodPatch,
 		Path:        "/api/v1/groups/{group_id}/solution",
 		Tags:        []string{groupsTag},
+		Middlewares: huma.Middlewares{authMiddleware},
 		Errors: []int{
 			http.StatusBadRequest,
+			http.StatusUnauthorized,
 			http.StatusNotFound,
 			http.StatusConflict,
 			http.StatusUnprocessableEntity,
@@ -155,8 +157,10 @@ type GroupItem struct {
 }
 
 type Decision struct {
-	Comment   string    `json:"comment"`
-	DecidedAt time.Time `json:"decided_at"`
+	Comment        string    `json:"comment"`
+	DecidedAt      time.Time `json:"decided_at"`
+	DecidedByLogin string    `json:"decided_by_login"`
+	DecidedByName  string    `json:"decided_by_name"`
 }
 type Group struct {
 	GroupItem
@@ -202,8 +206,10 @@ type GetByIDOutput struct {
 type GetGraphOutput struct{ Body GroupGraph }
 
 type GroupSolutionInput struct {
-	GroupID uuid.UUID `path:"group_id" format:"uuid"`
-	Body    struct {
+	GroupID    uuid.UUID `path:"group_id" format:"uuid"`
+	RemoteName string    `header:"Remote-Name"`
+	RemoteUser string    `header:"Remote-User"`
+	Body       struct {
 		Status          GroupStatusType `json:"status" enum:"approved,declined"`
 		DecisionComment string          `json:"decision_comment" minLength:"1" pattern:"\\S"`
 	}
@@ -266,7 +272,17 @@ func (h *groupHandlers) getGraph(ctx context.Context, in *GroupIDInput) (*GetGra
 }
 
 func (h *groupHandlers) applySolution(ctx context.Context, i *GroupSolutionInput) (*GroupSolutionOutput, error) {
-	resolvedGroup, err := h.groups.Resolve(ctx, i.GroupID, domain.GroupStatus(i.Body.Status), i.Body.DecisionComment)
+	resolvedGroup, err := h.groups.Resolve(ctx,
+		i.GroupID,
+		domain.GroupSolution{
+			Status:  domain.GroupStatus(i.Body.Status),
+			Comment: i.Body.DecisionComment,
+			Author: domain.DecisionAuthor{
+				Login: i.RemoteUser,
+				Name:  ctx.Value(remoteNameKey).(string),
+			},
+		},
+	)
 	if err != nil {
 		return nil, h.groupProblem(ctx, err)
 	}
@@ -274,10 +290,7 @@ func (h *groupHandlers) applySolution(ctx context.Context, i *GroupSolutionInput
 	out := &GroupSolutionOutput{}
 
 	out.Body.Status = GroupStatusType(resolvedGroup.Status)
-	out.Body.Decision = Decision{
-		Comment:   resolvedGroup.Decision.Comment,
-		DecidedAt: resolvedGroup.Decision.DecidedAt,
-	}
+	out.Body.Decision = groupDecision(*resolvedGroup.Decision)
 
 	return out, nil
 }
@@ -368,7 +381,7 @@ func groupCard(details service.GroupDetails) (Group, error) {
 	}
 
 	if decision := details.Group.Decision; decision != nil {
-		group.Decision = &Decision{Comment: decision.Comment, DecidedAt: decision.DecidedAt}
+		group.Decision = new(groupDecision(*details.Group.Decision))
 	}
 
 	for _, member := range details.Members {
@@ -399,4 +412,13 @@ func groupCard(details service.GroupDetails) (Group, error) {
 	}
 
 	return group, nil
+}
+
+func groupDecision(d domain.Decision) Decision {
+	return Decision{
+		Comment:        d.Comment,
+		DecidedAt:      d.DecidedAt,
+		DecidedByLogin: d.DecisionAuthor.Login,
+		DecidedByName:  d.DecisionAuthor.Name,
+	}
 }

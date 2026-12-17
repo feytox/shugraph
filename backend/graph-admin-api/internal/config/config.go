@@ -13,14 +13,6 @@ type Log struct {
 	Environment string     `env:"DEPLOYMENT_ENVIRONMENT" envDefault:"local"`
 }
 
-type Database struct {
-	URL             string        `env:"DATABASE_URL,required,notEmpty"`
-	MaxConns        int32         `env:"DB_MAX_CONNS" envDefault:"10"`
-	MinConns        int32         `env:"DB_MIN_CONNS" envDefault:"1"`
-	MaxConnLifetime time.Duration `env:"DB_MAX_CONN_LIFETIME" envDefault:"30m"`
-	ConnectTimeout  time.Duration `env:"DB_CONNECT_TIMEOUT" envDefault:"5s"`
-}
-
 type HTTP struct {
 	Port              int           `env:"PORT" envDefault:"8081"`
 	ReadHeaderTimeout time.Duration `env:"HTTP_READ_HEADER_TIMEOUT" envDefault:"5s"`
@@ -36,13 +28,8 @@ type GraphAPI struct {
 }
 
 type Serve struct {
-	Database Database
 	HTTP     HTTP
 	GraphAPI GraphAPI
-}
-
-type Migrate struct {
-	Database Database
 }
 
 func Load[T any]() (T, error) {
