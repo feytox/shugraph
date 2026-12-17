@@ -15,7 +15,7 @@ type Risk struct {
 	SpeedPointsBySpanMinutes pointsFromZero `env:"RISK_SPEED_POINTS_BY_SPAN_MINUTES" envDefault:"0:20,11:15,31:10,61:5,181:0"`
 	Farm                     FarmRisk       `envPrefix:"RISK_FARM_"`
 	Address                  AddressRisk    `envPrefix:"RISK_ADDRESS_"`
-	Chain 					 ChainRisk
+	Chain                    ChainRisk      `envPrefix:"RISK_CHAIN_"`
 }
 
 type FarmRisk struct {
@@ -32,9 +32,9 @@ type AddressRisk struct {
 }
 
 type ChainRisk struct {
-	ChainSchemePoints        int               `env:"RISK_CHAIN_SCHEME_POINTS" envDefault:"55"`
-	ChainPointsByHops        pointsByThreshold `env:"RISK_CHAIN_POINTS_BY_HOPS" envDefault:"3:0,4:10,5:15"`
-	ChainPointsByPreserved   pointsByThreshold `env:"RISK_CHAIN_POINTS_BY_PRESERVED" envDefault:"90:0,93:5,96:10,99:15"`
+	ChainSchemePoints      int               `env:"SCHEME_POINTS" envDefault:"55"`
+	ChainPointsByHops      pointsByThreshold `env:"POINTS_BY_HOPS" envDefault:"3:0,4:10,5:15"`
+	ChainPointsByPreserved pointsByThreshold `env:"POINTS_BY_PRESERVED" envDefault:"90:0,93:5,96:10,99:15"`
 }
 
 func (r Risk) Rules() domain.RiskRules {

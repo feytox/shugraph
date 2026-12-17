@@ -33,14 +33,11 @@ type HTTP struct {
 }
 
 type Groups struct {
-	Window                   time.Duration `env:"GROUP_WINDOW" envDefault:"24h"`
+	Window  time.Duration `env:"GROUP_WINDOW" envDefault:"24h"`
 	Farm    Farm          `envPrefix:"FARM_"`
 	Address Address       `envPrefix:"ADDRESS_"`
-	ChainMinTransferCount    int           `env:"CHAIN_MIN_TRANSFER_COUNT" envDefault:"3"`
-	ChainMinPreservedPercent int           `env:"CHAIN_MIN_PRESERVED_PERCENT" envDefault:"90"`
-	ChainMaxPreservedPercent int           `env:"CHAIN_MAX_PRESERVED_PERCENT" envDefault:"110"`
-	ChainTimeWindow          time.Duration `env:"CHAIN_TIME_WINDOW" envDefault:"60m"`
-	Risk                     Risk
+	Chain   Chain         `envPrefix:"CHAIN_"`
+	Risk    Risk
 }
 
 type Farm struct {
@@ -53,6 +50,13 @@ type Address struct {
 	MinDevices          int           `env:"MIN_DEVICES" envDefault:"2"`
 	BurstWindow         time.Duration `env:"BURST_WINDOW" envDefault:"60m"`
 	MinCollectorSenders int           `env:"MIN_COLLECTOR_SENDERS" envDefault:"2"`
+}
+
+type Chain struct {
+	MinTransferCount    int           `env:"MIN_TRANSFER_COUNT" envDefault:"3"`
+	MinPreservedPercent int           `env:"MIN_PRESERVED_PERCENT" envDefault:"90"`
+	MaxPreservedPercent int           `env:"MAX_PRESERVED_PERCENT" envDefault:"110"`
+	TimeWindow          time.Duration `env:"TIME_WINDOW" envDefault:"60m"`
 }
 
 func (g Groups) Rules() domain.GroupRules {
@@ -69,10 +73,10 @@ func (g Groups) Rules() domain.GroupRules {
 			MinCollectorSenders: g.Address.MinCollectorSenders,
 		},
 		Chain: domain.ChainRules{
-			MinTransferCount:    g.ChainMinTransferCount,
-			MinPreservedPercent: g.ChainMinPreservedPercent,
-			MaxPreservedPercent: g.ChainMaxPreservedPercent,
-			TimeWindow:          g.ChainTimeWindow,
+			MinTransferCount:    g.Chain.MinTransferCount,
+			MinPreservedPercent: g.Chain.MinPreservedPercent,
+			MaxPreservedPercent: g.Chain.MaxPreservedPercent,
+			TimeWindow:          g.Chain.TimeWindow,
 		},
 		Risk: g.Risk.Rules(),
 	}

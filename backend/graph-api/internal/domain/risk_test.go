@@ -209,3 +209,122 @@ func TestRiskSteps_Levels(t *testing.T) {
 		require.Equal(t, tt.wantLevel, riskMDRules.Levels.At(tt.score), "score %d", tt.score)
 	}
 }
+
+func TestRiskRules_ScoreAddress(t *testing.T) {
+	tests := []struct {
+		name      string
+		span      time.Duration
+		facts     AddressFacts
+		wantScore int
+		wantLevel RiskLevel
+		wantParts string
+	}{
+		{
+			name:      "scenario shared_address",
+			span:      40 * time.Minute,
+			facts:     AddressFacts{ClientsCount: 4, DevicesCount: 3, BurstMinutes: 10},
+			wantScore: 65,
+			wantLevel: RiskLevelMedium,
+			wantParts: `{"scheme": 40, "speed": 10, "clients": 0, "devices": 5, "burst": 10}`,
+		},
+		{
+			name:      "scenario farm_and_address",
+			span:      40 * time.Minute,
+			facts:     AddressFacts{ClientsCount: 4, DevicesCount: 2, BurstMinutes: 10},
+			wantScore: 60,
+			wantLevel: RiskLevelMedium,
+			wantParts: `{"scheme": 40, "speed": 10, "clients": 0, "devices": 0, "burst": 10}`,
+		},
+		{
+			name:      "high scale and slow burst",
+			span:      35 * time.Minute,
+			facts:     AddressFacts{ClientsCount: 7, DevicesCount: 5, BurstMinutes: 35},
+			wantScore: 75,
+			wantLevel: RiskLevelHigh,
+			wantParts: `{"scheme": 40, "speed": 10, "clients": 15, "devices": 10, "burst": 0}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			risk := riskMDRules.ScoreAddress(statsWithSpan(tt.span), tt.facts)
+
+			require.Equal(t, tt.wantScore, risk.Score)
+			require.Equal(t, tt.wantLevel, risk.Level)
+			require.JSONEq(t, tt.wantParts, string(risk.Parts))
+		})
+	}
+}
+
+func TestRiskRules_ScoreChain(t *testing.T) {
+	tests := []struct {
+		name      string
+		rules     RiskRules
+		span      time.Duration
+		features  ChainFeatures
+		wantScore int
+		wantLevel RiskLevel
+		wantParts string
+	}{
+		{
+			name:      "scenario fast_chain",
+			rules:     riskMDRules,
+			span:      11 * time.Minute,
+			features:  ChainFeatures{HopsCount: 4, PreservedPercent: 94},
+			wantScore: 85,
+			wantLevel: RiskLevelHigh,
+			wantParts: `{"scheme": 55, "speed": 15, "hops": 10, "preserved": 5}`,
+		},
+		{
+			name:      "scenario farm_and_chain",
+			rules:     riskMDRules,
+			span:      14 * time.Minute,
+			features:  ChainFeatures{HopsCount: 3, PreservedPercent: 95},
+			wantScore: 75,
+			wantLevel: RiskLevelHigh,
+			wantParts: `{"scheme": 55, "speed": 15, "hops": 0, "preserved": 5}`,
+		},
+		{
+			name:      "scenario chain_and_ring",
+			rules:     riskMDRules,
+			span:      14 * time.Minute,
+			features:  ChainFeatures{HopsCount: 3, PreservedPercent: 96},
+			wantScore: 80,
+			wantLevel: RiskLevelHigh,
+			wantParts: `{"scheme": 55, "speed": 15, "hops": 0, "preserved": 10}`,
+		},
+		{
+			name:      "preserved above 100 gets max preserved points",
+			rules:     riskMDRules,
+			span:      40 * time.Minute,
+			features:  ChainFeatures{HopsCount: 5, PreservedPercent: 105},
+			wantScore: 95,
+			wantLevel: RiskLevelHigh,
+			wantParts: `{"scheme": 55, "speed": 10, "hops": 15, "preserved": 15}`,
+		},
+		{
+			name: "score is capped at 100",
+			rules: func() RiskRules {
+				rules := riskMDRules
+				rules.Chain.SchemePoints = 80
+
+				return rules
+			}(),
+			span:      5 * time.Minute,
+			features:  ChainFeatures{HopsCount: 5, PreservedPercent: 99},
+			wantScore: 100,
+			wantLevel: RiskLevelHigh,
+			wantParts: `{"scheme": 80, "speed": 20, "hops": 15, "preserved": 15}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			risk := tt.rules.ScoreChain(statsWithSpan(tt.span), tt.features)
+
+			require.Equal(t, tt.wantScore, risk.Score)
+			require.Equal(t, tt.wantLevel, risk.Level)
+			require.JSONEq(t, tt.wantParts, string(risk.Parts))
+		})
+	}
+}
