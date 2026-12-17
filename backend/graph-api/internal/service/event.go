@@ -18,11 +18,11 @@ type schemeDetector interface {
 }
 
 type EventRepositories struct {
-	Events eventRepository
-	Groups groupAssemblyRepository
-	Farms  farmRepository
+	Events    eventRepository
+	Groups    groupAssemblyRepository
+	Farms     farmRepository
 	Addresses addressRepository
-	Chains chainRepository
+	Chains    chainRepository
 }
 
 type EventService struct {

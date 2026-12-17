@@ -27,11 +27,11 @@ func AllGroupSchemes() []GroupScheme {
 }
 
 type GroupRules struct {
-	Window time.Duration
-	Farm   FarmRules
-	Chain  ChainRules
+	Window  time.Duration
+	Farm    FarmRules
+	Chain   ChainRules
 	Address AddressRules
-	Risk   RiskRules
+	Risk    RiskRules
 }
 
 type TimeWindow struct {

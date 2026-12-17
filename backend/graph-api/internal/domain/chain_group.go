@@ -29,6 +29,7 @@ type ChainGroupPlan struct {
 
 func ChainEventIDs(chains []Chain) []string {
 	events := make(map[string]struct{})
+
 	for _, chain := range chains {
 		for _, transfer := range chain.Transfers {
 			events[transfer.EventID] = struct{}{}
@@ -98,6 +99,7 @@ func (g OpenChainGroups) Plan(anchorEventID string, chains []Chain) ChainGroupPl
 	}
 
 	var plan ChainGroupPlan
+
 	uppers := newChainGroupBuckets()
 	suffixes := newChainGroupBuckets()
 
@@ -125,6 +127,7 @@ func (g OpenChainGroups) Plan(anchorEventID string, chains []Chain) ChainGroupPl
 func (g OpenChainGroups) classify(anchorEventID string, chain Chain) chainCandidate {
 	idxByEvent := make(map[string]int, len(chain.Transfers))
 	anchorIdx := -1
+
 	for i, transfer := range chain.Transfers {
 		idxByEvent[transfer.EventID] = i
 		if transfer.EventID == anchorEventID {
@@ -151,6 +154,7 @@ func (g OpenChainGroups) classify(anchorEventID string, chain Chain) chainCandid
 				start: start,
 				end:   end,
 			})
+
 			continue
 		}
 
@@ -198,10 +202,12 @@ func pickLongerMatchedGroup(cur *matchedChainGroup, next matchedChainGroup) *mat
 
 	curLen := cur.end - cur.start + 1
 	nextLen := next.end - next.start + 1
+
 	if nextLen != curLen {
 		if nextLen > curLen {
 			return &next
 		}
+
 		return cur
 	}
 
@@ -252,9 +258,11 @@ func pickBestChainExtension(candidates []chainCandidate, isUpper bool) int {
 
 func filterByEarliestSuffixDetectedAt(candidates []chainCandidate, indices []int) []int {
 	var minDetectedAt time.Time
+
 	for i, idx := range indices {
 		cand := candidates[idx]
 		suffix := cand.suffix
+
 		if suffix == nil || suffix.start != cand.anchorIdx+1 {
 			return indices
 		}
@@ -278,6 +286,7 @@ func compareExtensionTieBreak(a, b chainCandidate, isUpper bool) int {
 	if isUpper {
 		aLast := a.chain.Transfers[len(a.chain.Transfers)-1].OccurredAt
 		bLast := b.chain.Transfers[len(b.chain.Transfers)-1].OccurredAt
+
 		if n := aLast.Compare(bLast); n != 0 {
 			return n
 		}
@@ -287,6 +296,7 @@ func compareExtensionTieBreak(a, b chainCandidate, isUpper bool) int {
 
 	aFirst := a.chain.Transfers[0].OccurredAt
 	bFirst := b.chain.Transfers[0].OccurredAt
+
 	if n := aFirst.Compare(bFirst); n != 0 {
 		return n
 	}
