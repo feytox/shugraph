@@ -25,6 +25,7 @@ func eventRepositories(tx pgx.Tx) service.EventRepositories {
 		Events: repository.NewPgEventRepository(tx),
 		Groups: repository.NewPgGroupAssemblyRepository(tx),
 		Farms:  repository.NewPgFarmRepository(tx),
+		Chains: repository.NewPgChainRepository(tx),
 	}
 }
 

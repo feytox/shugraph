@@ -21,6 +21,7 @@ type EventRepositories struct {
 	Events eventRepository
 	Groups groupAssemblyRepository
 	Farms  farmRepository
+	Chains chainRepository
 }
 
 type EventService struct {
