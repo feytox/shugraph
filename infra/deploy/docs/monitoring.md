@@ -16,7 +16,11 @@
 
 Вход работает через Authelia (`auth.proxy` с заголовками `Remote-User` и `Remote-Name`). Доступ открыт пользователям из группы `monitoring` (см. [authelia.md](authelia.md)).
 
-Если Authelia недоступна, интерфейс Grafana можно открыть через `kubectl port-forward` на сервис `grafana` в namespace `monitoring` (сбор метрик и логов от Authelia не зависит).
+Если Authelia недоступна, интерфейс Grafana можно открыть через `kubectl port-forward` на сервис `grafana` в namespace `monitoring` (сбор метрик и логов от Authelia не зависит). Логин - `admin`, пароль лежит в Secret `grafana` (ключ `admin-password`):
+
+```bash
+kubectl -n monitoring get secret grafana -o jsonpath='{.data.admin-password}' | base64 -d
+```
 
 ## Деплой
 

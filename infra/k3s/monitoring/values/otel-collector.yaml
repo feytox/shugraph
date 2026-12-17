@@ -39,9 +39,23 @@ resources:
     cpu: 500m
     memory: 256Mi
 
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+
+initContainers:
+  - name: init-checkpoints
+    image: busybox:1.38.0
+    command: ["chown", "10001:10001", "/var/lib/otelcol"]
+    volumeMounts:
+      - name: varlibotelcol
+        mountPath: /var/lib/otelcol
+
 presets:
   logsCollection:
     enabled: true
+    storeCheckpoints: true
     includeCollectorLogs: false
   kubernetesAttributes:
     enabled: true
@@ -58,6 +72,7 @@ config:
     prometheus: null
     zipkin: null
     file_log:
+      start_at: beginning
       include:
         - /var/log/pods/prod_*/*/*.log
       operators:

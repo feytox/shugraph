@@ -298,16 +298,6 @@ jobs:
 
           helmfile -f infra/k3s/authelia/helmfile.yaml.gotmpl sync
 
-      - name: Install monitoring
-        if: inputs.environment == 'prod' || inputs.update-monitoring
-        env:
-          DOMAIN: ${{ vars.DOMAIN }}
-        run: |
-          kubectl create namespace monitoring --dry-run=client -o yaml |
-            kubectl apply --server-side -f -
-
-          helmfile -f infra/k3s/monitoring/helmfile.yaml.gotmpl sync
-
       - name: Deploy
         working-directory: infra/deploy
         env:
@@ -320,12 +310,6 @@ jobs:
           helmfile -e "$ENVIRONMENT" \
             -l name=quota -l name=postgres -l name=forward-auth \
             "${selectors[@]}" sync
-
-      - name: Mark commit as deployed to prod
-        if: inputs.environment == 'prod' && needs.plan.outputs.all-services == 'true'
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=deploy/prod -f state=success \
-            -f target_url="$RUN_URL" -f description="Задеплоено на prod" > /dev/null
 
       - name: Finish deployment record
         if: always() && steps.deployment.outputs.id
@@ -353,6 +337,23 @@ jobs:
             echo
             echo "Адрес: https://$HOST/, IP ВМ: \`$IP\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install monitoring
+        if: inputs.environment == 'prod' || inputs.update-monitoring
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+        run: |
+          kubectl create namespace monitoring --dry-run=client -o yaml |
+            kubectl apply --server-side -f -
+
+          kubectl apply -f infra/k3s/monitoring/network-policies.yaml
+          helmfile -f infra/k3s/monitoring/helmfile.yaml.gotmpl sync
+
+      - name: Mark commit as deployed to prod
+        if: inputs.environment == 'prod' && needs.plan.outputs.all-services == 'true'
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=deploy/prod -f state=success \
+            -f target_url="$RUN_URL" -f description="Задеплоено на prod" > /dev/null
 
       - name: Schedule autodown
         if: always()

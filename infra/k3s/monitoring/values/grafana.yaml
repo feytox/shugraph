@@ -24,7 +24,7 @@ startupProbe:
   failureThreshold: 30
 
 plugins:
-  - victoriametrics-logs-datasource
+  - victoriametrics-logs-datasource@0.36.1
 
 datasources:
   datasources.yaml:
@@ -46,7 +46,6 @@ grafana.ini:
     reporting_enabled: false
     check_for_updates: false
   auth:
-    disable_login_form: true
     disable_signout_menu: true
   auth.proxy:
     enabled: true
