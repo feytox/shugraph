@@ -2169,7 +2169,6 @@ function renderNodes() {
     };
     button.onpointerdown = (event) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
-      event.preventDefault();
       drag = {
         pointerId: event.pointerId,
         startClientX: event.clientX,
