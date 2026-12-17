@@ -69,14 +69,22 @@ func farmRisk(score int, level string, speed, clients, collector int) storedRisk
 }
 
 func TestGroups_Scenarios(t *testing.T) {
-	for _, name := range []string{"device_farm", "without_group"} {
+	scenarios := []string{
+		"device_farm",
+		"without_group",
+		"fast_chain",
+		"fast_chain_two_transfers",
+		"farm_and_chain",
+	}
+
+	for _, name := range scenarios {
 		t.Run(name, func(t *testing.T) {
 			sc := loadScenario(t, name)
 
 			clearEventTables(t)
 			playScenario(t, sc)
 
-			require.Equal(t, expectedGroups(t, sc), storedGroups(t))
+			require.ElementsMatch(t, expectedGroups(t, sc), storedGroups(t))
 		})
 	}
 }

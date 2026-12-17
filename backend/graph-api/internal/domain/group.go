@@ -169,3 +169,10 @@ type GroupSolution struct {
 	Comment string
 	Author  DecisionAuthor
 }
+
+type accountSet map[string]struct{}
+
+func (s accountSet) has(account string) bool {
+	_, ok := s[account]
+	return ok
+}

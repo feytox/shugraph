@@ -100,5 +100,6 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 func (s *EventService) detectors(r EventRepositories) []schemeDetector {
 	return []schemeDetector{
 		farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms},
+		chainDetector{rules: s.rules, groups: r.Groups, chain: r.Chains},
 	}
 }
