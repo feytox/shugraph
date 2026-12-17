@@ -30,6 +30,7 @@ type GroupRules struct {
 	Window time.Duration
 	Farm   FarmRules
 	Chain  ChainRules
+	Address AddressRules
 	Risk   RiskRules
 }
 

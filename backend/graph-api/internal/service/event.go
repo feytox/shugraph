@@ -21,6 +21,7 @@ type EventRepositories struct {
 	Events eventRepository
 	Groups groupAssemblyRepository
 	Farms  farmRepository
+	Addresses addressRepository
 	Chains chainRepository
 }
 
@@ -100,6 +101,7 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 func (s *EventService) detectors(r EventRepositories) []schemeDetector {
 	return []schemeDetector{
 		farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms},
+		addressDetector{rules: s.rules, groups: r.Groups, addresses: r.Addresses},
 		chainDetector{rules: s.rules, groups: r.Groups, chain: r.Chains},
 	}
 }

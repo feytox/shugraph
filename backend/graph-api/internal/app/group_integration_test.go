@@ -72,6 +72,9 @@ func TestGroups_Scenarios(t *testing.T) {
 	scenarios := []string{
 		"device_farm",
 		"without_group",
+		"shared_address",
+		"shared_address_three_clients",
+		"farm_and_address",
 		"fast_chain",
 		"fast_chain_two_transfers",
 		"farm_and_chain",
@@ -112,6 +115,29 @@ func TestGroups_ScenarioInReverseOrderGivesSameGroup(t *testing.T) {
 	playScenario(t, sc)
 
 	require.Equal(t, expectedGroups(t, sc), storedGroups(t))
+}
+
+func TestGroups_AddressReverseOrderAndFeatures(t *testing.T) {
+	sc := loadScenario(t, "shared_address")
+	slices.Reverse(sc.Events)
+
+	clearEventTables(t)
+	playScenario(t, sc)
+
+	require.Equal(t, expectedGroups(t, sc), storedGroups(t))
+
+	var groupID string
+	require.NoError(t, testPool.QueryRow(t.Context(), "SELECT id::text FROM groups WHERE scheme = 'address'").Scan(&groupID))
+
+	var card handler.Group
+	require.Equal(t, http.StatusOK, getJSON(t, groupsPath+"/"+groupID, &card))
+	require.Equal(t, &domain.AddressFeatures{
+		ClientsCount: 4,
+		DevicesCount: 3,
+		BurstMinutes: 10,
+	}, card.Features.Address)
+	require.NotNil(t, card.RiskParts.Address)
+	require.Equal(t, 5, card.RiskParts.Address.Devices)
 }
 
 func TestGroups_FarmGrowsUntilFrozen(t *testing.T) {
@@ -175,6 +201,184 @@ func TestGroups_FarmRiskGrowsWhenCollectorAppears(t *testing.T) {
 
 	putTransferToCollector(t, 4, "b")
 	require.Equal(t, farmRisk(80, "high", 20, 0, 10), onlyGroup(t).Risk)
+}
+
+func addressRisk(score int, level string, speed, clients, devices, burst int) storedRisk {
+	return storedRisk{
+		Score: score,
+		Level: level,
+		Parts: map[string]int{"scheme": 40, "speed": speed, "clients": clients, "devices": devices, "burst": burst},
+	}
+}
+
+func TestGroups_AddressIgnoresRingTransfers(t *testing.T) {
+	sc := loadScenario(t, "address_and_ring")
+
+	clearEventTables(t)
+	playScenario(t, sc)
+
+	onlyAddress := func(groups []storedGroup) []storedGroup {
+		return slices.DeleteFunc(groups, func(group storedGroup) bool {
+			return group.Scheme != string(domain.GroupSchemeAddress)
+		})
+	}
+
+	require.Equal(t, onlyAddress(expectedGroups(t, sc)), onlyAddress(storedGroups(t)))
+}
+
+func TestGroups_AddressGrowsUntilFrozen(t *testing.T) {
+	clearEventTables(t)
+
+	putCrowdLogins(t, 0, "a", "b", "c", "d")
+	putTransferToCollector(t, 5, "a")
+	require.Empty(t, storedGroups(t))
+
+	putTransferToCollector(t, 6, "b")
+	require.Equal(t, []string{"acc-a", "acc-b", "acc-c", "acc-collector", "acc-d"}, onlyGroup(t).Members)
+	require.Equal(t, addressRisk(75, "high", 20, 0, 5, 10), onlyGroup(t).Risk)
+	requireAddressFeatures(t, `{"address":{"clients_count":4,"devices_count":4,"burst_minutes":3}}`)
+
+	putCrowdLogins(t, 20, "e")
+	require.Equal(t, []string{"acc-a", "acc-b", "acc-c", "acc-collector", "acc-d", "acc-e"}, onlyGroup(t).Members)
+	require.Equal(t, addressRisk(80, "high", 15, 10, 10, 5), onlyGroup(t).Risk)
+	requireAddressFeatures(t, `{"address":{"clients_count":5,"devices_count":5,"burst_minutes":20}}`)
+
+	putTransferToCollector(t, 40, "e")
+	require.Contains(t, onlyGroup(t).Events, "transfer-e")
+	require.Equal(t, addressRisk(75, "high", 10, 10, 10, 5), onlyGroup(t).Risk)
+
+	putLogins(t, "dev-other", 40+24*60+1, "x")
+	frozen := onlyGroup(t)
+	require.True(t, frozen.IsFrozen)
+
+	putCrowdLogins(t, 30, "f")
+	putTransferToCollector(t, 41, "f")
+	require.Equal(t, frozen, onlyGroup(t))
+}
+
+func TestGroups_AddressFrozenEventsDoNotCountForNewGroup(t *testing.T) {
+	clearEventTables(t)
+
+	putCrowdLogins(t, 0, "a", "b", "c", "d")
+	putTransferToCollector(t, 5, "a")
+	putTransferToCollector(t, 6, "b")
+
+	_, err := testPool.Exec(t.Context(), "UPDATE groups SET is_frozen = TRUE")
+	require.NoError(t, err)
+
+	putCrowdLogins(t, 10, "e", "f", "g")
+	putTransferToCollector(t, 14, "e")
+	putTransferToCollector(t, 15, "f")
+	putTransferToCollector(t, 16, "c")
+	require.Len(t, storedGroups(t), 1)
+
+	putCrowdLogins(t, 20, "h")
+
+	groups := storedGroups(t)
+	require.Len(t, groups, 2)
+	require.Equal(t, []string{"acc-collector", "acc-e", "acc-f", "acc-g", "acc-h"}, groups[1].Members)
+	require.Equal(t, []string{"login-e", "login-f", "login-g", "login-h", "transfer-e", "transfer-f"}, groups[1].Events)
+}
+
+func TestGroups_AddressFrozenTransferDoesNotMakeCollector(t *testing.T) {
+	clearEventTables(t)
+
+	putCrowdLogins(t, 0, "a", "b", "c", "d")
+	putTransferToCollector(t, 5, "a")
+	putTransferToCollector(t, 6, "b")
+
+	_, err := testPool.Exec(t.Context(), "UPDATE groups SET is_frozen = TRUE")
+	require.NoError(t, err)
+
+	require.Equal(t, http.StatusCreated, putEvent(t, loginsPath+"login-a-again", deviceLogin("dev-a", 4, "a")))
+	putCrowdLogins(t, 10, "e", "f", "g")
+	putTransferToCollector(t, 14, "e")
+	require.Len(t, storedGroups(t), 1)
+}
+
+func TestGroups_AddressRequiresCollector(t *testing.T) {
+	clearEventTables(t)
+
+	putCrowdLogins(t, 0, "a", "b", "c", "d")
+	putTransferToCollector(t, 5, "a")
+
+	require.Empty(t, storedGroups(t))
+}
+
+func TestGroups_AddressSkipsCandidateWithoutCollector(t *testing.T) {
+	clearEventTables(t)
+
+	putCrowdLogins(t, 0, "q", "r", "s", "w")
+	putCrowdLogins(t, 120, "a", "b", "c", "d")
+	putTransferToCollector(t, 130, "a")
+	putTransferToCollector(t, 131, "b")
+
+	require.Equal(t, []string{"acc-a", "acc-b", "acc-c", "acc-collector", "acc-d"}, onlyGroup(t).Members)
+}
+
+func TestGroups_AddressPrefersCrowdOverEarlierStranger(t *testing.T) {
+	clearEventTables(t)
+
+	putCrowdLogins(t, 0, "stranger")
+	putCrowdLogins(t, 15, "a", "b", "c")
+	putCrowdLogins(t, 65, "d")
+
+	for minute, client := range []string{"a", "b", "c", "d"} {
+		putTransferToCollector(t, 70+minute, client)
+	}
+
+	group := onlyGroup(t)
+	require.Equal(t, []string{"acc-a", "acc-b", "acc-c", "acc-collector", "acc-d"}, group.Members)
+	require.Contains(t, group.Events, "transfer-d")
+	requireAddressFeatures(t, `{"address":{"clients_count":4,"devices_count":4,"burst_minutes":50}}`)
+}
+
+func TestGroups_AddressFindsNestedCrowdAfterLateTransfer(t *testing.T) {
+	clearEventTables(t)
+
+	putCrowdLogins(t, 0, "stranger")
+	putCrowdLogins(t, 10, "a", "b", "c", "d")
+	putTransferToCollector(t, 24*60+5, "a")
+	require.Empty(t, storedGroups(t))
+
+	putTransferToCollector(t, 20, "b")
+
+	group := onlyGroup(t)
+	require.Equal(t, []string{"acc-a", "acc-b", "acc-c", "acc-collector", "acc-d"}, group.Members)
+	require.Equal(t, []string{"login-a", "login-b", "login-c", "login-d", "transfer-a", "transfer-b"}, group.Events)
+}
+
+func TestGroups_AddressDoesNotMergeDistantCrowds(t *testing.T) {
+	clearEventTables(t)
+
+	putCrowdLogins(t, 0, "a", "b", "c", "d")
+	putCrowdLogins(t, 300, "e", "f", "g", "h")
+	putTransferToCollector(t, 310, "e")
+	putTransferToCollector(t, 311, "f")
+
+	opened := onlyGroup(t)
+	require.Equal(t, []string{"acc-collector", "acc-e", "acc-f", "acc-g", "acc-h"}, opened.Members)
+
+	putTransferToCollector(t, 360, "a")
+	putTransferToCollector(t, 361, "b")
+	putTransferToCollector(t, 362, "c")
+	require.Equal(t, opened, onlyGroup(t))
+}
+
+func requireAddressFeatures(t *testing.T, want string) {
+	t.Helper()
+
+	var features []byte
+	require.NoError(t, testPool.QueryRow(t.Context(), "SELECT features FROM groups WHERE scheme = 'address'").Scan(&features))
+	require.JSONEq(t, want, string(features))
+}
+
+func putCrowdLogins(t *testing.T, minute int, clients ...string) {
+	t.Helper()
+
+	for i, client := range clients {
+		putLogins(t, "dev-"+client, minute+i, client)
+	}
 }
 
 func putTransferToCollector(t *testing.T, minute int, client string) {

@@ -1,0 +1,72 @@
+fullnameOverride: grafana
+priorityClassName: prod
+
+persistence:
+  enabled: false
+
+initChownData:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+startupProbe:
+  httpGet:
+    path: /healthz
+    port: grafana
+  periodSeconds: 10
+  timeoutSeconds: 10
+  failureThreshold: 30
+
+plugins:
+  - victoriametrics-logs-datasource@0.36.1
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: VictoriaMetrics
+        type: prometheus
+        url: http://victoriametrics.monitoring.svc.cluster.local:8428
+        access: proxy
+        isDefault: true
+      - name: VictoriaLogs
+        type: victoriametrics-logs-datasource
+        url: http://victorialogs.monitoring.svc.cluster.local:9428
+        access: proxy
+        isDefault: false
+
+grafana.ini:
+  analytics:
+    reporting_enabled: false
+    check_for_updates: false
+  auth:
+    disable_signout_menu: true
+  auth.proxy:
+    enabled: true
+    header_name: Remote-User
+    header_property: username
+    auto_sign_up: true
+    headers: Name:Remote-Name
+    enable_login_token: false
+  users:
+    auto_assign_org_role: Admin
+
+route:
+  main:
+    enabled: true
+    parentRefs:
+      - name: traefik-gateway
+        namespace: kube-system
+        sectionName: websecure
+    filters:
+      - type: ExtensionRef
+        extensionRef:
+          group: traefik.io
+          kind: Middleware
+          name: forward-auth
