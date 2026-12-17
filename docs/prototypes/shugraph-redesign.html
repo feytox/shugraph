@@ -59,25 +59,25 @@
 
 [data-theme='light'] {
   color-scheme: light;
-  --page: #f6f7f8;
+  --page: #ffffff;
   --panel: #ffffff;
-  --canvas: #fafbfc;
-  --field: #f0f2f5;
-  --hover: #e6e9ef;
-  --line: #dfe3eb;
-  --line-strong: #c6cdd9;
+  --canvas: #f7f8f9;
+  --field: #f2f3f5;
+  --hover: #e9ebee;
+  --line: #dfe1e5;
+  --line-strong: #b7bcc4;
   --ink: #191c21;
-  --muted: #5c6778;
+  --muted: #515966;
 
   --yellow: #ffdd2d;
   --yellow-hover: #f2cf18;
   --yellow-ink: #191c21;
   --yellow-soft: rgba(255, 221, 45, 0.35);
-  --active: #fff8d6;
-  --selected-row: #e2e4e8;
+  --active: #ffeb80;
+  --selected-row: #e7e8ea;
   --theme-hover: #e2e4e8;
   --outline: #191c21;
-  --dot: #d6dce6;
+  --dot: #dcdfe3;
 
   --hero-edge: #6f7785;
   --hero-node: #4a5260;
@@ -92,12 +92,12 @@
   --transfer-label: #495057;
   --login: #ced4da;
   --owner: #adb5bd;
-  --new: #1971c2;
-  --approved: #e03131;
-  --declined: #2f9e44;
-  --risk-low: #868e96;
-  --risk-medium: #fd7e14;
-  --risk-high: #fa5252;
+  --new: #1956a2;
+  --approved: #a51f30;
+  --declined: #126644;
+  --risk-low: #68717b;
+  --risk-medium: #b64e00;
+  --risk-high: #c93840;
   --danger: #c7322a;
   --danger-soft: rgba(199, 50, 42, 0.08);
 }
@@ -306,6 +306,20 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   gap: 10px;
 }
 
+[data-theme='light'] .hero-brand {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-theme='light'] .hero-brand::before {
+  content: '';
+  position: absolute;
+  inset: -75% -30%;
+  z-index: -1;
+  background: radial-gradient(ellipse, var(--page) 52%, transparent 72%);
+  pointer-events: none;
+}
+
 .hero-wordmark {
   display: inline-flex;
   align-items: center;
@@ -346,6 +360,11 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   border-radius: 16px;
   background: var(--panel);
   border: 1px solid var(--line);
+}
+
+[data-theme='light'] .auth-card {
+  position: relative;
+  box-shadow: 0 12px 40px rgb(25 28 33 / 8%), 0 2px 6px rgb(25 28 33 / 4%);
 }
 
 .auth-form {
@@ -521,6 +540,9 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .shell .btn-icon { min-width: var(--control-height); padding-inline: 0; font-size: 19px; }
 .shell .btn-icon svg { width: 20px; height: 20px; }
 .shell #workspace-theme:enabled:hover { background: var(--theme-hover); }
+
+[data-theme='light'] .cobrand { border-color: transparent; }
+[data-theme='light'] .user-avatar { background: var(--yellow); }
 
 .top {
   position: sticky;
