@@ -121,7 +121,7 @@ button { cursor: pointer; }
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-.field:focus-within {
+.top-controls .field:focus-within {
   outline: 2px solid var(--outline);
   outline-offset: 2px;
 }
@@ -561,9 +561,9 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   width: 100%;
   padding: 1px 0;
   min-height: 20px;
-  outline: 0;
   font-size: 13px;
 }
+.top-controls .field select { outline: 0; }
 .field input::placeholder { color: var(--muted); }
 .field option { background: var(--panel); }
 
