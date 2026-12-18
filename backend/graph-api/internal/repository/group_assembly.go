@@ -22,6 +22,22 @@ func NewPgGroupAssemblyRepository(tx pgx.Tx) *PgGroupAssemblyRepository {
 	return &PgGroupAssemblyRepository{queries: db.New(tx)}
 }
 
+func (p *PgGroupAssemblyRepository) LockIngestionShared(ctx context.Context) error {
+	if err := p.queries.LockIngestionShared(ctx); err != nil {
+		return fmt.Errorf("lock ingestion shared: %w", err)
+	}
+
+	return nil
+}
+
+func (p *PgGroupAssemblyRepository) LockIngestionExclusive(ctx context.Context) error {
+	if err := p.queries.LockIngestionExclusive(ctx); err != nil {
+		return fmt.Errorf("lock ingestion exclusive: %w", err)
+	}
+
+	return nil
+}
+
 func (p *PgGroupAssemblyRepository) LockAssembly(ctx context.Context, scheme domain.GroupScheme) error {
 	var lockKey int64
 

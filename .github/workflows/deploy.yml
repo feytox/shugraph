@@ -20,6 +20,18 @@ on:
       graph-admin-frontapp:
         type: boolean
         default: true
+      update-authelia:
+        description: Обновить Authelia (stage)
+        type: boolean
+        default: false
+      update-cert-manager:
+        description: Обновить cert-manager (stage)
+        type: boolean
+        default: false
+      update-monitoring:
+        description: Обновить мониторинг (stage)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -250,11 +262,11 @@ jobs:
           domain: ${{ vars.DOMAIN }}
 
       - name: Install cert-manager
-        if: inputs.environment == 'prod'
+        if: inputs.environment == 'prod' || inputs.update-cert-manager
         run: helmfile -f infra/k3s/cert-manager/helmfile.yaml sync
 
       - name: Apply TLS certificate
-        if: inputs.environment == 'prod'
+        if: inputs.environment == 'prod' || inputs.update-cert-manager
         run: |
           kubectl -n kube-system get secret cert-manager-cloudflare -o name
           kubectl apply -f infra/k3s/cert-manager/certificate.yaml
@@ -263,6 +275,28 @@ jobs:
       - name: Apply cluster config
         if: inputs.environment == 'prod'
         run: kubectl apply -f infra/k3s/
+
+      - name: Install Authelia
+        if: inputs.environment == 'prod' || inputs.update-authelia
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+          AUTHELIA_USERS: ${{ secrets.AUTHELIA_USERS }}
+        run: |
+          if [[ -z "$AUTHELIA_USERS" ]]; then
+            echo "::error::Set AUTHELIA_USERS in the vm environment"
+            exit 1
+          fi
+
+          kubectl create namespace authelia --dry-run=client -o yaml |
+            kubectl apply --server-side -f -
+
+          kubectl create secret generic authelia-users \
+            --namespace authelia \
+            --from-file=users.yml=/dev/stdin \
+            --dry-run=client -o yaml <<< "$AUTHELIA_USERS" |
+            kubectl apply --server-side -f -
+
+          helmfile -f infra/k3s/authelia/helmfile.yaml.gotmpl sync
 
       - name: Deploy
         working-directory: infra/deploy
@@ -273,13 +307,9 @@ jobs:
           SELECTORS: ${{ needs.plan.outputs.selectors }}
         run: |
           read -ra selectors <<< "$SELECTORS"
-          helmfile -e "$ENVIRONMENT" -l name=quota -l name=postgres "${selectors[@]}" sync
-
-      - name: Mark commit as deployed to prod
-        if: inputs.environment == 'prod' && needs.plan.outputs.all-services == 'true'
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=deploy/prod -f state=success \
-            -f target_url="$RUN_URL" -f description="Задеплоено на prod" > /dev/null
+          helmfile -e "$ENVIRONMENT" \
+            -l name=quota -l name=postgres -l name=forward-auth \
+            "${selectors[@]}" sync
 
       - name: Finish deployment record
         if: always() && steps.deployment.outputs.id
@@ -307,6 +337,23 @@ jobs:
             echo
             echo "Адрес: https://$HOST/, IP ВМ: \`$IP\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install monitoring
+        if: inputs.environment == 'prod' || inputs.update-monitoring
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+        run: |
+          kubectl create namespace monitoring --dry-run=client -o yaml |
+            kubectl apply --server-side -f -
+
+          kubectl apply -f infra/k3s/monitoring/network-policies.yaml
+          helmfile -f infra/k3s/monitoring/helmfile.yaml.gotmpl sync
+
+      - name: Mark commit as deployed to prod
+        if: inputs.environment == 'prod' && needs.plan.outputs.all-services == 'true'
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=deploy/prod -f state=success \
+            -f target_url="$RUN_URL" -f description="Задеплоено на prod" > /dev/null
 
       - name: Schedule autodown
         if: always()

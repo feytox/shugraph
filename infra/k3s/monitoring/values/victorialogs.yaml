@@ -1,0 +1,14 @@
+server:
+  fullnameOverride: victorialogs
+  priorityClassName: prod
+  retentionPeriod: 7d
+  persistentVolume:
+    enabled: true
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi

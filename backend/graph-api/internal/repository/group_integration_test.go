@@ -21,6 +21,12 @@ type seedGroup struct {
 	detected int
 }
 
+const (
+	seedDecisionComment = "решение по группе"
+	seedDecisionLogin   = "analyst"
+	seedDecisionName    = "Аналитик"
+)
+
 var seedBase = time.Date(2026, 10, 12, 18, 0, 0, 0, time.UTC)
 
 var seedGroups = []seedGroup{
@@ -49,21 +55,23 @@ func insertGroups(t *testing.T) {
 		var (
 			comment   *string
 			decidedAt *time.Time
+			login     *string
+			name      *string
 		)
 
 		if g.status != domain.GroupStatusNew {
-			text := "решение по группе"
-			at := detectedAt.Add(time.Hour)
-			comment, decidedAt = &text, &at
+			text, at := seedDecisionComment, detectedAt.Add(time.Hour)
+			byLogin, byName := seedDecisionLogin, seedDecisionName
+			comment, decidedAt, login, name = &text, &at, &byLogin, &byName
 		}
 
 		_, err := testPool.Exec(t.Context(), `
 			INSERT INTO groups (id, scheme, status, risk_score, risk_parts, risk_level, detected_at,
 			                    first_event_at, last_event_at, accounts_count, total_amount,
-			                    is_frozen, decision_comment, decided_at)
-			VALUES ($1, $2, $3, $4, '{"scheme": 55, "speed": 15}', 'low', $5, $6, $5, $7, $8, $9, $10, $11)`,
+			                    is_frozen, decision_comment, decided_at, decided_by_login, decided_by_name)
+			VALUES ($1, $2, $3, $4, '{"scheme": 55, "speed": 15}', 'low', $5, $6, $5, $7, $8, $9, $10, $11, $12, $13)`,
 			groupID(g.n), string(g.scheme), string(g.status), 10*g.n, detectedAt,
-			detectedAt.Add(-10*time.Minute), g.n, int64(g.n)*1000, g.n%2 == 0, comment, decidedAt,
+			detectedAt.Add(-10*time.Minute), g.n, int64(g.n)*1000, g.n%2 == 0, comment, decidedAt, login, name,
 		)
 		require.NoError(t, err)
 	}
@@ -119,8 +127,12 @@ func requireGroup4(t *testing.T, got domain.Group) {
 		TotalAmount:   4000,
 		IsFrozen:      true,
 		Decision: &domain.Decision{
-			Comment:   "решение по группе",
+			Comment:   seedDecisionComment,
 			DecidedAt: detectedAt.Add(time.Hour),
+			DecisionAuthor: domain.DecisionAuthor{
+				Login: seedDecisionLogin,
+				Name:  seedDecisionName,
+			},
 		},
 	}, got)
 }
@@ -202,8 +214,12 @@ func TestGroupRepository_List(t *testing.T) {
 			}
 
 			require.NotNil(t, g.Decision, "group %s", g.ID)
-			require.Equal(t, "решение по группе", g.Decision.Comment)
+			require.Equal(t, seedDecisionComment, g.Decision.Comment)
 			require.Equal(t, g.DetectedAt.Add(time.Hour), g.Decision.DecidedAt)
+			require.Equal(t, domain.DecisionAuthor{
+				Login: seedDecisionLogin,
+				Name:  seedDecisionName,
+			}, g.Decision.DecisionAuthor)
 		}
 	})
 }
