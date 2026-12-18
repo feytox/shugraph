@@ -10,16 +10,6 @@ import (
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 )
 
-type groupAssemblyRepository interface {
-	groupAssemblyLocker
-	LockIngestionShared(ctx context.Context) error
-	FreezeStale(ctx context.Context, scheme domain.GroupScheme, staleBefore time.Time) error
-	Create(ctx context.Context, group domain.Group) error
-	AddEvidence(ctx context.Context, groupID uuid.UUID, evidence domain.GroupEvidence) error
-	RefreshStats(ctx context.Context, groupID uuid.UUID) (domain.GroupStats, error)
-	UpdateRiskAndFeatures(ctx context.Context, groupID uuid.UUID, risk domain.Risk, features domain.SchemeFeatures) error
-}
-
 type farmRepository interface {
 	FindOpenGroup(ctx context.Context, deviceID string) (id uuid.UUID, found bool, err error)
 	ListOpenGroupDevices(ctx context.Context, accountID string) ([]string, error)
@@ -66,12 +56,7 @@ func (a farmDetector) AfterTransfer(ctx context.Context, event domain.TransferEv
 }
 
 func (a farmDetector) prepare(ctx context.Context, eventAt time.Time) error {
-	const scheme = domain.GroupSchemeFarm
-	if err := a.groups.LockAssembly(ctx, scheme); err != nil {
-		return err
-	}
-
-	return a.groups.FreezeStale(ctx, scheme, eventAt.Add(-a.rules.Window))
+	return lockAndFreezeStale(ctx, a.groups, domain.GroupSchemeFarm, eventAt.Add(-a.rules.Window))
 }
 
 func (a farmDetector) assembleFarm(ctx context.Context, deviceID string, eventAt time.Time) error {
@@ -92,53 +77,33 @@ func (a farmDetector) assembleFarm(ctx context.Context, deviceID string, eventAt
 		return err
 	}
 
-	groupID, err := a.ensureFarmGroup(ctx, deviceID, eventAt)
+	groupID, found, err := a.farms.FindOpenGroup(ctx, deviceID)
 	if err != nil {
 		return err
 	}
 
-	if err := a.groups.AddEvidence(ctx, groupID, a.rules.FarmEvidence(farm, transfers)); err != nil {
-		return err
-	}
+	_, err = groupAssembly{
+		scheme:   domain.GroupSchemeFarm,
+		eventAt:  eventAt,
+		evidence: a.rules.FarmEvidence(farm, transfers),
+		open:     openGroup{id: groupID, found: found},
+		score:    a.score,
+	}.save(ctx, a.groups)
 
-	stats, err := a.groups.RefreshStats(ctx, groupID)
-	if err != nil {
-		return err
-	}
-
-	facts, err := a.farms.GroupFacts(ctx, groupID)
-	if err != nil {
-		return err
-	}
-
-	risk := a.rules.Risk.ScoreFarm(stats, facts)
-	features := domain.SchemeFeatures{Farm: &domain.FarmFeatures{ClientsCount: facts.ClientsCount}}
-
-	return a.groups.UpdateRiskAndFeatures(ctx, groupID, risk, features)
+	return err
 }
 
-func (a farmDetector) ensureFarmGroup(ctx context.Context, deviceID string, eventAt time.Time) (uuid.UUID, error) {
-	id, found, err := a.farms.FindOpenGroup(ctx, deviceID)
-	if err != nil || found {
-		return id, err
+func (a farmDetector) score(
+	ctx context.Context,
+	groupID uuid.UUID,
+	stats domain.GroupStats,
+) (domain.Risk, domain.SchemeFeatures, error) {
+	facts, err := a.farms.GroupFacts(ctx, groupID)
+	if err != nil {
+		return domain.Risk{}, domain.SchemeFeatures{}, err
 	}
 
-	stats := domain.GroupStats{FirstEventAt: eventAt, LastEventAt: eventAt}
-	risk := a.rules.Risk.ScoreFarm(stats, domain.FarmFacts{})
+	features := domain.SchemeFeatures{Farm: &domain.FarmFeatures{ClientsCount: facts.ClientsCount}}
 
-	group := domain.Group{
-		ID:           uuid.New(),
-		Scheme:       domain.GroupSchemeFarm,
-		RiskScore:    risk.Score,
-		RiskParts:    risk.Parts,
-		RiskLevel:    risk.Level,
-		FirstEventAt: stats.FirstEventAt,
-		LastEventAt:  stats.LastEventAt,
-	}
-
-	if err := a.groups.Create(ctx, group); err != nil {
-		return uuid.Nil, err
-	}
-
-	return group.ID, nil
+	return a.rules.Risk.ScoreFarm(stats, facts), features, nil
 }

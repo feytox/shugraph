@@ -75,6 +75,9 @@ func TestGroups_Scenarios(t *testing.T) {
 		"shared_address",
 		"shared_address_three_clients",
 		"farm_and_address",
+		"address_and_ring",
+		"ring",
+		"ring_single_round",
 	}
 
 	for _, name := range scenarios {
@@ -172,19 +175,33 @@ func TestGroups_FarmGrowsUntilFrozen(t *testing.T) {
 	require.Equal(t, farmRisk(75, "high", 20, 5, 0), onlyGroup(t).Risk)
 }
 
-func TestGroups_FarmFreezesOnlyFarmGroups(t *testing.T) {
+func TestGroups_LoginFreezesOnlyStaleGroups(t *testing.T) {
 	clearEventTables(t)
+
+	putLogins(t, "dev-farm", 0, "a", "b", "c")
+	putRound(t, 1, 5)
+	putRound(t, 2, 10)
 	insertTestGroup(t, testGroupID, domain.GroupSchemeFarm)
 	insertTestGroup(t, testRingGroupID, domain.GroupSchemeRing)
 
-	putLogins(t, "dev-other", 0, "x")
+	putLogins(t, "dev-other", 20, "x")
 
-	frozen := make(map[string]bool)
-	for _, group := range storedGroups(t) {
-		frozen[group.Scheme] = group.IsFrozen
+	type groupAge struct {
+		scheme  string
+		isStale bool
 	}
 
-	require.Equal(t, map[string]bool{"farm": true, "ring": false}, frozen)
+	frozen := make(map[groupAge]bool)
+	for _, group := range storedGroups(t) {
+		frozen[groupAge{scheme: group.Scheme, isStale: group.LastEventAt.Before(eventTime)}] = group.IsFrozen
+	}
+
+	require.Equal(t, map[groupAge]bool{
+		{scheme: "farm", isStale: true}:  true,
+		{scheme: "ring", isStale: true}:  true,
+		{scheme: "farm", isStale: false}: false,
+		{scheme: "ring", isStale: false}: false,
+	}, frozen)
 }
 
 func TestGroups_FarmRiskGrowsWhenCollectorAppears(t *testing.T) {
@@ -206,21 +223,6 @@ func addressRisk(score int, level string, speed, clients, devices, burst int) st
 		Level: level,
 		Parts: map[string]int{"scheme": 40, "speed": speed, "clients": clients, "devices": devices, "burst": burst},
 	}
-}
-
-func TestGroups_AddressIgnoresRingTransfers(t *testing.T) {
-	sc := loadScenario(t, "address_and_ring")
-
-	clearEventTables(t)
-	playScenario(t, sc)
-
-	onlyAddress := func(groups []storedGroup) []storedGroup {
-		return slices.DeleteFunc(groups, func(group storedGroup) bool {
-			return group.Scheme != string(domain.GroupSchemeAddress)
-		})
-	}
-
-	require.Equal(t, onlyAddress(expectedGroups(t, sc)), onlyAddress(storedGroups(t)))
 }
 
 func TestGroups_AddressGrowsUntilFrozen(t *testing.T) {
