@@ -226,6 +226,21 @@ func TestGroups_AddressIgnoresRingTransfers(t *testing.T) {
 	require.Equal(t, onlyAddress(expectedGroups(t, sc)), onlyAddress(storedGroups(t)))
 }
 
+func TestGroups_ChainIgnoresRingTransfers(t *testing.T) {
+	sc := loadScenario(t, "chain_and_ring")
+
+	clearEventTables(t)
+	playScenario(t, sc)
+
+	onlyChain := func(groups []storedGroup) []storedGroup {
+		return slices.DeleteFunc(groups, func(group storedGroup) bool {
+			return group.Scheme != string(domain.GroupSchemeChain)
+		})
+	}
+
+	require.Equal(t, onlyChain(expectedGroups(t, sc)), onlyChain(storedGroups(t)))
+}
+
 func TestGroups_AddressGrowsUntilFrozen(t *testing.T) {
 	clearEventTables(t)
 
