@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
     env.VITE_ADMIN_API_PROXY_TARGET ||
     process.env.VITE_ADMIN_API_PROXY_TARGET ||
     'http://localhost:8081';
+  const graphApiProxyTarget =
+    env.VITE_API_PROXY_TARGET || process.env.VITE_API_PROXY_TARGET || 'http://localhost:8080';
 
   return {
     base: '/admin/',
@@ -20,6 +22,10 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5174,
       proxy: {
+        '/api': {
+          target: graphApiProxyTarget,
+          changeOrigin: true,
+        },
         '/admin-api': {
           target: proxyTarget,
           changeOrigin: true,

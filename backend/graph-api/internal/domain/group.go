@@ -31,6 +31,7 @@ type GroupRules struct {
 	Farm    FarmRules
 	Chain   ChainRules
 	Address AddressRules
+	Ring    RingRules
 	Risk    RiskRules
 }
 
