@@ -5,8 +5,11 @@ RUN corepack enable
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY graph-frontapp/package.json ./graph-frontapp/
 COPY graph-admin-frontapp/package.json ./graph-admin-frontapp/
+COPY packages/app-header/package.json ./packages/app-header/
+COPY packages/graph-api/package.json ./packages/graph-api/
 RUN pnpm install --frozen-lockfile
 
+COPY packages/ ./packages/
 COPY graph-frontapp/ ./graph-frontapp/
 RUN pnpm --filter graph-frontapp build
 

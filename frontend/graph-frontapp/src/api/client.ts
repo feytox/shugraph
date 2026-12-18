@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch';
-import type { paths, components } from './v1';
+import type { components, paths } from '@shugraph/graph-api';
 
 const getBaseUrl = () => {
   if (typeof window !== 'undefined' && window.location?.origin) {
