@@ -51,4 +51,14 @@ jobs:
 
       - name: Down
         if: steps.stale.outputs.skip != 'true'
-        run: infra/vm/vm.sh down
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'down' }}
+        run: |
+          if [[ $FORCE != true ]]; then
+            mode=$(infra/vm/vm.sh mode)
+            if [[ $mode == regular ]]; then
+              echo "ВМ в режиме regular, автовыключение пропущено"
+              exit 0
+            fi
+          fi
+          infra/vm/vm.sh down

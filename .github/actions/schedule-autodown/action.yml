@@ -1,0 +1,26 @@
+name: Schedule autodown
+description: Планирует автовыключение ВМ, если она в режиме preemptible
+
+inputs:
+  github-token:
+    description: Токен GitHub с правом actions:write для запуска autodown.yml
+    required: true
+  ref:
+    description: Ветка для запуска autodown.yml
+    default: ${{ github.ref_name }}
+
+runs:
+  using: composite
+  steps:
+    - name: Schedule autodown
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REF: ${{ inputs.ref }}
+      run: |
+        mode=$(infra/vm/vm.sh mode)
+        if [[ $mode == preemptible ]]; then
+          gh workflow run autodown.yml -R "$GITHUB_REPOSITORY" --ref "$REF"
+        else
+          echo "ВМ в режиме $mode, autodown не нужен"
+        fi
