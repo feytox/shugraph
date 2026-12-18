@@ -26,8 +26,8 @@
   border-radius: var(--mantine-radius-sm);
 }
 
-.user:hover,
-.user[aria-expanded='true'] {
+.userButton:hover,
+.userButton[aria-expanded='true'] {
   background: var(--mantine-color-gray-1);
 }
 

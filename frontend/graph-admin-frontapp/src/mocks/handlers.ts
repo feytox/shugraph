@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
-import type { CurrentUser, ErrorModel } from '@/api/client';
+import type { CurrentUser } from '@shugraph/app-header';
+import type { ErrorModel } from '@/api/client';
 import { currentUser } from '@/mocks/currentUser';
 
 export const DEFAULT_SCENARIOS = [

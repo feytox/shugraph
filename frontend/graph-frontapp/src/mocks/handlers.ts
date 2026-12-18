@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
+import type { CurrentUser } from '@shugraph/app-header';
 import type {
-  CurrentUser,
   ErrorModel,
   Group,
   GroupGraph,

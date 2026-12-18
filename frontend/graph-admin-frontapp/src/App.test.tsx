@@ -1,8 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
-import { logoutUrl } from '@/features/app-header/logoutUrl';
-import { currentUser } from '@/mocks/currentUser';
 import { DEFAULT_SCENARIOS, problem } from '@/mocks/handlers';
 import { server } from '@/mocks/server';
 import { renderScreen } from '@/test/renderScreen';
@@ -62,28 +60,15 @@ it('показывает список сценариев и задержку п�
   }
 });
 
-it('показывает в шапке имя, ссылку в рабочее место аналитика и выход через Authelia', async () => {
+it('на локальном хосте без Authelia оставляет ссылку в рабочее место аналитика без выхода', async () => {
+  server.use(http.get('*/api/v1/whoami', () => new HttpResponse(null, { status: 401 })));
   renderScreen();
-  fireEvent.click(await screen.findByRole('button', { name: currentUser.name }));
 
-  expect(await screen.findByRole('menuitem', { name: 'Рабочее место аналитика' })).toHaveAttribute(
+  expect(await screen.findByRole('link', { name: 'Рабочее место аналитика' })).toHaveAttribute(
     'href',
     '/'
   );
-  expect(await screen.findByRole('menuitem', { name: 'Выйти' })).toHaveAttribute(
-    'href',
-    logoutUrl(window.location)
-  );
-});
-
-it('оставляет выход, если не удалось узнать пользователя', async () => {
-  server.use(http.get('*/api/v1/whoami', () => new HttpResponse(null, { status: 500 })));
-  renderScreen();
-
-  expect(await screen.findByRole('link', { name: 'Выйти' })).toHaveAttribute(
-    'href',
-    logoutUrl(window.location)
-  );
+  expect(screen.queryByText('Выйти')).not.toBeInTheDocument();
 });
 
 it('запускает сценарий с задержкой по умолчанию delay_s=1', async () => {

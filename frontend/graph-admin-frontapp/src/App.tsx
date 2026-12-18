@@ -1,22 +1,23 @@
-import { Container, MantineProvider } from '@mantine/core';
+import { Container } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
-import { AppHeader } from '@/features/app-header/AppHeader';
+import { ShuGraphHeader } from '@shugraph/app-header';
 import { ScenariosRunner } from '@/features/scenarios-runner/ScenariosRunner';
-import { theme } from '@/theme';
 import classes from '@/App.module.css';
+
+const analystWorkplaceLink = { label: 'Рабочее место аналитика', href: '/' };
 
 export function App() {
   return (
-    <MantineProvider theme={theme} env={import.meta.env.MODE === 'test' ? 'test' : undefined}>
+    <>
       <Notifications position="bottom-right" />
       <div className={classes.page}>
-        <AppHeader />
+        <ShuGraphHeader appLink={analystWorkplaceLink} />
         <main className={classes.main}>
           <Container size="md">
             <ScenariosRunner />
           </Container>
         </main>
       </div>
-    </MantineProvider>
+    </>
   );
 }

@@ -1,5 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { graphApiClient } from '@/api/client';
+import type { components, paths } from '@shugraph/graph-api';
+import createClient from 'openapi-fetch';
+
+export type CurrentUser = components['schemas']['UserOutputBody'];
+
+const graphApiClient = createClient<paths>({
+  baseUrl: window.location.origin,
+  fetch: (...args: Parameters<typeof globalThis.fetch>) => globalThis.fetch(...args),
+});
 
 export function useCurrentUser() {
   return useQuery({
@@ -10,5 +18,6 @@ export function useCurrentUser() {
       return data;
     },
     staleTime: Infinity,
+    refetchOnWindowFocus: 'always',
   });
 }

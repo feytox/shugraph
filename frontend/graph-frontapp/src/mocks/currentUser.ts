@@ -1,4 +1,4 @@
-import type { CurrentUser } from '@/api/client';
+import type { CurrentUser } from '@shugraph/app-header';
 
 export const currentUser: CurrentUser = {
   login: 'ivan',

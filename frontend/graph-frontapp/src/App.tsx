@@ -1,4 +1,3 @@
-import { MantineProvider } from '@mantine/core';
 import { AppHeader } from '@/features/app-header/AppHeader';
 import { GroupCard } from '@/features/group-card/GroupCard';
 import { GroupNotFound, useGroupDetails } from '@/features/group-card/useGroupDetails';
@@ -11,7 +10,6 @@ import {
   useSelectedGroupId,
 } from '@/features/groups-list/useSelectedGroup';
 import { SidePanel } from '@/shared/SidePanel';
-import { theme } from '@/theme';
 import classes from '@/App.module.css';
 
 function AnalystScreen() {
@@ -83,11 +81,9 @@ function SelectedGroup({ groupId }: { groupId: string }) {
 
 export function App() {
   return (
-    <MantineProvider theme={theme} env={import.meta.env.MODE === 'test' ? 'test' : undefined}>
-      <div className={classes.page}>
-        <AppHeader />
-        <AnalystScreen />
-      </div>
-    </MantineProvider>
+    <div className={classes.page}>
+      <AppHeader />
+      <AnalystScreen />
+    </div>
   );
 }

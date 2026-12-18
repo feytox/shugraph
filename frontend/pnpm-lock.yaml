@@ -53,6 +53,9 @@ importers:
       '@mantine/notifications':
         specifier: ^9.7.1
         version: 9.7.1(@mantine/core@9.7.1(@mantine/hooks@9.7.1(react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@mantine/hooks@9.7.1(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@shugraph/app-header':
+        specifier: workspace:*
+        version: link:../packages/app-header
       '@tabler/icons-react':
         specifier: ^3.30.0
         version: 3.49.0(react@19.3.0)
@@ -111,6 +114,12 @@ importers:
       '@mantine/hooks':
         specifier: ^9.7.1
         version: 9.7.1(react@19.3.0)
+      '@shugraph/app-header':
+        specifier: workspace:*
+        version: link:../packages/app-header
+      '@shugraph/graph-api':
+        specifier: workspace:*
+        version: link:../packages/graph-api
       '@tabler/icons-react':
         specifier: ^3.30.0
         version: 3.49.0(react@19.3.0)
@@ -163,6 +172,39 @@ importers:
       vitest:
         specifier: ^5.0.3
         version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(msw@3.0.2(@types/node@26.6.4)(graphql@16.14.2)(typescript@5.9.3)(vite@8.3.3(@types/node@26.6.4)))(vite@8.3.3(@types/node@26.6.4))
+
+  packages/app-header:
+    dependencies:
+      '@shugraph/graph-api':
+        specifier: workspace:*
+        version: link:../graph-api
+      openapi-fetch:
+        specifier: ^0.17.0
+        version: 0.17.0
+    devDependencies:
+      '@mantine/core':
+        specifier: ^9.7.1
+        version: 9.7.1(@mantine/hooks@9.7.1(react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@tabler/icons-react':
+        specifier: ^3.30.0
+        version: 3.49.0(react@19.3.0)
+      '@tanstack/react-query':
+        specifier: ^5.66.0
+        version: 5.104.1(react@19.3.0)
+      '@types/react':
+        specifier: ^19.0.8
+        version: 19.3.0
+      react:
+        specifier: ^19.0.0
+        version: 19.3.0
+      vite:
+        specifier: ^8.3.3
+        version: 8.3.3(@types/node@26.6.4)
+      vitest:
+        specifier: ^5.0.3
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(msw@3.0.2(@types/node@26.6.4)(graphql@16.14.2)(typescript@5.9.3)(vite@8.3.3(@types/node@26.6.4)))(vite@8.3.3(@types/node@26.6.4))
+
+  packages/graph-api: {}
 
 packages:
 

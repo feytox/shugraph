@@ -512,6 +512,13 @@ it('после сохранения решения можно повторить
   expect(within(farmLink).getByText('Подтверждена')).toBeVisible();
 });
 
+const otherAnalystDecision = {
+  comment: 'Уже проверили, это семья',
+  decided_at: '2026-12-17T23:45:00Z',
+  decided_by_login: 'b.petrov',
+  decided_by_name: 'Борис Петров',
+};
+
 it('при конфликте перечитывает статус карточки и списка с сервера', async () => {
   const demo = createGroupsDemo();
   const groupId = farm.item.id;
@@ -523,7 +530,13 @@ it('при конфликте перечитывает статус карточ
     }),
     http.get(farmPath, () => {
       const group = demo.getGroup(groupId);
-      return group ? HttpResponse.json<Group>({ ...group, status }) : HttpResponse.error();
+      return group
+        ? HttpResponse.json<Group>({
+            ...group,
+            status,
+            decision: status === 'new' ? undefined : otherAnalystDecision,
+          })
+        : HttpResponse.error();
     }),
     http.get('*/api/v1/groups', ({ request }) =>
       HttpResponse.json(
@@ -539,6 +552,12 @@ it('при конфликте перечитывает статус карточ
   fireEvent.change(comment(), { target: { value: decisionComment } });
   fireEvent.click(approve());
   expect(await card().findByText('Отклонена')).toBeVisible();
+  expect(card().getByText(otherAnalystDecision.comment)).toBeVisible();
+  expect(card().getByText('Борис Петров')).toBeVisible();
+  expect(card().getByText('17.12.26, 23:45 UTC')).toHaveAttribute(
+    'datetime',
+    otherAnalystDecision.decided_at
+  );
   expect(await within(farmLink).findByText('Отклонена')).toBeVisible();
   expect(await card().findByRole('alert')).toHaveTextContent('По группе уже вынесено решение');
   expect(card().queryByRole('textbox', { name: 'Комментарий' })).not.toBeInTheDocument();
