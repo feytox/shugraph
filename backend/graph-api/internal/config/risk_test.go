@@ -54,6 +54,25 @@ func TestRisk_DefaultsMatchRiskMD(t *testing.T) {
 				{From: 31, Value: 0},
 			},
 		},
+		Ring: domain.RingRiskRules{
+			SchemePoints: 65,
+			RoundsPoints: domain.RiskSteps[int]{
+				{From: 2, Value: 0},
+				{From: 3, Value: 10},
+				{From: 4, Value: 15},
+			},
+			AccountsPoints: domain.RiskSteps[int]{
+				{From: 3, Value: 0},
+				{From: 4, Value: 5},
+				{From: 5, Value: 10},
+			},
+			PreservedPoints: domain.RiskSteps[int]{
+				{From: 90, Value: 0},
+				{From: 93, Value: 5},
+				{From: 96, Value: 10},
+				{From: 99, Value: 15},
+			},
+		},
 	}, risk.Rules())
 }
 
