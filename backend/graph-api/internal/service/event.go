@@ -134,6 +134,7 @@ func (s *EventService) detectors(r EventRepositories) []namedDetector {
 func observeAssembly(ctx context.Context, scheme domain.GroupScheme, fn func() error) error {
 	started := time.Now()
 	err := fn()
+
 	metrics.Default().GroupAssemblyDuration(ctx, string(scheme), time.Since(started))
 
 	return err

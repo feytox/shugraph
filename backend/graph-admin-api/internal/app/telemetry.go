@@ -20,6 +20,7 @@ import (
 func setupTelemetry(ctx context.Context) (func(context.Context) error, error) {
 	endpoint := strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
 	disabled := strings.EqualFold(strings.TrimSpace(os.Getenv("OTEL_SDK_DISABLED")), "true")
+
 	if endpoint == "" || disabled {
 		return nil, nil
 	}

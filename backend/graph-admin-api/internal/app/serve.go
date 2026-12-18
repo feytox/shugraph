@@ -24,6 +24,7 @@ func Serve(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+
 	if telemetryShutdown != nil {
 		defer func() {
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
