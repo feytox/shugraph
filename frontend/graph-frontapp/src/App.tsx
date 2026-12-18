@@ -1,4 +1,4 @@
-import { AppHeader } from '@/features/app-header/AppHeader';
+import { ShuGraphHeader } from '@shugraph/app-header';
 import { GroupCard } from '@/features/group-card/GroupCard';
 import { GroupNotFound, useGroupDetails } from '@/features/group-card/useGroupDetails';
 import { GroupDecision } from '@/features/group-decision/GroupDecision';
@@ -11,6 +11,8 @@ import {
 } from '@/features/groups-list/useSelectedGroup';
 import { SidePanel } from '@/shared/SidePanel';
 import classes from '@/App.module.css';
+
+const adminLink = { label: 'Админка', href: '/admin/', group: 'admins' };
 
 function AnalystScreen() {
   useDefaultGroupSelection();
@@ -82,7 +84,7 @@ function SelectedGroup({ groupId }: { groupId: string }) {
 export function App() {
   return (
     <div className={classes.page}>
-      <AppHeader />
+      <ShuGraphHeader appLink={adminLink} />
       <AnalystScreen />
     </div>
   );

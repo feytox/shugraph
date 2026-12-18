@@ -5,7 +5,7 @@ import { ShuGraphMark } from './ShuGraphMark';
 import { type CurrentUser, useCurrentUser } from './useCurrentUser';
 import classes from './ShuGraphHeader.module.css';
 
-export type AppLink = { label: string; href: string };
+export type AppLink = { label: string; href: string; group?: string };
 
 type HeaderLinks = { appLink?: AppLink; logout?: string };
 
@@ -14,6 +14,7 @@ const menuOffsetPx = 10;
 export function ShuGraphHeader({ appLink }: { appLink?: AppLink }) {
   const { data: user, isError } = useCurrentUser();
   const logout = logoutUrl(window.location);
+  const visibleLink = appLink && canSee(appLink, isError ? undefined : user) ? appLink : undefined;
 
   return (
     <header className={classes.header}>
@@ -24,12 +25,16 @@ export function ShuGraphHeader({ appLink }: { appLink?: AppLink }) {
         </Title>
       </Group>
       {isError ? (
-        <FallbackLinks appLink={appLink} logout={logout} />
+        <FallbackLinks appLink={visibleLink} logout={logout} />
       ) : (
-        user && <UserMenu user={user} appLink={appLink} logout={logout} />
+        user && <UserMenu user={user} appLink={visibleLink} logout={logout} />
       )}
     </header>
   );
+}
+
+function canSee(link: AppLink, user: CurrentUser | undefined) {
+  return !link.group || Boolean(user?.groups?.includes(link.group));
 }
 
 function FallbackLinks({ appLink, logout }: HeaderLinks) {
