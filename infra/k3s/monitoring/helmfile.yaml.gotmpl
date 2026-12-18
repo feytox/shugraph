@@ -1,0 +1,60 @@
+{{- $domain := requiredEnv "DOMAIN" -}}
+repositories:
+  - name: vm
+    url: https://victoriametrics.github.io/helm-charts/
+  - name: open-telemetry
+    url: https://open-telemetry.github.io/opentelemetry-helm-charts
+  - name: grafana-community
+    url: https://grafana-community.github.io/helm-charts
+
+helmDefaults:
+  wait: true
+  timeout: 300
+
+releases:
+  - name: forward-auth
+    namespace: monitoring
+    chart: ../../deploy/charts/forward-auth
+
+  - name: victoriametrics
+    namespace: monitoring
+    chart: vm/victoria-metrics-single
+    version: 0.53.0
+    values:
+      - values/victoriametrics.yaml
+
+  - name: victorialogs
+    namespace: monitoring
+    chart: vm/victoria-logs-single
+    version: 0.13.15
+    values:
+      - values/victorialogs.yaml
+
+  - name: otel-collector
+    namespace: monitoring
+    chart: open-telemetry/opentelemetry-collector
+    version: 0.185.0
+    needs:
+      - victoriametrics
+      - victorialogs
+    values:
+      - values/otel-collector.yaml
+
+  - name: grafana
+    namespace: monitoring
+    chart: grafana-community/grafana
+    version: 15.0.0
+    needs:
+      - forward-auth
+      - victoriametrics
+      - victorialogs
+    values:
+      - values/grafana.yaml
+      - grafana.ini:
+          server:
+            domain: grafana.{{ $domain }}
+            root_url: https://grafana.{{ $domain }}/
+        route:
+          main:
+            hostnames:
+              - grafana.{{ $domain }}

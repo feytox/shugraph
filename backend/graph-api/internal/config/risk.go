@@ -11,11 +11,23 @@ import (
 )
 
 type Risk struct {
-	LevelByScore             levelByScore      `env:"RISK_LEVEL_BY_SCORE" envDefault:"0:low,60:medium,75:high"`
-	SpeedPointsBySpanMinutes pointsFromZero    `env:"RISK_SPEED_POINTS_BY_SPAN_MINUTES" envDefault:"0:20,11:15,31:10,61:5,181:0"`
-	FarmSchemePoints         int               `env:"RISK_FARM_SCHEME_POINTS" envDefault:"50"`
-	FarmPointsByClients      pointsByThreshold `env:"RISK_FARM_POINTS_BY_CLIENTS" envDefault:"3:0,4:5,5:10,6:15"`
-	FarmCollectorPoints      int               `env:"RISK_FARM_COLLECTOR_POINTS" envDefault:"10"`
+	LevelByScore             levelByScore   `env:"RISK_LEVEL_BY_SCORE" envDefault:"0:low,60:medium,75:high"`
+	SpeedPointsBySpanMinutes pointsFromZero `env:"RISK_SPEED_POINTS_BY_SPAN_MINUTES" envDefault:"0:20,11:15,31:10,61:5,181:0"`
+	Farm                     FarmRisk       `envPrefix:"RISK_FARM_"`
+	Address                  AddressRisk    `envPrefix:"RISK_ADDRESS_"`
+}
+
+type FarmRisk struct {
+	SchemePoints    int               `env:"SCHEME_POINTS" envDefault:"50"`
+	PointsByClients pointsByThreshold `env:"POINTS_BY_CLIENTS" envDefault:"3:0,4:5,5:10,6:15"`
+	CollectorPoints int               `env:"COLLECTOR_POINTS" envDefault:"10"`
+}
+
+type AddressRisk struct {
+	SchemePoints    int               `env:"SCHEME_POINTS" envDefault:"40"`
+	PointsByClients pointsByThreshold `env:"POINTS_BY_CLIENTS" envDefault:"4:0,5:10,7:15"`
+	PointsByDevices pointsByThreshold `env:"POINTS_BY_DEVICES" envDefault:"2:0,3:5,5:10"`
+	PointsByBurst   pointsFromZero    `env:"POINTS_BY_BURST" envDefault:"0:10,11:5,31:0"`
 }
 
 func (r Risk) Rules() domain.RiskRules {
@@ -23,9 +35,15 @@ func (r Risk) Rules() domain.RiskRules {
 		Levels:             domain.RiskSteps[domain.RiskLevel](r.LevelByScore),
 		SpeedBySpanMinutes: domain.RiskSteps[int](r.SpeedPointsBySpanMinutes),
 		Farm: domain.FarmRiskRules{
-			SchemePoints:    r.FarmSchemePoints,
-			ClientsPoints:   domain.RiskSteps[int](r.FarmPointsByClients),
-			CollectorPoints: r.FarmCollectorPoints,
+			SchemePoints:    r.Farm.SchemePoints,
+			ClientsPoints:   domain.RiskSteps[int](r.Farm.PointsByClients),
+			CollectorPoints: r.Farm.CollectorPoints,
+		},
+		Address: domain.AddressRiskRules{
+			SchemePoints:  r.Address.SchemePoints,
+			ClientsPoints: domain.RiskSteps[int](r.Address.PointsByClients),
+			DevicesPoints: domain.RiskSteps[int](r.Address.PointsByDevices),
+			BurstPoints:   domain.RiskSteps[int](r.Address.PointsByBurst),
 		},
 	}
 }
