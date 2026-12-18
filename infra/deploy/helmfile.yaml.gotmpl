@@ -69,7 +69,7 @@ releases:
           pathPrefix: /admin-api
           hostnames: [{{ .Values.host }}]
         probes:
-            readiness: /healthz
+            readiness: /readyz
         env:
           PORT: 8081
           SERVICE_NAME: graph-admin-api

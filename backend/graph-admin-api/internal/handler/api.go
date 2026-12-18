@@ -24,6 +24,7 @@ type Deps struct {
 func New(deps Deps) http.Handler {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, accessLog(deps.Log), recoverPanics(deps.Log))
+	router.Get("/readyz", readyz)
 	registerAPI(router, deps)
 
 	return router
