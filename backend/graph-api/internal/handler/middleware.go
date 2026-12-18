@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/feytox/shugraph/backend/graph-api/internal/logattr"
+	"github.com/feytox/shugraph/backend/graph-api/internal/metrics"
 )
 
 var quietPaths = map[string]struct{}{
@@ -34,15 +35,21 @@ func accessLog(log *slog.Logger) func(http.Handler) http.Handler {
 				level = slog.LevelError
 			}
 
+			route := chi.RouteContext(r.Context()).RoutePattern()
+			if route == "" {
+				route = "unmatched"
+			}
+
 			log.LogAttrs(r.Context(), level, "http request",
 				slog.String("method", r.Method),
-				slog.String("http.route", chi.RouteContext(r.Context()).RoutePattern()),
+				slog.String("http.route", route),
 				slog.String("path", r.URL.Path),
 				slog.Int("status", ww.Status()),
 				slog.Int64("duration_ms", time.Since(started).Milliseconds()),
 				slog.String("remote_addr", r.RemoteAddr),
 				slog.String("user_agent", r.UserAgent()),
 			)
+			metrics.Default().ObserveHTTP(r.Context(), r.Method, route, ww.Status(), time.Since(started))
 		})
 	}
 }

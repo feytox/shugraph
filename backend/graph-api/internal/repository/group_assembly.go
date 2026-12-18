@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
+	"github.com/feytox/shugraph/backend/graph-api/internal/metrics"
 	"github.com/feytox/shugraph/backend/graph-api/internal/repository/db"
 )
 
@@ -97,6 +98,8 @@ func (p *PgGroupAssemblyRepository) Create(ctx context.Context, group domain.Gro
 	if err != nil {
 		return fmt.Errorf("insert group: %w", err)
 	}
+
+	metrics.Default().GroupFound(ctx, string(group.Scheme))
 
 	return nil
 }

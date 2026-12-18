@@ -53,6 +53,8 @@ releases:
           PORT: 8080
           SERVICE_NAME: graph-api
           DEPLOYMENT_ENVIRONMENT: {{ .Environment.Name }}
+          OTEL_EXPORTER_OTLP_ENDPOINT: {{ if eq .Environment.Name "prod" }}"http://otel-collector.monitoring.svc.cluster.local:4318"{{ else }}""{{ end }}
+          OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
 
   - name: graph-admin-api
     namespace: {{ .Values.namespace }}
@@ -75,6 +77,8 @@ releases:
           SERVICE_NAME: graph-admin-api
           DEPLOYMENT_ENVIRONMENT: {{ .Environment.Name }}
           GRAPH_API_URL: http://graph-api:8080
+          OTEL_EXPORTER_OTLP_ENDPOINT: {{ if eq .Environment.Name "prod" }}"http://otel-collector.monitoring.svc.cluster.local:4318"{{ else }}""{{ end }}
+          OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
 
   - name: graph-frontapp
     namespace: {{ .Values.namespace }}
