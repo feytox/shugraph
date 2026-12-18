@@ -18,9 +18,9 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
         REF: ${{ inputs.ref }}
       run: |
-        mode=$(infra/vm/vm.sh mode)
-        if [[ $mode == preemptible ]]; then
-          gh workflow run autodown.yml -R "$GITHUB_REPOSITORY" --ref "$REF"
+        mode=$(infra/vm/vm.sh mode) || mode=unknown
+        if [[ $mode == regular ]]; then
+          echo "ВМ в режиме regular, autodown не нужен"
         else
-          echo "ВМ в режиме $mode, autodown не нужен"
+          gh workflow run autodown.yml -R "$GITHUB_REPOSITORY" --ref "$REF"
         fi
