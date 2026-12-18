@@ -50,6 +50,12 @@ func newRoundSearch(rules RingRules, candidate RingCandidate, openRounds []RingR
 		search.lastAt = search.byTime[len(search.byTime)-1].OccurredAt
 	}
 
+	for _, round := range openRounds {
+		if round.last().OccurredAt.After(search.lastAt) {
+			search.lastAt = round.last().OccurredAt
+		}
+	}
+
 	return search
 }
 

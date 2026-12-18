@@ -168,6 +168,26 @@ func TestGroups_RingIgnoresEarlyTransferOutsideWindow(t *testing.T) {
 	}, onlyGroup(t).Events)
 }
 
+func TestGroups_RingAddsLateRoundWithinWindowOfCountedOnes(t *testing.T) {
+	clearEventTables(t)
+
+	putRound(t, 1, 24*60)
+	putRound(t, 2, 24*60+10)
+	require.Len(t, onlyGroup(t).Events, 6)
+
+	putRingTransfer(t, "early", 1, [2]string{"a", "b"})
+	putRound(t, 3, 3)
+
+	group := onlyGroup(t)
+	require.Equal(t, []string{
+		"round-1-0", "round-1-1", "round-1-2",
+		"round-2-0", "round-2-1", "round-2-2",
+		"round-3-0", "round-3-1", "round-3-2",
+	}, group.Events)
+	require.Equal(t, 90, group.Risk.Score)
+	requireRingFeatures(t, 3, 100)
+}
+
 func ringRisk(score, speed, rounds int) storedRisk {
 	return storedRisk{
 		Score: score,
