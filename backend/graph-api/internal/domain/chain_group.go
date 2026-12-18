@@ -71,11 +71,20 @@ func (b *chainGroupBuckets) add(groupID uuid.UUID, cand chainCandidate) {
 	b.byGroup[groupID] = append(b.byGroup[groupID], cand)
 }
 
-func (b *chainGroupBuckets) resolve(isUpper bool, plan *ChainGroupPlan) {
+func (b *chainGroupBuckets) resolve(isUpper bool, extended map[uuid.UUID]struct{}, plan *ChainGroupPlan) {
 	for _, groupID := range b.order {
 		candidates := b.byGroup[groupID]
+		if _, exists := extended[groupID]; exists {
+			for _, cand := range candidates {
+				plan.Create = append(plan.Create, cand.chain)
+			}
+
+			continue
+		}
+
 		winnerIdx := pickBestChainExtension(candidates, isUpper)
 
+		extended[groupID] = struct{}{}
 		plan.Extend = append(plan.Extend, ChainExtension{
 			GroupID: groupID,
 			Chain:   candidates[winnerIdx].chain,
@@ -118,8 +127,9 @@ func (g OpenChainGroups) Plan(anchorEventID string, chains []Chain) ChainGroupPl
 		plan.Create = append(plan.Create, chain)
 	}
 
-	uppers.resolve(true, &plan)
-	suffixes.resolve(false, &plan)
+	extended := make(map[uuid.UUID]struct{}, len(uppers.order)+len(suffixes.order))
+	uppers.resolve(true, extended, &plan)
+	suffixes.resolve(false, extended, &plan)
 
 	return plan
 }
@@ -239,16 +249,11 @@ func pickBestChainExtension(candidates []chainCandidate, isUpper bool) int {
 		return top[0]
 	}
 
-	if isUpper {
-		top = filterByEarliestSuffixDetectedAt(candidates, top)
-		if len(top) == 1 {
-			return top[0]
-		}
-	}
+	useSuffixDetectedAt := isUpper && allHaveImmediateSuffix(candidates, top)
 
 	bestIdx := top[0]
 	for _, idx := range top[1:] {
-		if compareExtensionTieBreak(candidates[idx], candidates[bestIdx], isUpper) < 0 {
+		if compareExtensionTieBreak(candidates[idx], candidates[bestIdx], isUpper, useSuffixDetectedAt) < 0 {
 			bestIdx = idx
 		}
 	}
@@ -256,52 +261,39 @@ func pickBestChainExtension(candidates []chainCandidate, isUpper bool) int {
 	return bestIdx
 }
 
-func filterByEarliestSuffixDetectedAt(candidates []chainCandidate, indices []int) []int {
-	var minDetectedAt time.Time
-
-	for i, idx := range indices {
-		cand := candidates[idx]
-		suffix := cand.suffix
-
-		if suffix == nil || suffix.start != cand.anchorIdx+1 {
-			return indices
-		}
-
-		if i == 0 || suffix.group.DetectedAt.Before(minDetectedAt) {
-			minDetectedAt = suffix.group.DetectedAt
-		}
-	}
-
-	filtered := make([]int, 0, len(indices))
+func allHaveImmediateSuffix(candidates []chainCandidate, indices []int) bool {
 	for _, idx := range indices {
-		if candidates[idx].suffix.group.DetectedAt.Equal(minDetectedAt) {
-			filtered = append(filtered, idx)
+		cand := candidates[idx]
+		if cand.suffix == nil || cand.suffix.start != cand.anchorIdx+1 {
+			return false
 		}
 	}
 
-	return filtered
+	return true
 }
 
-func compareExtensionTieBreak(a, b chainCandidate, isUpper bool) int {
-	if isUpper {
-		aLast := a.chain.Transfers[len(a.chain.Transfers)-1].OccurredAt
-		bLast := b.chain.Transfers[len(b.chain.Transfers)-1].OccurredAt
+func compareExtensionTieBreak(a, b chainCandidate, isUpper, useSuffixDetectedAt bool) int {
+	aTime, aRest := extensionTieBreakKey(a, isUpper, useSuffixDetectedAt)
+	bTime, bRest := extensionTieBreakKey(b, isUpper, useSuffixDetectedAt)
 
-		if n := aLast.Compare(bLast); n != 0 {
-			return n
-		}
-
-		return compareTransferEventIDs(a.chain.Transfers[a.upper.end+1:], b.chain.Transfers[b.upper.end+1:])
-	}
-
-	aFirst := a.chain.Transfers[0].OccurredAt
-	bFirst := b.chain.Transfers[0].OccurredAt
-
-	if n := aFirst.Compare(bFirst); n != 0 {
+	if n := aTime.Compare(bTime); n != 0 {
 		return n
 	}
 
-	return compareTransferEventIDs(a.chain.Transfers[:a.suffix.start], b.chain.Transfers[:b.suffix.start])
+	return compareTransferEventIDs(aRest, bRest)
+}
+
+func extensionTieBreakKey(cand chainCandidate, isUpper, useSuffixDetectedAt bool) (time.Time, []ChainTransfer) {
+	if !isUpper {
+		return cand.chain.Transfers[0].OccurredAt, cand.chain.Transfers[:cand.suffix.start]
+	}
+
+	rest := cand.chain.Transfers[cand.upper.end+1:]
+	if useSuffixDetectedAt {
+		return cand.suffix.group.DetectedAt, rest
+	}
+
+	return cand.chain.Transfers[len(cand.chain.Transfers)-1].OccurredAt, rest
 }
 
 func compareTransferEventIDs(a, b []ChainTransfer) int {
