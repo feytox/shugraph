@@ -2,6 +2,7 @@
 # Включает и выключает ВМ с k3s.
 #   up    запускает ВМ, ждёт готовности k3s и печатает IP
 #   down  останавливает ВМ
+#   mode [regular|preemptible]  без аргумента печатает режим, с аргументом останавливает ВМ и переключает режим
 # Нужны yc с ролями compute.editor на ВМ и vpc.publicAdmin на каталог, jq и ssh для up.
 # VM_ID: ID ВМ. Если не задан, скрипт берёт переменную VM_ID окружения vm на GitHub через gh.
 # SSH_KEY: ключ для up, по умолчанию ~/.ssh/shugraph-ci.
@@ -13,6 +14,9 @@ SSH_KEY=${SSH_KEY:-$HOME/.ssh/shugraph-ci}
 
 vm() { yc compute instance get --id "$VM_ID" --format json; }
 status() { vm | jq -r .status; }
+current_mode() {
+  vm | jq -er 'if .scheduling_policy.preemptible == true then "preemptible" else "regular" end'
+}
 
 # Во время сбоев облака yc может упасть, хотя операция прошла, поэтому ориентируемся на статус ВМ, а не на код возврата.
 wait_status() {
@@ -152,7 +156,69 @@ down() {
   esac
 }
 
+wait_mode() {
+  local want=$1
+  for _ in $(seq 30); do
+    [[ $(current_mode) == "$want" ]] && return 0
+    sleep 2
+  done
+  echo "Режим ВМ не стал $want за минуту, текущий: $(current_mode)" >&2
+  return 1
+}
+
+update_preemptible() {
+  local want=$1 flag=$2
+  for _ in $(seq 12); do
+    yc compute instance update --id "$VM_ID" --preemptible="$flag" --async > /dev/null && return 0
+    [[ $(current_mode) == "$want" ]] && return 0
+    sleep 5
+  done
+  echo "Не удалось переключить режим ВМ на $want за минуту" >&2
+  return 1
+}
+
+mode() {
+  if (( $# == 0 )); then
+    current_mode
+    return
+  fi
+  if (( $# != 1 )); then
+    usage
+    return 1
+  fi
+
+  local want=$1 flag
+  case $want in
+    regular) flag=false ;;
+    preemptible) flag=true ;;
+    *) usage; return 1 ;;
+  esac
+
+  local current
+  current=$(current_mode)
+  if [[ $current == "$want" ]]; then
+    echo "Режим ВМ уже $want"
+    return 0
+  fi
+
+  down
+  update_preemptible "$want" "$flag"
+  wait_mode "$want"
+  echo "Режим ВМ переключён на $want"
+}
+
+usage() {
+  echo "usage: $0 up|down|mode [regular|preemptible]" >&2
+}
+
 case ${1:-} in
-  up | down) "$1" ;;
-  *) echo "usage: $0 up|down" >&2; exit 1 ;;
+  up | down)
+    (( $# == 1 )) || { usage; exit 1; }
+    "$1"
+    ;;
+  mode)
+    shift
+    mode "$@"
+    ;;
+  *) usage; exit 1 ;;
 esac

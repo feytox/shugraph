@@ -31,7 +31,8 @@ jobs:
           sa-key: ${{ secrets.YC_SA_KEY }}
           folder-id: ${{ vars.YC_FOLDER_ID }}
 
-      - uses: ./.github/actions/vm-up # zizmor: ignore[self-repository]
+      - id: up
+        uses: ./.github/actions/vm-up # zizmor: ignore[self-repository]
         with:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -39,7 +40,7 @@ jobs:
           domain: ${{ vars.DOMAIN }}
 
       - name: Schedule autodown
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run autodown.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        if: always() && steps.up.outcome != 'skipped'
+        uses: ./.github/actions/schedule-autodown # zizmor: ignore[self-repository]
+        with:
+          github-token: ${{ github.token }}
