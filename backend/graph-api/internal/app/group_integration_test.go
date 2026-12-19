@@ -78,6 +78,10 @@ func TestGroups_Scenarios(t *testing.T) {
 		"address_and_ring",
 		"ring",
 		"ring_single_round",
+		"chain_and_ring",
+		"fast_chain",
+		"fast_chain_two_transfers",
+		"farm_and_chain",
 	}
 
 	for _, name := range scenarios {
@@ -364,6 +368,71 @@ func TestGroups_AddressDoesNotMergeDistantCrowds(t *testing.T) {
 	require.Equal(t, opened, onlyGroup(t))
 }
 
+func TestGroups_ChainFreezesAndFrozenTransfersDoNotCountForNewGroup(t *testing.T) {
+	clearEventTables(t)
+
+	putTransfer(t, "tr-1", 0*time.Minute, "a", "b", 10000)
+	putTransfer(t, "tr-2", 2*time.Minute, "b", "c", 9800)
+	putTransfer(t, "tr-3", 4*time.Minute, "c", "d", 9600)
+
+	require.False(t, onlyGroup(t).IsFrozen)
+
+	putLogins(t, "dev-other", 4+24*60+1, "x")
+	frozen := onlyGroup(t)
+	require.True(t, frozen.IsFrozen)
+
+	putTransfer(t, "tr-4", 6*time.Minute, "d", "e", 9500)
+	putTransfer(t, "tr-5", 8*time.Minute, "e", "f", 9400)
+	require.Equal(t, []storedGroup{frozen}, storedGroups(t))
+
+	putTransfer(t, "tr-6", 10*time.Minute, "f", "g", 9300)
+
+	groups := storedGroups(t)
+	require.Len(t, groups, 2)
+	require.Equal(t, frozen, groups[0])
+	require.Equal(t, []string{"tr-4", "tr-5", "tr-6"}, groups[1].Events)
+}
+
+func TestGroups_ChainUpdatesFeaturesAndRisk(t *testing.T) {
+	sc := loadScenario(t, "fast_chain")
+
+	clearEventTables(t)
+
+	var groupID string
+
+	for _, raw := range sc.Events {
+		event := playEvent(t, raw)
+
+		switch event.EventID {
+		case "evt-fc-with-0003":
+			require.NoError(t, testPool.QueryRow(
+				t.Context(),
+				"SELECT id::text FROM groups WHERE scheme = 'chain'",
+			).Scan(&groupID))
+
+			var card handler.Group
+			require.Equal(t, http.StatusOK, getJSON(t, groupsPath+"/"+groupID, &card))
+			require.Equal(t, &domain.ChainFeatures{
+				HopsCount:        3,
+				PreservedPercent: 95,
+			}, card.Features.Chain)
+		case "evt-fc-with-0004":
+			require.NotEmpty(t, groupID)
+
+			var card handler.Group
+			require.Equal(t, http.StatusOK, getJSON(t, groupsPath+"/"+groupID, &card))
+			require.Equal(t, &domain.ChainFeatures{
+				HopsCount:        4,
+				PreservedPercent: 94,
+			}, card.Features.Chain)
+			require.Equal(t, 85, card.RiskScore)
+		}
+	}
+
+	require.NotEmpty(t, groupID)
+	require.Len(t, storedGroups(t), 1)
+}
+
 func requireAddressFeatures(t *testing.T, want string) {
 	t.Helper()
 
@@ -468,6 +537,21 @@ func putLogins(t *testing.T, deviceID string, minute int, clients ...string) {
 	}
 }
 
+func putTransfer(t *testing.T, id string, duration time.Duration, from, to string, amount int64) {
+	t.Helper()
+
+	transfer := handler.TransferPayload{
+		OccurredAt:    eventTime.Add(duration),
+		FromAccountID: "acc-" + from,
+		FromClientID:  "cli-" + from,
+		ToAccountID:   "acc-" + to,
+		ToClientID:    "cli-" + to,
+		Amount:        amount,
+	}
+
+	require.Equal(t, http.StatusCreated, putEvent(t, transfersPath+id, transfer))
+}
+
 func deviceLogin(deviceID string, minute int, client string) handler.LoginPayload {
 	return handler.LoginPayload{
 		OccurredAt: eventTime.Add(time.Duration(minute) * time.Minute),
@@ -503,30 +587,38 @@ func playScenario(t *testing.T, sc scenario) {
 	t.Helper()
 
 	for _, raw := range sc.Events {
-		event := decodeScenarioEvent(t, raw)
-
-		var (
-			path string
-			body any
-		)
-
-		switch event.Type {
-		case "login":
-			var login handler.LoginPayload
-			require.NoError(t, json.Unmarshal(raw, &login))
-
-			path, body = loginsPath+event.EventID, login
-		case "transfer":
-			var transfer handler.TransferPayload
-			require.NoError(t, json.Unmarshal(raw, &transfer))
-
-			path, body = transfersPath+event.EventID, transfer
-		default:
-			require.FailNow(t, fmt.Sprintf("unknown event type %q", event.Type))
-		}
-
-		require.Equal(t, http.StatusCreated, putEvent(t, path, body), event.EventID)
+		playEvent(t, raw)
 	}
+}
+
+func playEvent(t *testing.T, raw json.RawMessage) scenarioEvent {
+	t.Helper()
+
+	event := decodeScenarioEvent(t, raw)
+
+	var (
+		path string
+		body any
+	)
+
+	switch event.Type {
+	case "login":
+		var login handler.LoginPayload
+		require.NoError(t, json.Unmarshal(raw, &login))
+
+		path, body = loginsPath+event.EventID, login
+	case "transfer":
+		var transfer handler.TransferPayload
+		require.NoError(t, json.Unmarshal(raw, &transfer))
+
+		path, body = transfersPath+event.EventID, transfer
+	default:
+		require.FailNow(t, fmt.Sprintf("unknown event type %q", event.Type))
+	}
+
+	require.Equal(t, http.StatusCreated, putEvent(t, path, body), event.EventID)
+
+	return event
 }
 
 func decodeScenarioEvent(t *testing.T, raw json.RawMessage) scenarioEvent {

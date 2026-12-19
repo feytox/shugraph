@@ -31,12 +31,19 @@ type RiskRules struct {
 	Farm               FarmRiskRules
 	Address            AddressRiskRules
 	Ring               RingRiskRules
+	Chain              ChainRiskRules
 }
 
 type FarmRiskRules struct {
 	SchemePoints    int
 	ClientsPoints   RiskSteps[int]
 	CollectorPoints int
+}
+
+type ChainRiskRules struct {
+	SchemePoints    int
+	HopsPoints      RiskSteps[int]
+	PreservedPoints RiskSteps[int]
 }
 
 type FarmFacts struct {
@@ -51,6 +58,13 @@ type farmRiskParts struct {
 	Collector int `json:"collector"`
 }
 
+type chainRiskParts struct {
+	Scheme    int `json:"scheme"`
+	Speed     int `json:"speed"`
+	Hops      int `json:"hops"`
+	Preserved int `json:"preserved"`
+}
+
 func (r RiskRules) ScoreFarm(stats GroupStats, facts FarmFacts) Risk {
 	parts := farmRiskParts{
 		Scheme:  r.Farm.SchemePoints,
@@ -62,7 +76,22 @@ func (r RiskRules) ScoreFarm(stats GroupStats, facts FarmFacts) Risk {
 		parts.Collector = r.Farm.CollectorPoints
 	}
 
-	score := min(maxRiskScore, parts.Scheme+parts.Speed+parts.Clients+parts.Collector)
+	return r.buildRisk(parts.Scheme+parts.Speed+parts.Clients+parts.Collector, parts)
+}
+
+func (r RiskRules) ScoreChain(stats GroupStats, features ChainFeatures) Risk {
+	parts := chainRiskParts{
+		Scheme:    r.Chain.SchemePoints,
+		Speed:     r.SpeedBySpanMinutes.At(stats.SpanMinutes()),
+		Hops:      r.Chain.HopsPoints.At(features.HopsCount),
+		Preserved: r.Chain.PreservedPoints.At(features.PreservedPercent),
+	}
+
+	return r.buildRisk(parts.Scheme+parts.Speed+parts.Hops+parts.Preserved, parts)
+}
+
+func (r RiskRules) buildRisk(total int, parts any) Risk {
+	score := min(maxRiskScore, total)
 
 	return Risk{
 		Score: score,
