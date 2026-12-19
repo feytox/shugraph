@@ -1,0 +1,52 @@
+name: vm-mode
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Режим ВМ
+        type: choice
+        options: [regular, preemptible]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vm
+  queue: max
+
+jobs:
+  mode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment:
+      name: vm
+      deployment: false
+    env:
+      VM_ID: ${{ vars.VM_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-yc # zizmor: ignore[self-repository]
+        with:
+          sa-key: ${{ secrets.YC_SA_KEY }}
+          folder-id: ${{ vars.YC_FOLDER_ID }}
+
+      - name: Switch VM mode
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          infra/vm/vm.sh mode "$MODE"
+          echo "Режим ВМ: \`$MODE\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - id: up
+        if: inputs.mode == 'regular'
+        uses: ./.github/actions/vm-up # zizmor: ignore[self-repository]
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-zone-id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          domain: ${{ vars.DOMAIN }}
