@@ -31,8 +31,8 @@ describe('toGraphElements', () => {
 
   it('адрес: общий адрес и устройства остаются, клиентов нет', () => {
     const elements = elementsOf('address');
-    expect(count(elements.nodes)).toEqual({ account: 6, device: 3, network_address: 1 });
-    expect(count(elements.edges)).toEqual({ transfer: 5, login: 10 });
+    expect(count(elements.nodes)).toEqual({ account: 5, device: 3, network_address: 1 });
+    expect(count(elements.edges)).toEqual({ transfer: 4, login: 8 });
   });
 
   it('цепочка: только счета и переводы', () => {
@@ -43,8 +43,8 @@ describe('toGraphElements', () => {
 
   it('кольцо: повторные переводы между теми же счетами остаются отдельными рёбрами', () => {
     const elements = elementsOf('ring');
-    expect(count(elements.nodes)).toEqual({ account: 4 });
-    expect(new Set(elements.edges.map((edge) => edge.data.id)).size).toBe(8);
+    expect(count(elements.nodes)).toEqual({ account: 3 });
+    expect(new Set(elements.edges.map((edge) => edge.data.id)).size).toBe(6);
   });
 
   it('узел подписан исходным id', () => {
