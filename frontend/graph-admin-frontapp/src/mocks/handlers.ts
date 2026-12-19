@@ -1,7 +1,11 @@
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { http, HttpResponse } from 'msw';
 import type { CurrentUser } from '@shugraph/app-header';
-import type { ErrorModel } from '@/api/client';
+import type { CleanupDataInputBody, DataCleanupOutputBody, ErrorModel } from '@/api/client';
 import { currentUser } from '@/mocks/currentUser';
+
+dayjs.extend(utc);
 
 export const DEFAULT_SCENARIOS = [
   'device_farm',
@@ -10,6 +14,16 @@ export const DEFAULT_SCENARIOS = [
   'ring',
   'without_group',
 ];
+
+export const DEFAULT_CLEANUP_RESULT: DataCleanupOutputBody = {
+  deleted_groups: 2,
+  deleted_events: 14,
+};
+
+export const DEFAULT_RESET_RESULT: DataCleanupOutputBody = {
+  deleted_groups: 5,
+  deleted_events: 42,
+};
 
 export function createHandlers(scenarios: string[] = DEFAULT_SCENARIOS) {
   return [
@@ -34,6 +48,41 @@ export function createHandlers(scenarios: string[] = DEFAULT_SCENARIOS) {
 
         return new HttpResponse(null, { status: 202 });
       }
+    ),
+
+    http.post<never, CleanupDataInputBody, DataCleanupOutputBody | ErrorModel>(
+      '*/admin-api/v1/data/cleanup',
+      async ({ request }) => {
+        const rawBody: unknown = await request.json().catch(() => null);
+        if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+          return problem(400, 'Bad Request', 'Invalid request body');
+        }
+
+        const { from: rawFrom, to: rawTo } = rawBody as Record<string, unknown>;
+        if (
+          (rawFrom !== undefined && typeof rawFrom !== 'string') ||
+          (rawTo !== undefined && typeof rawTo !== 'string')
+        ) {
+          return problem(422, 'Unprocessable Entity', 'from and to must be RFC3339 timestamps');
+        }
+
+        const from = rawFrom !== undefined ? dayjs.utc(rawFrom) : null;
+        const to = rawTo !== undefined ? dayjs.utc(rawTo) : null;
+
+        if ((from && !from.isValid()) || (to && !to.isValid())) {
+          return problem(422, 'Unprocessable Entity', 'Invalid timestamp format');
+        }
+
+        if (from && to && !from.isBefore(to)) {
+          return problem(422, 'Unprocessable Entity', 'cleanup period start must be before end');
+        }
+
+        return HttpResponse.json<DataCleanupOutputBody>(DEFAULT_CLEANUP_RESULT);
+      }
+    ),
+
+    http.post<never, never, DataCleanupOutputBody | ErrorModel>('*/admin-api/v1/data/reset', () =>
+      HttpResponse.json<DataCleanupOutputBody>(DEFAULT_RESET_RESULT)
     ),
   ];
 }
