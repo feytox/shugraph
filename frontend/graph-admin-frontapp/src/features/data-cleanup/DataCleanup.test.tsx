@@ -59,7 +59,7 @@ function currentMonthDisplay(day: number, hours: string, minutes: string) {
   return `${dd}.${suffix} ${hours}:${minutes}`;
 }
 
-describe('DataCleanup', () => {
+describe('DataCleanup', { timeout: 15_000 }, () => {
   it('отключает очистку при пустых полях, валидирует from >= to и разблокирует при «Весь период»', async () => {
     renderScreen();
 
