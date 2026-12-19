@@ -37,6 +37,7 @@ type Groups struct {
 	Farm    Farm          `envPrefix:"FARM_"`
 	Address Address       `envPrefix:"ADDRESS_"`
 	Ring    Ring          `envPrefix:"RING_"`
+	Chain   Chain         `envPrefix:"CHAIN_"`
 	Risk    Risk
 }
 
@@ -60,6 +61,13 @@ type Ring struct {
 	MaxPreservedPercent int `env:"MAX_PRESERVED_PERCENT" envDefault:"110"`
 }
 
+type Chain struct {
+	MinTransferCount    int           `env:"MIN_TRANSFER_COUNT" envDefault:"3"`
+	MinPreservedPercent int           `env:"MIN_PRESERVED_PERCENT" envDefault:"90"`
+	MaxPreservedPercent int           `env:"MAX_PRESERVED_PERCENT" envDefault:"110"`
+	TimeWindow          time.Duration `env:"TIME_WINDOW" envDefault:"60m"`
+}
+
 func (g Groups) Rules() domain.GroupRules {
 	return domain.GroupRules{
 		Window: g.Window,
@@ -74,6 +82,12 @@ func (g Groups) Rules() domain.GroupRules {
 			MinCollectorSenders: g.Address.MinCollectorSenders,
 		},
 		Ring: domain.RingRules(g.Ring),
+		Chain: domain.ChainRules{
+			MinTransferCount:    g.Chain.MinTransferCount,
+			MinPreservedPercent: g.Chain.MinPreservedPercent,
+			MaxPreservedPercent: g.Chain.MaxPreservedPercent,
+			TimeWindow:          g.Chain.TimeWindow,
+		},
 		Risk: g.Risk.Rules(),
 	}
 }

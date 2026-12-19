@@ -16,6 +16,7 @@ type Risk struct {
 	Farm                     FarmRisk       `envPrefix:"RISK_FARM_"`
 	Address                  AddressRisk    `envPrefix:"RISK_ADDRESS_"`
 	Ring                     RingRisk       `envPrefix:"RISK_RING_"`
+	Chain                    ChainRisk      `envPrefix:"RISK_CHAIN_"`
 }
 
 type FarmRisk struct {
@@ -38,6 +39,12 @@ type RingRisk struct {
 	PointsByPreservedPercent pointsByThreshold `env:"POINTS_BY_PRESERVED_PERCENT" envDefault:"90:0,93:5,96:10,99:15"`
 }
 
+type ChainRisk struct {
+	ChainSchemePoints      int               `env:"SCHEME_POINTS" envDefault:"55"`
+	ChainPointsByHops      pointsByThreshold `env:"POINTS_BY_HOPS" envDefault:"3:0,4:10,5:15"`
+	ChainPointsByPreserved pointsByThreshold `env:"POINTS_BY_PRESERVED" envDefault:"90:0,93:5,96:10,99:15"`
+}
+
 func (r Risk) Rules() domain.RiskRules {
 	return domain.RiskRules{
 		Levels:             domain.RiskSteps[domain.RiskLevel](r.LevelByScore),
@@ -58,6 +65,11 @@ func (r Risk) Rules() domain.RiskRules {
 			RoundsPoints:    domain.RiskSteps[int](r.Ring.PointsByRounds),
 			AccountsPoints:  domain.RiskSteps[int](r.Ring.PointsByAccounts),
 			PreservedPoints: domain.RiskSteps[int](r.Ring.PointsByPreservedPercent),
+		},
+		Chain: domain.ChainRiskRules{
+			SchemePoints:    r.Chain.ChainSchemePoints,
+			HopsPoints:      domain.RiskSteps[int](r.Chain.ChainPointsByHops),
+			PreservedPoints: domain.RiskSteps[int](r.Chain.ChainPointsByPreserved),
 		},
 	}
 }

@@ -4,7 +4,6 @@ package app
 
 import (
 	"fmt"
-	"net/http"
 	"slices"
 	"testing"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
-	"github.com/feytox/shugraph/backend/graph-api/internal/handler"
 )
 
 func TestGroups_RingNextToChain(t *testing.T) {
@@ -86,12 +84,17 @@ func TestGroups_RingsWithDifferentAccountsAreSeparate(t *testing.T) {
 
 	for round := range 2 {
 		for hop, link := range [][2]string{{"a", "b"}, {"b", "c"}, {"c", "d"}, {"d", "a"}} {
-			putRingTransfer(t, fmt.Sprintf("wide-%d-%d", round, hop), 20+round*10+hop, link)
+			putTransfer(t, fmt.Sprintf("wide-%d-%d", round, hop), time.Duration(20+round*10+hop)*time.Minute, link[0], link[1], 10000)
 		}
 	}
 
 	var members [][]string
+
 	for _, group := range storedGroups(t) {
+		if group.Scheme != string(domain.GroupSchemeRing) {
+			continue
+		}
+
 		members = append(members, group.Members)
 	}
 
@@ -109,7 +112,7 @@ func TestGroups_RingKeepsRoundsAfterLateTransfer(t *testing.T) {
 
 	opened := onlyGroup(t)
 
-	putRingTransfer(t, "late", 1, [2]string{"c", "a"})
+	putTransfer(t, "late", time.Minute, "c", "a", 10000)
 	require.Equal(t, opened, onlyGroup(t))
 
 	putRound(t, 3, 20)
@@ -123,9 +126,9 @@ func TestGroups_RingKeepsCountedRoundTransfersInPlace(t *testing.T) {
 	putRound(t, 1, 0)
 	putRound(t, 2, 10)
 
-	putRingTransferOf(t, "a-return", 12*time.Minute, [2]string{"c", "a"}, 9000)
-	putRingTransferOf(t, "third-1", 13*time.Minute, [2]string{"a", "b"}, 9500)
-	putRingTransferOf(t, "third-2", 14*time.Minute, [2]string{"b", "c"}, 9500)
+	putTransfer(t, "a-return", 12*time.Minute, "c", "a", 9000)
+	putTransfer(t, "third-1", 13*time.Minute, "a", "b", 9500)
+	putTransfer(t, "third-2", 14*time.Minute, "b", "c", 9500)
 
 	require.Len(t, onlyGroup(t).Events, 9)
 	require.Equal(t, 100, onlyGroup(t).Risk.Score)
@@ -140,9 +143,9 @@ func TestGroups_RingAddsRoundsOfNextWindow(t *testing.T) {
 	clearEventTables(t)
 
 	putRound(t, 1, 0)
-	putRingTransfer(t, "slow-0", 10, [2]string{"a", "b"})
-	putRingTransfer(t, "slow-1", 20, [2]string{"b", "c"})
-	putRingTransfer(t, "slow-2", 27, [2]string{"c", "a"})
+	putTransfer(t, "slow-0", 10*time.Minute, "a", "b", 10000)
+	putTransfer(t, "slow-1", 20*time.Minute, "b", "c", 10000)
+	putTransfer(t, "slow-2", 27*time.Minute, "c", "a", 10000)
 	require.Len(t, onlyGroup(t).Events, 6)
 
 	putRound(t, 3, 24*60+11)
@@ -156,13 +159,13 @@ func TestGroups_RingAddsRoundsOfNextWindow(t *testing.T) {
 func TestGroups_RingIgnoresEarlyTransferOutsideWindow(t *testing.T) {
 	clearEventTables(t)
 
-	putRingTransfer(t, "early", 1, [2]string{"a", "b"})
+	putTransfer(t, "early", time.Minute, "a", "b", 10000)
 	putRound(t, 1, 3)
-	putRingTransfer(t, "round-2-0", 24*60, [2]string{"a", "b"})
-	putRingTransfer(t, "round-2-2", 24*60+2, [2]string{"c", "a"})
+	putTransfer(t, "round-2-0", 24*60*time.Minute, "a", "b", 10000)
+	putTransfer(t, "round-2-2", (24*60+2)*time.Minute, "c", "a", 10000)
 	require.Empty(t, storedGroups(t))
 
-	putRingTransfer(t, "round-2-1", 24*60+1, [2]string{"b", "c"})
+	putTransfer(t, "round-2-1", (24*60+1)*time.Minute, "b", "c", 10000)
 	require.Equal(t, []string{
 		"round-1-0", "round-1-1", "round-1-2", "round-2-0", "round-2-1", "round-2-2",
 	}, onlyGroup(t).Events)
@@ -175,7 +178,7 @@ func TestGroups_RingAddsLateRoundWithinWindowOfCountedOnes(t *testing.T) {
 	putRound(t, 2, 24*60+10)
 	require.Len(t, onlyGroup(t).Events, 6)
 
-	putRingTransfer(t, "early", 1, [2]string{"a", "b"})
+	putTransfer(t, "early", time.Minute, "a", "b", 10000)
 	putRound(t, 3, 3)
 
 	group := onlyGroup(t)
@@ -208,27 +211,6 @@ func putRound(t *testing.T, number, minute int) {
 	t.Helper()
 
 	for hop, link := range [][2]string{{"a", "b"}, {"b", "c"}, {"c", "a"}} {
-		putRingTransfer(t, fmt.Sprintf("round-%d-%d", number, hop), minute+hop, link)
+		putTransfer(t, fmt.Sprintf("round-%d-%d", number, hop), time.Duration(minute+hop)*time.Minute, link[0], link[1], 10000)
 	}
-}
-
-func putRingTransfer(t *testing.T, eventID string, minute int, link [2]string) {
-	t.Helper()
-
-	putRingTransferOf(t, eventID, time.Duration(minute)*time.Minute, link, 10000)
-}
-
-func putRingTransferOf(t *testing.T, eventID string, after time.Duration, link [2]string, amount int64) {
-	t.Helper()
-
-	transfer := handler.TransferPayload{
-		OccurredAt:    eventTime.Add(after),
-		FromAccountID: "acc-" + link[0],
-		FromClientID:  "cli-" + link[0],
-		ToAccountID:   "acc-" + link[1],
-		ToClientID:    "cli-" + link[1],
-		Amount:        amount,
-	}
-
-	require.Equal(t, http.StatusCreated, putEvent(t, transfersPath+eventID, transfer))
 }
