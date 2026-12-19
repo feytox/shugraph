@@ -29,6 +29,8 @@ type RiskRules struct {
 	Levels             RiskSteps[RiskLevel]
 	SpeedBySpanMinutes RiskSteps[int]
 	Farm               FarmRiskRules
+	Address            AddressRiskRules
+	Ring               RingRiskRules
 }
 
 type FarmRiskRules struct {
@@ -61,6 +63,84 @@ func (r RiskRules) ScoreFarm(stats GroupStats, facts FarmFacts) Risk {
 	}
 
 	score := min(maxRiskScore, parts.Scheme+parts.Speed+parts.Clients+parts.Collector)
+
+	return Risk{
+		Score: score,
+		Parts: mustJSON(parts),
+		Level: r.Levels.At(score),
+	}
+}
+
+type AddressRiskRules struct {
+	SchemePoints  int
+	ClientsPoints RiskSteps[int]
+	DevicesPoints RiskSteps[int]
+	BurstPoints   RiskSteps[int]
+}
+
+type AddressFacts struct {
+	ClientsCount int
+	DevicesCount int
+	BurstMinutes int
+}
+
+type addressRiskParts struct {
+	Scheme  int `json:"scheme"`
+	Speed   int `json:"speed"`
+	Clients int `json:"clients"`
+	Devices int `json:"devices"`
+	Burst   int `json:"burst"`
+}
+
+func (r RiskRules) ScoreAddress(stats GroupStats, facts AddressFacts) Risk {
+	parts := addressRiskParts{
+		Scheme:  r.Address.SchemePoints,
+		Speed:   r.SpeedBySpanMinutes.At(stats.SpanMinutes()),
+		Clients: r.Address.ClientsPoints.At(facts.ClientsCount),
+		Devices: r.Address.DevicesPoints.At(facts.DevicesCount),
+		Burst:   r.Address.BurstPoints.At(facts.BurstMinutes),
+	}
+
+	score := min(maxRiskScore, parts.Scheme+parts.Speed+parts.Clients+parts.Devices+parts.Burst)
+
+	return Risk{
+		Score: score,
+		Parts: mustJSON(parts),
+		Level: r.Levels.At(score),
+	}
+}
+
+type RingRiskRules struct {
+	SchemePoints    int
+	RoundsPoints    RiskSteps[int]
+	AccountsPoints  RiskSteps[int]
+	PreservedPoints RiskSteps[int]
+}
+
+type RingFacts struct {
+	RoundsCount      int
+	AccountsCount    int
+	PreservedPercent int
+}
+
+type ringRiskParts struct {
+	Scheme    int `json:"scheme"`
+	Speed     int `json:"speed"`
+	Rounds    int `json:"rounds"`
+	Accounts  int `json:"accounts"`
+	Preserved int `json:"preserved"`
+}
+
+func (r RiskRules) ScoreRing(stats GroupStats, facts RingFacts) Risk {
+	parts := ringRiskParts{
+		Scheme:    r.Ring.SchemePoints,
+		Speed:     r.SpeedBySpanMinutes.At(stats.SpanMinutes()),
+		Rounds:    r.Ring.RoundsPoints.At(facts.RoundsCount),
+		Accounts:  r.Ring.AccountsPoints.At(facts.AccountsCount),
+		Preserved: r.Ring.PreservedPoints.At(facts.PreservedPercent),
+	}
+
+	score := min(maxRiskScore, parts.Scheme+parts.Speed+parts.Rounds+parts.Accounts+parts.Preserved)
 
 	return Risk{
 		Score: score,

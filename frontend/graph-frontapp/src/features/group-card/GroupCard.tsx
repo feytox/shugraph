@@ -92,7 +92,12 @@ export function GroupCard({
           {decision && (
             <>
               <p className={classes.comment}>{decision.comment}</p>
-              <span className={classes.decided}>{formatDecidedAtUtc(decision.decided_at)}</span>
+              <p className={classes.decided}>
+                {decision.decided_by_name && <b>{decision.decided_by_name} </b>}
+                <time dateTime={decision.decided_at}>
+                  {formatDecidedAtUtc(decision.decided_at)}
+                </time>
+              </p>
             </>
           )}
           {children}

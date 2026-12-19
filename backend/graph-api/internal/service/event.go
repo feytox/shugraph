@@ -18,9 +18,11 @@ type schemeDetector interface {
 }
 
 type EventRepositories struct {
-	Events eventRepository
-	Groups groupAssemblyRepository
-	Farms  farmRepository
+	Events    eventRepository
+	Groups    groupAssemblyRepository
+	Farms     farmRepository
+	Addresses addressRepository
+	Rings     ringRepository
 }
 
 type EventService struct {
@@ -99,5 +101,7 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 func (s *EventService) detectors(r EventRepositories) []schemeDetector {
 	return []schemeDetector{
 		farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms},
+		addressDetector{rules: s.rules, groups: r.Groups, addresses: r.Addresses},
+		ringDetector{rules: s.rules, groups: r.Groups, rings: r.Rings},
 	}
 }

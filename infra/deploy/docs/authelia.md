@@ -8,7 +8,7 @@
    docker run --rm -it authelia/authelia:4.39.28 authelia crypto hash generate argon2
    ```
 
-2. Обнови свою копию `users.yml` (актуальный файл стоит хранить у себя, например в менеджере паролей: прочитать значение секрета обратно из GitHub нельзя). Для новой учетки добавь блок с `displayname` и `password`, для доступа к `/admin`, `/admin-api` и `/api/v1/admin` укажи группу `admins`; для смены пароля замени только строку `password`:
+2. Обнови свою копию `users.yml` (актуальный файл стоит хранить у себя, например в менеджере паролей: прочитать значение секрета обратно из GitHub нельзя). Для новой учетки добавь блок с `displayname` и `password`; для доступа к `/admin`, `/admin-api` и `/api/v1/admin` укажи группу `admins`, для доступа к Grafana (`grafana.<домен>`) - группу `monitoring`. Для смены пароля замени только строку `password`:
 
    ```yaml
    users:
@@ -17,6 +17,7 @@
        password: "$argon2id$v=19$m=65536,t=3,p=4$..."
        groups:
          - admins
+         - monitoring
      analyst:
        displayname: Analyst
        password: "$argon2id$v=19$m=65536,t=3,p=4$..."

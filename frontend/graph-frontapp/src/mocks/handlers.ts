@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import type { CurrentUser } from '@shugraph/app-header';
 import type {
   ErrorModel,
   Group,
@@ -7,12 +8,15 @@ import type {
   GroupSolutionInput,
   GroupSolutionResponse,
 } from '@/api/client';
+import { currentUser } from '@/mocks/currentUser';
 import { createGroupsDemo } from '@/mocks/groupsDemo';
 import { groupsPage } from '@/mocks/groupsPage';
 
 export function createHandlers() {
   const demo = createGroupsDemo();
   return [
+    http.get('*/api/v1/whoami', () => HttpResponse.json<CurrentUser>(currentUser)),
+
     http.get('*/api/v1/groups', ({ request }) =>
       HttpResponse.json<GroupListResponse>(groupsPage(demo.getItems(), request))
     ),

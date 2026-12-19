@@ -61,6 +61,12 @@ erDiagram
         uuid group_id PK, FK
         string event_id PK, FK
     }
+    RING_ROUND_TRANSFERS {
+        uuid group_id PK, FK
+        string event_id PK, FK
+        integer round_number
+        integer position
+    }
     CLIENTS ||--o{ ACCOUNTS : " "
     ACCOUNTS ||--o{ TRANSFERS : "отправитель"
     ACCOUNTS ||--o{ TRANSFERS : "получатель"
@@ -73,6 +79,7 @@ erDiagram
     ACCOUNTS ||--o{ GROUP_MEMBERS : " "
     GROUPS ||--o{ GROUP_EVENTS : " "
     EVENTS ||--o{ GROUP_EVENTS : " "
+    GROUP_EVENTS ||--o| RING_ROUND_TRANSFERS : " "
 ```
 
 ## Клиенты (`clients`)
@@ -196,3 +203,14 @@ erDiagram
 События из `group_events` замороженной группы не засчитываются в новую группу того же типа (SRD-10). Отдельного поля не нужно: проверка идёт по `groups.is_frozen` и `groups.scheme` через связь с `group_events`.
 
 События группы (`group_events`) служат источником для расчёта. Баллы лежат в `groups.risk_parts`, а значения признаков схемы — в `groups.features`. API добавляет к ним общие поля `accounts_count`, `total_amount` и `span_minutes` внутри `features`.
+
+## Круги кольца (`ring_round_transfers`)
+
+| Поле | Тип | Откуда берётся | Пример |
+|---|---|---|---|
+| `group_id` | uuid | вычисление | `b5f2a1c4-3d6e-4f7a-8b9c-0d1e2f3a4b5c` |
+| `event_id` | string | вычисление | `evt-0001` |
+| `round_number` | integer | номер круга в порядке добавления в группу | `1` |
+| `position` | integer | место перевода внутри круга, с 1 | `3` |
+
+Заполняется только для групп `ring`. Таблица хранит состав засчитанных кругов, чтобы опоздавшие переводы его не меняли.

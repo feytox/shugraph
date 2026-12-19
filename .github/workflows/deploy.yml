@@ -28,6 +28,10 @@ on:
         description: Обновить cert-manager (stage)
         type: boolean
         default: false
+      update-monitoring:
+        description: Обновить мониторинг (stage)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -307,12 +311,6 @@ jobs:
             -l name=quota -l name=postgres -l name=forward-auth \
             "${selectors[@]}" sync
 
-      - name: Mark commit as deployed to prod
-        if: inputs.environment == 'prod' && needs.plan.outputs.all-services == 'true'
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=deploy/prod -f state=success \
-            -f target_url="$RUN_URL" -f description="Задеплоено на prod" > /dev/null
-
       - name: Finish deployment record
         if: always() && steps.deployment.outputs.id
         env:
@@ -340,6 +338,25 @@ jobs:
             echo "Адрес: https://$HOST/, IP ВМ: \`$IP\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Install monitoring
+        if: inputs.environment == 'prod' || inputs.update-monitoring
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+        run: |
+          kubectl create namespace monitoring --dry-run=client -o yaml |
+            kubectl apply --server-side -f -
+
+          kubectl apply -f infra/k3s/monitoring/network-policies.yaml
+          helmfile -f infra/k3s/monitoring/helmfile.yaml.gotmpl sync
+
+      - name: Mark commit as deployed to prod
+        if: inputs.environment == 'prod' && needs.plan.outputs.all-services == 'true'
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=deploy/prod -f state=success \
+            -f target_url="$RUN_URL" -f description="Задеплоено на prod" > /dev/null
+
       - name: Schedule autodown
-        if: always()
-        run: gh workflow run autodown.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        if: always() && steps.up.outcome != 'skipped'
+        uses: ./.github/actions/schedule-autodown # zizmor: ignore[self-repository]
+        with:
+          github-token: ${{ github.token }}

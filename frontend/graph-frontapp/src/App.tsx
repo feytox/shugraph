@@ -1,4 +1,4 @@
-import { MantineProvider } from '@mantine/core';
+import { ShuGraphHeader } from '@shugraph/app-header';
 import { GroupCard } from '@/features/group-card/GroupCard';
 import { GroupNotFound, useGroupDetails } from '@/features/group-card/useGroupDetails';
 import { GroupDecision } from '@/features/group-decision/GroupDecision';
@@ -10,8 +10,9 @@ import {
   useSelectedGroupId,
 } from '@/features/groups-list/useSelectedGroup';
 import { SidePanel } from '@/shared/SidePanel';
-import { theme } from '@/theme';
 import classes from '@/App.module.css';
+
+const adminLink = { label: 'Админка', href: '/admin/', group: 'admins' };
 
 function AnalystScreen() {
   useDefaultGroupSelection();
@@ -82,8 +83,9 @@ function SelectedGroup({ groupId }: { groupId: string }) {
 
 export function App() {
   return (
-    <MantineProvider theme={theme}>
+    <div className={classes.page}>
+      <ShuGraphHeader appLink={adminLink} />
       <AnalystScreen />
-    </MantineProvider>
+    </div>
   );
 }
