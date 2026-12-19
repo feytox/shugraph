@@ -10,7 +10,46 @@
   - читает логи подов `prod` (`/var/log/pods/prod_*/*/*.log`), парсит CRI и JSON-поля сервисов (`timestamp`, `level`, `message`, `service.name`, `request_id` и др.), добавляет k8s-метаданные и отправляет в VictoriaLogs;
   - принимает OTLP от сервисов по gRPC (`4317`) и HTTP (`4318`) и отправляет метрики в VictoriaMetrics;
   - собирает метрики узла (`host_metrics`), подов/контейнеров (`kubelet_stats`) и лимитов/состояния объектов кластера (`k8s_cluster`).
-- **Grafana** (`https://grafana.shugraph.feytox.ru`) - преднастроенные datasource VictoriaMetrics и VictoriaLogs (плагин `victoriametrics-logs-datasource`). Дашборды и алерты хранятся в git (см. values в `infra/k3s/monitoring/values/grafana.yaml`).
+- **Grafana** (`https://grafana.shugraph.feytox.ru`) - преднастроенные datasource VictoriaMetrics и VictoriaLogs (плагин `victoriametrics-logs-datasource`). Дашборды и алерты хранятся в git (values и JSON дашбордов в `infra/k3s/monitoring/`).
+- **VMAlert** - считает правила алертов из `infra/k3s/monitoring/values/vmalert.yaml` по метрикам VictoriaMetrics и передает срабатывания в Alertmanager.
+- **Alertmanager** - отправляет алерты в Telegram-чат команды. Токен бота лежит в k8s Secret `alertmanager-telegram` (ключ `bot-token`), chat_id берется из GitHub variable `TELEGRAM_CHAT_ID`.
+- **Blackbox Exporter** - проверяет `http://graph-api.prod.svc.cluster.local:8080/readyz` и `http://graph-admin-api.prod.svc.cluster.local:8081/readyz` раз в 15 секунд через модуль `http_2xx`.
+- **VMAgent** - раз в 15 секунд скрейпит Blackbox Exporter по `/probe` и пишет метрики `probe_success` в VictoriaMetrics.
+
+## Дашборды
+
+Дашборды лежат в `infra/k3s/monitoring/dashboards/` и подставляются в values Grafana при деплое:
+
+- **Продукт**: принятые события в минуту, найденные группы по схемам, решения аналитика, p95 времени сборки групп по схемам.
+- **Сервисы**: запросы, доля ошибок 5xx и p95 длительности по ручкам, память и CPU подов относительно лимитов, последние ошибки из логов `prod`.
+
+## Алерты
+
+Правила лежат в `infra/k3s/monitoring/values/vmalert.yaml`; в описании каждого алерта написано, что проверить:
+
+- `ServiceDown` - за 2 минуты успешна меньше половины проверок Blackbox Exporter (`probe_success`).
+- `HighErrorRate` - за 5 минут больше 10% ответов сервиса 5xx, запросов не меньше 10.
+- `PodHighMemory` - под использует больше 80% лимита памяти дольше 5 минут.
+
+## Telegram
+
+Для деплоя мониторинга в GitHub environment `vm` должны быть заданы:
+
+- secret `TELEGRAM_BOT_TOKEN` - токен бота;
+- variable `TELEGRAM_CHAT_ID` - id чата команды;
+- optional variable `TELEGRAM_MESSAGE_THREAD_ID` - id темы (message thread) в группе с темами, если алерты должны идти в конкретную тему.
+
+Как получить `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` и id темы:
+
+1. В Telegram открой `@BotFather`, выполни `/newbot` (если бота ещё нет) и сохрани токен вида `123456:AA...`.
+2. Добавь бота в группу команды и отправь в нужную тему сообщение с упоминанием бота, например `/start@<username_бота>`.
+3. Открой `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getUpdates` и возьми `result[].message.chat.id` — у группы он отрицательный, обычно начинается с `-100...`. Если группа с темами, там же будет `result[].message.message_thread_id` — это id темы для `TELEGRAM_MESSAGE_THREAD_ID`. Если апдейтов нет, отправь сообщение с упоминанием бота ещё раз или используй в группе бота вроде `@getidsbot`.
+
+Workflow `deploy` при обновлении мониторинга создает/обновляет Secret `alertmanager-telegram` в namespace `monitoring` и передает `TELEGRAM_CHAT_ID` в helmfile. Если поменялся только токен, после деплоя перезапусти Alertmanager, чтобы под перечитал Secret:
+
+```bash
+kubectl -n monitoring rollout restart statefulset/alertmanager
+```
 
 ## Доступ в Grafana
 

@@ -17,6 +17,11 @@ type StatusOutput struct {
 	}
 }
 
+func readyz(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"status":"ok"}`))
+}
+
 func registerHealth(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "health",

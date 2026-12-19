@@ -342,8 +342,26 @@ jobs:
         if: inputs.environment == 'prod' || inputs.update-monitoring
         env:
           DOMAIN: ${{ vars.DOMAIN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+          TELEGRAM_MESSAGE_THREAD_ID: ${{ vars.TELEGRAM_MESSAGE_THREAD_ID }}
         run: |
+          if [[ -z "$TELEGRAM_BOT_TOKEN" ]]; then
+            echo "::error::Set TELEGRAM_BOT_TOKEN in the vm environment secrets"
+            exit 1
+          fi
+          if [[ -z "$TELEGRAM_CHAT_ID" ]]; then
+            echo "::error::Set TELEGRAM_CHAT_ID in the vm environment variables"
+            exit 1
+          fi
+
           kubectl create namespace monitoring --dry-run=client -o yaml |
+            kubectl apply --server-side -f -
+
+          kubectl create secret generic alertmanager-telegram \
+            --namespace monitoring \
+            --from-literal=bot-token="$TELEGRAM_BOT_TOKEN" \
+            --dry-run=client -o yaml |
             kubectl apply --server-side -f -
 
           kubectl apply -f infra/k3s/monitoring/network-policies.yaml
