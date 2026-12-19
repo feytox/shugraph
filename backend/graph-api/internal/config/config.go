@@ -36,6 +36,7 @@ type Groups struct {
 	Window  time.Duration `env:"GROUP_WINDOW" envDefault:"24h"`
 	Farm    Farm          `envPrefix:"FARM_"`
 	Address Address       `envPrefix:"ADDRESS_"`
+	Ring    Ring          `envPrefix:"RING_"`
 	Risk    Risk
 }
 
@@ -51,6 +52,14 @@ type Address struct {
 	MinCollectorSenders int           `env:"MIN_COLLECTOR_SENDERS" envDefault:"2"`
 }
 
+type Ring struct {
+	MinAccounts         int `env:"MIN_ACCOUNTS" envDefault:"3"`
+	MaxAccounts         int `env:"MAX_ACCOUNTS" envDefault:"5"`
+	MinRounds           int `env:"MIN_ROUNDS" envDefault:"2"`
+	MinPreservedPercent int `env:"MIN_PRESERVED_PERCENT" envDefault:"90"`
+	MaxPreservedPercent int `env:"MAX_PRESERVED_PERCENT" envDefault:"110"`
+}
+
 func (g Groups) Rules() domain.GroupRules {
 	return domain.GroupRules{
 		Window: g.Window,
@@ -64,6 +73,7 @@ func (g Groups) Rules() domain.GroupRules {
 			BurstWindow:         g.Address.BurstWindow,
 			MinCollectorSenders: g.Address.MinCollectorSenders,
 		},
+		Ring: domain.RingRules(g.Ring),
 		Risk: g.Risk.Rules(),
 	}
 }
