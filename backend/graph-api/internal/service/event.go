@@ -3,10 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
-	"github.com/feytox/shugraph/backend/graph-api/internal/metrics"
 )
 
 type eventRepository interface {
@@ -51,10 +49,7 @@ func (s *EventService) AcceptLogin(ctx context.Context, event domain.LoginEvent)
 		}
 
 		for _, detector := range s.detectors(r) {
-			err := observeAssembly(ctx, detector.scheme, func() error {
-				return detector.detector.AfterLogin(ctx, event)
-			})
-			if err != nil {
+			if err := detector.AfterLogin(ctx, event); err != nil {
 				return fmt.Errorf("assemble groups after login %s: %w", event.EventID, err)
 			}
 		}
@@ -63,10 +58,6 @@ func (s *EventService) AcceptLogin(ctx context.Context, event domain.LoginEvent)
 	})
 	if err != nil {
 		return false, err
-	}
-
-	if created {
-		metrics.Default().EventAccepted(ctx, string(domain.EventTypeLogin))
 	}
 
 	return created, nil
@@ -92,10 +83,7 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 		}
 
 		for _, detector := range s.detectors(r) {
-			err := observeAssembly(ctx, detector.scheme, func() error {
-				return detector.detector.AfterTransfer(ctx, event)
-			})
-			if err != nil {
+			if err := detector.AfterTransfer(ctx, event); err != nil {
 				return fmt.Errorf("assemble groups after transfer %s: %w", event.EventID, err)
 			}
 		}
@@ -106,36 +94,12 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 		return false, err
 	}
 
-	if created {
-		metrics.Default().EventAccepted(ctx, string(domain.EventTypeTransfer))
-	}
-
 	return created, nil
 }
 
-type namedDetector struct {
-	scheme   domain.GroupScheme
-	detector schemeDetector
-}
-
-func (s *EventService) detectors(r EventRepositories) []namedDetector {
-	return []namedDetector{
-		{
-			scheme:   domain.GroupSchemeFarm,
-			detector: farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms},
-		},
-		{
-			scheme:   domain.GroupSchemeAddress,
-			detector: addressDetector{rules: s.rules, groups: r.Groups, addresses: r.Addresses},
-		},
+func (s *EventService) detectors(r EventRepositories) []schemeDetector {
+	return []schemeDetector{
+		farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms},
+		addressDetector{rules: s.rules, groups: r.Groups, addresses: r.Addresses},
 	}
-}
-
-func observeAssembly(ctx context.Context, scheme domain.GroupScheme, fn func() error) error {
-	started := time.Now()
-	err := fn()
-
-	metrics.Default().GroupAssemblyDuration(ctx, string(scheme), time.Since(started))
-
-	return err
 }

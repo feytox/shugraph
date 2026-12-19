@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
-	"github.com/feytox/shugraph/backend/graph-api/internal/metrics"
 	"github.com/google/uuid"
 )
 
@@ -134,8 +133,6 @@ func (s *GroupService) Resolve(ctx context.Context, id uuid.UUID, solution domai
 	}); err != nil {
 		return domain.Group{}, fmt.Errorf("resolve group %s: %w", id, err)
 	}
-
-	metrics.Default().GroupDecision(ctx, string(resolvedGroup.Scheme), string(resolvedGroup.Status))
 
 	return resolvedGroup, nil
 }

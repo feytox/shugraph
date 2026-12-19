@@ -23,15 +23,6 @@
 - **Продукт**: принятые события в минуту, найденные группы по схемам, решения аналитика, p95 времени сборки групп по схемам.
 - **Сервисы**: запросы, доля ошибок 5xx и p95 длительности по ручкам, память и CPU подов относительно лимитов, последние ошибки из логов `prod`.
 
-Метрики сервисов (отправляются по OTLP, в VictoriaMetrics получают Prometheus-имена):
-
-- `shugraph_http_requests_total{service_name, method, route, status}`
-- `shugraph_http_request_duration_seconds_bucket{service_name, method, route, le}`
-- `shugraph_events_accepted_total{event_type}`
-- `shugraph_groups_found_total{scheme}`
-- `shugraph_group_decisions_total{scheme, decision}`
-- `shugraph_group_assembly_duration_seconds_bucket{scheme, le}`
-
 ## Алерты
 
 Правила лежат в `infra/k3s/monitoring/values/vmalert.yaml`; в описании каждого алерта написано, что проверить:

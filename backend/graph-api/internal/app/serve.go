@@ -22,22 +22,6 @@ import (
 )
 
 func Serve(ctx context.Context, log *slog.Logger) error {
-	telemetryShutdown, err := setupTelemetry(ctx)
-	if err != nil {
-		return err
-	}
-
-	if telemetryShutdown != nil {
-		defer func() {
-			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-
-			if shutdownErr := telemetryShutdown(shutdownCtx); shutdownErr != nil {
-				log.Error("telemetry shutdown failed", logattr.Error(shutdownErr))
-			}
-		}()
-	}
-
 	cfg, err := config.Load[config.Serve]()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
