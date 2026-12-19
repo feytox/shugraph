@@ -90,9 +90,6 @@ function buildGraph(groupId: string, { owners, logins, transfers }: Events): Gro
   };
 }
 
-const ownedByOwnClients = (accounts: string[]) =>
-  Object.fromEntries(accounts.map((account) => [account, `cli-${account}`]));
-
 const farmAt = (time: string) => `2026-11-12T${time}:00Z`;
 const farmId = '6f1c2a3e-1b7d-4c1a-9e51-0a1b2c3d4e03';
 const farm = mockGroup({
@@ -106,7 +103,12 @@ const farm = mockGroup({
     detected_at: farmAt('10:30'),
     first_event_at: farmAt('10:01'),
     last_event_at: farmAt('10:29'),
-    features: { accounts_count: 4, span_minutes: 28, total_amount: 16100000 },
+    features: {
+      accounts_count: 4,
+      span_minutes: 28,
+      total_amount: 16100000,
+      farm: { clients_count: 3 },
+    },
   },
   events: {
     owners: {
@@ -164,8 +166,7 @@ const farm = mockGroup({
   },
 });
 
-const at = (time: string) => `2026-10-28T${time}:00Z`;
-
+const addressAt = (time: string) => `2026-11-19T${time}:00Z`;
 const addressId = '6f1c2a3e-1b7d-4c1a-9e51-0a1b2c3d4e04';
 const address = mockGroup({
   item: {
@@ -173,62 +174,90 @@ const address = mockGroup({
     scheme: 'address',
     status: 'new',
     risk_level: 'medium',
-    risk_score: 70,
-    risk_parts: {},
-    detected_at: at('13:59'),
-    first_event_at: at('13:00'),
-    last_event_at: at('13:58'),
-    features: { accounts_count: 6, span_minutes: 58, total_amount: 21000000 },
+    risk_score: 65,
+    risk_parts: { address: { scheme: 40, speed: 10, clients: 0, devices: 5, burst: 10 } },
+    detected_at: addressAt('18:41'),
+    first_event_at: addressAt('18:00'),
+    last_event_at: addressAt('18:40'),
+    features: {
+      accounts_count: 5,
+      span_minutes: 40,
+      total_amount: 19500000,
+      address: { clients_count: 4, devices_count: 3, burst_minutes: 10 },
+    },
   },
   events: {
-    owners: ownedByOwnClients(['a-1', 'a-2', 'a-3', 'a-4', 'a-5', 'a-6']),
+    owners: {
+      'acc-anna': 'cli-anna',
+      'acc-boris': 'cli-boris',
+      'acc-vera': 'cli-vera',
+      'acc-vova': 'cli-vova',
+      'acc-collector': 'cli-organizer',
+    },
     logins: [
       {
-        event: 'evt-addr-01',
-        at: at('13:00'),
-        account: 'a-1',
-        device: 'pc-01',
-        address: '178.4.2.10',
+        event: 'evt-sa-with-0001',
+        at: addressAt('18:00'),
+        account: 'acc-anna',
+        device: 'dev-anna',
+        address: '198.51.100.61',
       },
       {
-        event: 'evt-addr-02',
-        at: at('13:06'),
-        account: 'a-2',
-        device: 'pc-01',
-        address: '178.4.2.10',
+        event: 'evt-sa-with-0002',
+        at: addressAt('18:04'),
+        account: 'acc-boris',
+        device: 'dev-boris',
+        address: '198.51.100.61',
       },
       {
-        event: 'evt-addr-03',
-        at: at('13:12'),
-        account: 'a-3',
-        device: 'pc-02',
-        address: '178.4.2.10',
+        event: 'evt-sa-with-0003',
+        at: addressAt('18:07'),
+        account: 'acc-vera',
+        device: 'dev-vera',
+        address: '198.51.100.61',
       },
       {
-        event: 'evt-addr-04',
-        at: at('13:19'),
-        account: 'a-4',
-        device: 'phone-9c',
-        address: '178.4.2.10',
-      },
-      {
-        event: 'evt-addr-05',
-        at: at('13:25'),
-        account: 'a-5',
-        device: 'phone-9c',
-        address: '178.4.2.10',
+        event: 'evt-sa-with-0004',
+        at: addressAt('18:10'),
+        account: 'acc-vova',
+        device: 'dev-vera',
+        address: '198.51.100.61',
       },
     ],
     transfers: [
-      { event: 'evt-addr-06', at: at('13:30'), from: 'a-1', to: 'a-6', rub: 42000 },
-      { event: 'evt-addr-07', at: at('13:38'), from: 'a-2', to: 'a-6', rub: 42000 },
-      { event: 'evt-addr-08', at: at('13:44'), from: 'a-3', to: 'a-6', rub: 42000 },
-      { event: 'evt-addr-09', at: at('13:51'), from: 'a-4', to: 'a-6', rub: 42000 },
-      { event: 'evt-addr-10', at: at('13:58'), from: 'a-5', to: 'a-6', rub: 42000 },
+      {
+        event: 'evt-sa-with-0005',
+        at: addressAt('18:25'),
+        from: 'acc-anna',
+        to: 'acc-collector',
+        rub: 52000,
+      },
+      {
+        event: 'evt-sa-with-0006',
+        at: addressAt('18:30'),
+        from: 'acc-boris',
+        to: 'acc-collector',
+        rub: 43000,
+      },
+      {
+        event: 'evt-sa-with-0007',
+        at: addressAt('18:35'),
+        from: 'acc-vera',
+        to: 'acc-collector',
+        rub: 39000,
+      },
+      {
+        event: 'evt-sa-with-0008',
+        at: addressAt('18:40'),
+        from: 'acc-vova',
+        to: 'acc-collector',
+        rub: 61000,
+      },
     ],
   },
 });
 
+const chainAt = (time: string) => `2026-11-11T${time}:00Z`;
 const chainId = '6f1c2a3e-1b7d-4c1a-9e51-0a1b2c3d4e02';
 const chain = mockGroup({
   item: {
@@ -236,25 +265,61 @@ const chain = mockGroup({
     scheme: 'chain',
     status: 'new',
     risk_level: 'high',
-    risk_score: 90,
-    risk_parts: {},
-    detected_at: at('11:28'),
-    first_event_at: at('11:02'),
-    last_event_at: at('11:27'),
-    features: { accounts_count: 5, span_minutes: 25, total_amount: 197000000 },
+    risk_score: 85,
+    risk_parts: { chain: { scheme: 55, speed: 15, hops: 10, preserved: 5 } },
+    detected_at: chainAt('18:15'),
+    first_event_at: chainAt('18:03'),
+    last_event_at: chainAt('18:14'),
+    features: {
+      accounts_count: 5,
+      span_minutes: 11,
+      total_amount: 32450000,
+      chain: { hops_count: 4, preserved_percent: 94 },
+    },
   },
   events: {
-    owners: ownedByOwnClients(['c-1', 'c-2', 'c-3', 'c-4', 'c-5']),
+    owners: {
+      'acc-oleg': 'cli-oleg',
+      'acc-igor': 'cli-igor',
+      'acc-pavel': 'cli-pavel',
+      'acc-roman': 'cli-roman',
+      'acc-timur': 'cli-timur',
+    },
     logins: [],
     transfers: [
-      { event: 'evt-chain-01', at: at('11:02'), from: 'c-1', to: 'c-2', rub: 500000 },
-      { event: 'evt-chain-02', at: at('11:09'), from: 'c-2', to: 'c-3', rub: 495000 },
-      { event: 'evt-chain-03', at: at('11:18'), from: 'c-3', to: 'c-4', rub: 490000 },
-      { event: 'evt-chain-04', at: at('11:27'), from: 'c-4', to: 'c-5', rub: 485000 },
+      {
+        event: 'evt-fc-with-0001',
+        at: chainAt('18:03'),
+        from: 'acc-oleg',
+        to: 'acc-igor',
+        rub: 83500,
+      },
+      {
+        event: 'evt-fc-with-0002',
+        at: chainAt('18:07'),
+        from: 'acc-igor',
+        to: 'acc-pavel',
+        rub: 82000,
+      },
+      {
+        event: 'evt-fc-with-0003',
+        at: chainAt('18:11'),
+        from: 'acc-pavel',
+        to: 'acc-roman',
+        rub: 80000,
+      },
+      {
+        event: 'evt-fc-with-0004',
+        at: chainAt('18:14'),
+        from: 'acc-roman',
+        to: 'acc-timur',
+        rub: 79000,
+      },
     ],
   },
 });
 
+const ringAt = (time: string) => `2026-11-17T${time}:00Z`;
 const ringId = '6f1c2a3e-1b7d-4c1a-9e51-0a1b2c3d4e01';
 const ring = mockGroup({
   item: {
@@ -262,25 +327,68 @@ const ring = mockGroup({
     scheme: 'ring',
     status: 'new',
     risk_level: 'high',
-    risk_score: 95,
-    risk_parts: {},
-    detected_at: at('09:25'),
-    first_event_at: at('09:10'),
-    last_event_at: at('09:24'),
-    features: { accounts_count: 4, span_minutes: 14, total_amount: 237000000 },
+    risk_score: 85,
+    risk_parts: { ring: { scheme: 65, speed: 10, rounds: 0, accounts: 0, preserved: 10 } },
+    detected_at: ringAt('20:58'),
+    first_event_at: ringAt('20:00'),
+    last_event_at: ringAt('20:57'),
+    features: {
+      accounts_count: 3,
+      span_minutes: 57,
+      total_amount: 59000000,
+      ring: { rounds_count: 2, preserved_percent: 97 },
+    },
   },
   events: {
-    owners: ownedByOwnClients(['r-1', 'r-2', 'r-3', 'r-4']),
+    owners: {
+      'acc-artem': 'cli-artem',
+      'acc-bogdan': 'cli-bogdan',
+      'acc-vlad': 'cli-vlad',
+    },
     logins: [],
     transfers: [
-      { event: 'evt-ring-01', at: at('09:10'), from: 'r-1', to: 'r-2', rub: 300000 },
-      { event: 'evt-ring-02', at: at('09:12'), from: 'r-2', to: 'r-3', rub: 298000 },
-      { event: 'evt-ring-03', at: at('09:14'), from: 'r-3', to: 'r-4', rub: 296000 },
-      { event: 'evt-ring-04', at: at('09:16'), from: 'r-4', to: 'r-1', rub: 294000 },
-      { event: 'evt-ring-05', at: at('09:18'), from: 'r-1', to: 'r-2', rub: 300000 },
-      { event: 'evt-ring-06', at: at('09:20'), from: 'r-2', to: 'r-3', rub: 297000 },
-      { event: 'evt-ring-07', at: at('09:22'), from: 'r-3', to: 'r-4', rub: 295000 },
-      { event: 'evt-ring-08', at: at('09:24'), from: 'r-4', to: 'r-1', rub: 290000 },
+      {
+        event: 'evt-ring-with-0001',
+        at: ringAt('20:00'),
+        from: 'acc-artem',
+        to: 'acc-bogdan',
+        rub: 100000,
+      },
+      {
+        event: 'evt-ring-with-0002',
+        at: ringAt('20:09'),
+        from: 'acc-bogdan',
+        to: 'acc-vlad',
+        rub: 98000,
+      },
+      {
+        event: 'evt-ring-with-0003',
+        at: ringAt('20:17'),
+        from: 'acc-vlad',
+        to: 'acc-artem',
+        rub: 97000,
+      },
+      {
+        event: 'evt-ring-with-0004',
+        at: ringAt('20:40'),
+        from: 'acc-artem',
+        to: 'acc-bogdan',
+        rub: 100000,
+      },
+      {
+        event: 'evt-ring-with-0005',
+        at: ringAt('20:49'),
+        from: 'acc-bogdan',
+        to: 'acc-vlad',
+        rub: 98000,
+      },
+      {
+        event: 'evt-ring-with-0006',
+        at: ringAt('20:57'),
+        from: 'acc-vlad',
+        to: 'acc-artem',
+        rub: 97000,
+      },
     ],
   },
 });

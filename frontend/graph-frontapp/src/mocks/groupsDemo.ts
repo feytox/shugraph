@@ -91,6 +91,7 @@ export function createGroupsDemo() {
             ? evolvingStartAmount + step * evolvingTransferAmount
             : number * 10000,
           span_minutes: 30,
+          ...(scheme === 'farm' ? { farm: { clients_count: accountsCount } } : {}),
         },
       };
     });
