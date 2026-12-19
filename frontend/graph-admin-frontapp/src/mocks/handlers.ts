@@ -1,7 +1,9 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { http, HttpResponse } from 'msw';
+import type { CurrentUser } from '@shugraph/app-header';
 import type { CleanupDataInputBody, DataCleanupOutputBody, ErrorModel } from '@/api/client';
+import { currentUser } from '@/mocks/currentUser';
 
 dayjs.extend(utc);
 
@@ -25,6 +27,8 @@ export const DEFAULT_RESET_RESULT: DataCleanupOutputBody = {
 
 export function createHandlers(scenarios: string[] = DEFAULT_SCENARIOS) {
   return [
+    http.get('*/api/v1/whoami', () => HttpResponse.json<CurrentUser>(currentUser)),
+
     http.get('*/admin-api/v1/scenarios', () => HttpResponse.json<string[]>(scenarios)),
 
     http.post<{ scenarioId: string }, never, undefined | ErrorModel>(

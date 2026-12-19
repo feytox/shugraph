@@ -1,8 +1,10 @@
+import { MantineProvider } from '@mantine/core';
 import { act, render, type RenderResult } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { App } from '@/App';
+import { theme } from '@/theme';
 
 export function renderScreen(url = '/'): RenderResult {
   return render(
@@ -10,7 +12,9 @@ export function renderScreen(url = '/'): RenderResult {
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <MemoryRouter initialEntries={[url]}>
-        <App />
+        <MantineProvider theme={theme} env="test">
+          <App />
+        </MantineProvider>
       </MemoryRouter>
     </QueryClientProvider>
   );

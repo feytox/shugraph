@@ -33,19 +33,47 @@ type HTTP struct {
 }
 
 type Groups struct {
-	Window                  time.Duration `env:"GROUP_WINDOW" envDefault:"24h"`
-	FarmMinClients          int           `env:"FARM_MIN_CLIENTS" envDefault:"3"`
-	FarmMinCollectorSenders int           `env:"FARM_MIN_COLLECTOR_SENDERS" envDefault:"2"`
-	Risk                    Risk
+	Window  time.Duration `env:"GROUP_WINDOW" envDefault:"24h"`
+	Farm    Farm          `envPrefix:"FARM_"`
+	Address Address       `envPrefix:"ADDRESS_"`
+	Ring    Ring          `envPrefix:"RING_"`
+	Risk    Risk
+}
+
+type Farm struct {
+	MinClients          int `env:"MIN_CLIENTS" envDefault:"3"`
+	MinCollectorSenders int `env:"MIN_COLLECTOR_SENDERS" envDefault:"2"`
+}
+
+type Address struct {
+	MinClients          int           `env:"MIN_CLIENTS" envDefault:"4"`
+	MinDevices          int           `env:"MIN_DEVICES" envDefault:"2"`
+	BurstWindow         time.Duration `env:"BURST_WINDOW" envDefault:"60m"`
+	MinCollectorSenders int           `env:"MIN_COLLECTOR_SENDERS" envDefault:"2"`
+}
+
+type Ring struct {
+	MinAccounts         int `env:"MIN_ACCOUNTS" envDefault:"3"`
+	MaxAccounts         int `env:"MAX_ACCOUNTS" envDefault:"5"`
+	MinRounds           int `env:"MIN_ROUNDS" envDefault:"2"`
+	MinPreservedPercent int `env:"MIN_PRESERVED_PERCENT" envDefault:"90"`
+	MaxPreservedPercent int `env:"MAX_PRESERVED_PERCENT" envDefault:"110"`
 }
 
 func (g Groups) Rules() domain.GroupRules {
 	return domain.GroupRules{
 		Window: g.Window,
 		Farm: domain.FarmRules{
-			MinClients:          g.FarmMinClients,
-			MinCollectorSenders: g.FarmMinCollectorSenders,
+			MinClients:          g.Farm.MinClients,
+			MinCollectorSenders: g.Farm.MinCollectorSenders,
 		},
+		Address: domain.AddressRules{
+			MinClients:          g.Address.MinClients,
+			MinDevices:          g.Address.MinDevices,
+			BurstWindow:         g.Address.BurstWindow,
+			MinCollectorSenders: g.Address.MinCollectorSenders,
+		},
+		Ring: domain.RingRules(g.Ring),
 		Risk: g.Risk.Rules(),
 	}
 }

@@ -33,6 +33,9 @@ releases:
                 policy: deny
               - domain_regex: *applicationHosts
                 policy: one_factor
+              - domain: grafana.{{ $domain }}
+                subject: group:monitoring
+                policy: one_factor
           session:
             cookies:
               - domain: {{ $domain | quote }}

@@ -44,11 +44,8 @@ function expectNotificationTone(text: string, color: 'green' | 'red') {
   expect(notification!.getAttribute('style') ?? '').toContain(`var(--mantine-color-${color}-`);
 }
 
-it('показывает список сценариев, задержку по умолчанию 1 и ссылку в рабочее место аналитика', async () => {
+it('показывает список сценариев и задержку по умолчанию 1', async () => {
   const list = await openReadyScreen();
-
-  const analystLink = screen.getByRole('link', { name: 'Рабочее место аналитика' });
-  expect(analystLink).toHaveAttribute('href', '/');
 
   const delayInput = screen.getByLabelText('Задержка между событиями (сек)');
   expect(delayInput).toHaveValue('1');
@@ -61,6 +58,17 @@ it('показывает список сценариев, задержку по 
     expect(within(row).getByText(scenarioId)).toBeVisible();
     expect(within(row).getByRole('button', { name: 'Запустить' })).toBeEnabled();
   }
+});
+
+it('на локальном хосте без Authelia оставляет ссылку в рабочее место аналитика без выхода', async () => {
+  server.use(http.get('*/api/v1/whoami', () => new HttpResponse(null, { status: 401 })));
+  renderScreen();
+
+  expect(await screen.findByRole('link', { name: 'Рабочее место аналитика' })).toHaveAttribute(
+    'href',
+    '/'
+  );
+  expect(screen.queryByText('Выйти')).not.toBeInTheDocument();
 });
 
 it('запускает сценарий с задержкой по умолчанию delay_s=1', async () => {
