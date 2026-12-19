@@ -707,4 +707,30 @@ describe('GroupCard: шаблоны карточек из docs/cards', () => {
       expect(readFacts(container).map(([label]) => label)).toEqual(expectedFactLabels);
     }
   );
+
+  it('отменяет выделение текста при повторных кликах по раскрытию, но не мешает одиночному', () => {
+    const { container } = renderCard(
+      makeGroup({
+        scheme: 'farm',
+        risk_parts: { farm: { scheme: 50, speed: 15, clients: 0, collector: 10 } },
+        features: {
+          accounts_count: 4,
+          span_minutes: 28,
+          total_amount: 16100000,
+          farm: { clients_count: 3 },
+        },
+      })
+    );
+    const summary = container.querySelector('summary');
+    expect(summary).not.toBeNull();
+    if (!summary) throw new Error('Нет summary');
+
+    const singleClick = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 1 });
+    fireEvent(summary, singleClick);
+    expect(singleClick.defaultPrevented).toBe(false);
+
+    const doubleClick = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
+    fireEvent(summary, doubleClick);
+    expect(doubleClick.defaultPrevented).toBe(true);
+  });
 });

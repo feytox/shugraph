@@ -1,10 +1,8 @@
 import { Box, Group, Loader, Stack, Text } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
-import type { Group as GroupDetails, GroupItem } from '@/api/client';
-import { AddressRiskParts, AddressSummary } from '@/features/group-card/AddressExplanation';
-import { ChainRiskParts, ChainSummary } from '@/features/group-card/ChainExplanation';
-import { FarmRiskParts, FarmSummary } from '@/features/group-card/FarmExplanation';
-import { RingRiskParts, RingSummary } from '@/features/group-card/RingExplanation';
+import type { GroupItem } from '@/api/client';
+import { RiskPartsTable, SchemeDisclosure } from '@/features/group-card/ExplanationParts';
+import { getSchemeExplanation } from '@/features/group-card/schemeExplanations';
 import { GroupNotFound, type useGroupDetails } from '@/features/group-card/useGroupDetails';
 import { ErrorNotice } from '@/shared/ErrorNotice';
 import { RiskBadge, StatusBadge } from '@/shared/GroupBadges';
@@ -22,88 +20,6 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-function assertNever(value: never): never {
-  throw new Error(`Unexpected scheme: ${String(value)}`);
-}
-
-function getSchemeContent(group: GroupDetails, riskTitleId: string) {
-  const { accounts_count, span_minutes } = group.features;
-
-  switch (group.scheme) {
-    case 'farm': {
-      const features = group.features.farm;
-      const risk = group.risk_parts.farm;
-      return {
-        clientsCount: features?.clients_count,
-        summary: features && risk ? <FarmSummary features={features} risk={risk} /> : null,
-        riskParts:
-          features && risk ? (
-            <FarmRiskParts
-              features={features}
-              risk={risk}
-              spanMinutes={span_minutes}
-              titleId={riskTitleId}
-            />
-          ) : null,
-      };
-    }
-    case 'address': {
-      const features = group.features.address;
-      const risk = group.risk_parts.address;
-      return {
-        clientsCount: features?.clients_count,
-        summary: features && risk ? <AddressSummary /> : null,
-        riskParts:
-          features && risk ? (
-            <AddressRiskParts
-              features={features}
-              risk={risk}
-              spanMinutes={span_minutes}
-              titleId={riskTitleId}
-            />
-          ) : null,
-      };
-    }
-    case 'chain': {
-      const features = group.features.chain;
-      const risk = group.risk_parts.chain;
-      return {
-        clientsCount: undefined,
-        summary: features && risk ? <ChainSummary /> : null,
-        riskParts:
-          features && risk ? (
-            <ChainRiskParts
-              features={features}
-              risk={risk}
-              spanMinutes={span_minutes}
-              titleId={riskTitleId}
-            />
-          ) : null,
-      };
-    }
-    case 'ring': {
-      const features = group.features.ring;
-      const risk = group.risk_parts.ring;
-      return {
-        clientsCount: undefined,
-        summary: features && risk ? <RingSummary /> : null,
-        riskParts:
-          features && risk ? (
-            <RingRiskParts
-              features={features}
-              risk={risk}
-              accountsCount={accounts_count}
-              spanMinutes={span_minutes}
-              titleId={riskTitleId}
-            />
-          ) : null,
-      };
-    }
-    default:
-      return assertNever(group.scheme);
-  }
-}
-
 export function GroupCard({
   details,
   status,
@@ -113,7 +29,6 @@ export function GroupCard({
   status: GroupItem['status'];
   children: ReactNode;
 }) {
-  const riskTitleId = useId();
   const decisionTitleId = useId();
   const { data: group, isFetching, error, refetch } = details;
 
@@ -146,7 +61,7 @@ export function GroupCard({
   }
 
   const { accounts_count, span_minutes, total_amount } = group.features;
-  const { clientsCount, summary, riskParts } = getSchemeContent(group, riskTitleId);
+  const { clientsCount, breakdown } = getSchemeExplanation(group);
   const decision = status !== 'new' && group.decision;
 
   return (
@@ -159,21 +74,14 @@ export function GroupCard({
           </Text>
           <RiskBadge level={group.risk_level} score={group.risk_score} />
         </Group>
-        {summary}
+        {breakdown && <SchemeDisclosure lead={breakdown.lead} details={breakdown.details} />}
         <div className={classes.facts}>
           <Fact label="счетов" value={accounts_count} />
           {clientsCount !== undefined && <Fact label="клиентов" value={clientsCount} />}
           <Fact label="за" value={`${span_minutes} мин`} />
           <Fact label="оборот" value={formatWholeRub(total_amount)} />
         </div>
-        {riskParts && (
-          <div>
-            <p id={riskTitleId} className={classes.sectionTitle}>
-              Из чего риск
-            </p>
-            {riskParts}
-          </div>
-        )}
+        {breakdown && <RiskPartsTable rows={breakdown.rows} />}
         <section aria-labelledby={decisionTitleId} className={classes.decision}>
           <div className={classes.decisionHead}>
             <p id={decisionTitleId} className={classes.sectionTitle}>
