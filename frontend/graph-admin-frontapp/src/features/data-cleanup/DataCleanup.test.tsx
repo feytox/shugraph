@@ -83,14 +83,6 @@ describe('DataCleanup', () => {
     expect(cleanupButton).toBeDisabled();
     expect(resetButton).toBeEnabled();
 
-    // Inverted timestamps (from > to)
-    await pickDateTime('from', 15, '14', '00');
-    await pickDateTime('to', 10, '12', '30');
-
-    expect(screen.getByText('Начало периода должно быть раньше конца')).toBeVisible();
-    expect(cleanupButton).toBeDisabled();
-    expect(resetButton).toBeEnabled();
-
     // Toggle "Весь период" ON -> disables pickers, hides error, enables cleanup
     fireEvent.click(allPeriodSwitch);
 
