@@ -6,6 +6,7 @@ import type { CleanupDataInputBody, DataCleanupOutputBody } from '@/api/client';
 dayjs.extend(utc);
 dayjs.extend(customParseFormat);
 
+const PICKER_DATE_FORMAT = 'YYYY-MM-DD';
 const PICKER_DATE_TIME_FORMATS = ['YYYY-MM-DD HH:mm:ss', 'YYYY-MM-DD HH:mm'];
 const DISPLAY_DATE_TIME_FORMAT = 'DD.MM.YYYY HH:mm';
 
@@ -46,16 +47,18 @@ export function parsePickerUtc(value: string | null): dayjs.Dayjs | null {
   return null;
 }
 
+export function todayUtc(): string {
+  return dayjs.utc().format(PICKER_DATE_FORMAT);
+}
+
 export function formatPickerValueUtc(value: string): string {
   const parsed = parsePickerUtc(value);
   return parsed ? parsed.format(DISPLAY_DATE_TIME_FORMAT) : '';
 }
 
-export type PeriodValidation = {
-  valid: boolean;
-  error: string | null;
-  payload: CleanupDataInputBody;
-};
+export type PeriodValidation =
+  | { valid: true; error: null; payload: CleanupDataInputBody }
+  | { valid: false; error: string | null; payload: null };
 
 export function validateCleanupPeriod(
   allPeriod: boolean,
@@ -70,11 +73,11 @@ export function validateCleanupPeriod(
   const toUtc = parsePickerUtc(to);
 
   if (!fromUtc && !toUtc) {
-    return { valid: false, error: null, payload: {} };
+    return { valid: false, error: null, payload: null };
   }
 
   if (fromUtc && toUtc && !fromUtc.isBefore(toUtc)) {
-    return { valid: false, error: INVALID_PERIOD_ERROR, payload: {} };
+    return { valid: false, error: INVALID_PERIOD_ERROR, payload: null };
   }
 
   const payload: CleanupDataInputBody = {};

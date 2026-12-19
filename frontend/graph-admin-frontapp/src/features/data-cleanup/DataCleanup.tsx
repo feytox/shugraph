@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import {
   formatCleanupPeriodLabel,
   formatPickerValueUtc,
+  todayUtc,
   validateCleanupPeriod,
 } from '@/features/data-cleanup/period';
 import { useCleanupData, useResetData } from '@/features/data-cleanup/useDataCleanup';
@@ -26,6 +27,7 @@ export function DataCleanup() {
   const anyPending = cleanup.pending || reset.pending;
   const periodValidation = validateCleanupPeriod(allPeriod, from, to);
   const periodLabel = formatCleanupPeriodLabel(allPeriod, from, to);
+  const pickerDefaultDate = todayUtc();
 
   return (
     <Paper withBorder p="md" radius="sm">
@@ -35,6 +37,15 @@ export function DataCleanup() {
         </Title>
 
         <Stack gap="sm">
+          <Stack gap={2}>
+            <Text size="sm" fw={500}>
+              Очистка за период
+            </Text>
+            <Text size="xs" c="dimmed">
+              Удаляет события и группы за период. Группы с решением и их события сохранятся
+            </Text>
+          </Stack>
+
           <div className={classes.periodGrid}>
             <DateTimePicker
               label="Начало периода (UTC)"
@@ -42,6 +53,7 @@ export function DataCleanup() {
               value={from}
               onChange={setFrom}
               valueFormat={formatPickerValueUtc}
+              defaultDate={pickerDefaultDate}
               disabled={allPeriod || anyPending}
               clearable
               error={Boolean(periodValidation.error)}
@@ -60,6 +72,7 @@ export function DataCleanup() {
               value={to}
               onChange={setTo}
               valueFormat={formatPickerValueUtc}
+              defaultDate={pickerDefaultDate}
               disabled={allPeriod || anyPending}
               clearable
               error={Boolean(periodValidation.error)}
@@ -159,7 +172,11 @@ export function DataCleanup() {
               color="red"
               loading={cleanup.pending}
               disabled={cleanup.pending}
-              onClick={() => cleanup.execute(periodValidation.payload)}
+              onClick={() => {
+                if (periodValidation.valid) {
+                  cleanup.execute(periodValidation.payload);
+                }
+              }}
             >
               Очистить
             </Button>

@@ -18,7 +18,7 @@ describe('period UTC parsing, validation and formatting', () => {
     expect(validateCleanupPeriod(false, null, null)).toEqual({
       valid: false,
       error: null,
-      payload: {},
+      payload: null,
     });
   });
 
@@ -61,13 +61,13 @@ describe('period UTC parsing, validation and formatting', () => {
     expect(validateCleanupPeriod(false, '2026-04-10 12:00:00', '2026-04-10 12:00:00')).toEqual({
       valid: false,
       error: INVALID_PERIOD_ERROR,
-      payload: {},
+      payload: null,
     });
 
     expect(validateCleanupPeriod(false, '2026-04-10 12:01:00', '2026-04-10 12:00:00')).toEqual({
       valid: false,
       error: INVALID_PERIOD_ERROR,
-      payload: {},
+      payload: null,
     });
   });
 

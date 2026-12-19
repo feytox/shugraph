@@ -1,12 +1,15 @@
 import { notifications } from '@mantine/notifications';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { CleanupDataInputBody, DataCleanupOutputBody } from '@/api/client';
 import { problem } from '@/mocks/handlers';
 import { server } from '@/mocks/server';
 import { renderScreen } from '@/test/renderScreen';
+
+dayjs.extend(utc);
 
 function expectNotificationTone(text: string, color: 'green' | 'red') {
   const notification = screen.getByText(text).closest('[role="alert"]');
@@ -45,13 +48,13 @@ async function pickDateTime(field: 'from' | 'to', day: number, hours: string, mi
 }
 
 function currentMonthIso(day: number, hours: string, minutes: string) {
-  const prefix = dayjs().format('YYYY-MM');
+  const prefix = dayjs.utc().format('YYYY-MM');
   const dd = String(day).padStart(2, '0');
   return `${prefix}-${dd}T${hours}:${minutes}:00.000Z`;
 }
 
 function currentMonthDisplay(day: number, hours: string, minutes: string) {
-  const suffix = dayjs().format('MM.YYYY');
+  const suffix = dayjs.utc().format('MM.YYYY');
   const dd = String(day).padStart(2, '0');
   return `${dd}.${suffix} ${hours}:${minutes}`;
 }

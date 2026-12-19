@@ -1,7 +1,12 @@
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { apiClient, type CleanupDataInputBody, type DataCleanupOutputBody } from '@/api/client';
+import {
+  apiClient,
+  type CleanupDataInputBody,
+  type DataCleanupOutputBody,
+  type ErrorModel,
+} from '@/api/client';
 import { formatDeletedSummary } from '@/features/data-cleanup/period';
 
 const cleanupErrorFallback = 'Не удалось очистить данные';
@@ -9,11 +14,11 @@ const resetErrorFallback = 'Не удалось сбросить данные р
 
 type ApiResult = {
   data?: DataCleanupOutputBody;
-  error?: { detail?: unknown };
+  error?: ErrorModel;
   response: Response;
 };
 
-function getErrorDetail(error: { detail?: unknown } | undefined, fallback: string): string {
+function getErrorDetail(error: ErrorModel | undefined, fallback: string): string {
   return error && typeof error.detail === 'string' && error.detail.trim() ? error.detail : fallback;
 }
 
