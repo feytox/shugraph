@@ -102,7 +102,6 @@ alertmanager:
       group_by:
         - alertname
         - service_name
-        - k8s_pod_name
       group_wait: 10s
       group_interval: 1m
       repeat_interval: 4h
@@ -118,15 +117,17 @@ alertmanager:
             parse_mode: HTML
             message: |-
               {{ "{{-" }} if .Alerts.Firing {{ "-}}" }}
+              {{ "{{-" }} $first := index .Alerts.Firing 0 {{ "-}}" }}
+              {{ "{{-" }} if eq $first.Labels.severity "critical" {{ "}}" }}🔴{{ "{{" }} else if eq $first.Labels.severity "warning" {{ "}}" }}🟡{{ "{{" }} else {{ "}}" }}🔴{{ "{{" }} end {{ "}}" }} <b>{{ "{{" }} $first.Labels.alertname {{ "}}" }}</b> ({{ "{{" }} $first.Labels.severity {{ "}}" }})
               {{ "{{" }} range .Alerts.Firing {{ "-}}" }}
-              {{ "{{" }} if eq .Labels.severity "critical" {{ "}}" }}🔴{{ "{{" }} else if eq .Labels.severity "warning" {{ "}}" }}🟡{{ "{{" }} else {{ "}}" }}🔴{{ "{{" }} end {{ "}}" }} <b>FIRING {{ "{{" }} .Labels.severity | toUpper {{ "}}" }}</b> — {{ "{{" }} .Labels.alertname {{ "}}" }}
-              {{ "{{" }} .Annotations.summary {{ "}}" }}
+              - {{ "{{" }} .Annotations.summary {{ "}}" }}
               {{ "{{" }} .Annotations.description {{ "}}" }}
               {{ "{{" }} end {{ "-}}" }}
               {{ "{{-" }} end {{ "-}}" }}
               {{ "{{-" }} if .Alerts.Resolved {{ "-}}" }}
+              {{ "{{-" }} $first := index .Alerts.Resolved 0 {{ "-}}" }}
+              ✅ <b>{{ "{{" }} $first.Labels.alertname {{ "}}" }}</b> прошёл
               {{ "{{" }} range .Alerts.Resolved {{ "-}}" }}
-              ✅ <b>RESOLVED</b> — {{ "{{" }} .Labels.alertname {{ "}}" }}
-              {{ "{{" }} .Annotations.summary {{ "}}" }}
+              - {{ "{{" }} .Annotations.summary {{ "}}" }}
               {{ "{{" }} end {{ "-}}" }}
               {{ "{{-" }} end {{ "-}}" }}
