@@ -16,6 +16,75 @@
       "fieldConfig": {
         "defaults": {
           "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "avg by (service_name) (avg_over_time(probe_success{job=\"blackbox\"}[5m]))",
+          "instant": true,
+          "legendFormat": "{{service_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Доступность сервисов",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
             "mode": "palette-classic"
           },
           "custom": {
@@ -65,9 +134,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 8,
         "x": 0,
-        "y": 0
+        "y": 4
       },
       "id": 1,
       "options": {
@@ -91,8 +160,8 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum by (service_name, method, route) (rate(shugraph_http_requests_total[$__rate_interval]))",
-          "legendFormat": "{{service_name}} {{method}} {{route}}",
+          "expr": "sum by (service_name, http_request_method, http_route) (rate(http_server_request_duration_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{service_name}} {{http_request_method}} {{http_route}}",
           "range": true,
           "refId": "A"
         }
@@ -163,9 +232,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 0
+        "w": 8,
+        "x": 8,
+        "y": 4
       },
       "id": 2,
       "options": {
@@ -189,8 +258,8 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum by (service_name, route) (rate(shugraph_http_requests_total{status=~\"5..\"}[$__rate_interval])) / sum by (service_name, route) (rate(shugraph_http_requests_total[$__rate_interval]))",
-          "legendFormat": "{{service_name}} {{route}}",
+          "expr": "(sum by (service_name, http_route) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum by (service_name, http_route) (rate(http_server_request_duration_seconds_count[$__rate_interval]))) / sum by (service_name, http_route) (rate(http_server_request_duration_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{service_name}} {{http_route}}",
           "range": true,
           "refId": "A"
         }
@@ -255,9 +324,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 8
+        "w": 8,
+        "x": 16,
+        "y": 4
       },
       "id": 3,
       "options": {
@@ -281,8 +350,8 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, service_name, route) (rate(shugraph_http_request_duration_seconds_bucket[$__rate_interval])))",
-          "legendFormat": "{{service_name}} {{route}}",
+          "expr": "histogram_quantile(0.95, sum by (le, service_name, http_route) (rate(http_server_request_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{service_name}} {{http_route}}",
           "range": true,
           "refId": "A"
         }
@@ -353,8 +422,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 8
+        "x": 0,
+        "y": 12
       },
       "id": 4,
       "options": {
@@ -450,8 +519,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 0,
-        "y": 16
+        "x": 12,
+        "y": 12
       },
       "id": 5,
       "options": {
@@ -491,9 +560,9 @@
       },
       "gridPos": {
         "h": 10,
-        "w": 12,
-        "x": 12,
-        "y": 16
+        "w": 24,
+        "x": 0,
+        "y": 20
       },
       "id": 6,
       "options": {

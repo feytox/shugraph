@@ -1,0 +1,132 @@
+server:
+  priorityClassName: prod
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  datasource:
+    url: http://victoriametrics.monitoring.svc.cluster.local:8428
+  remoteWrite:
+    url: http://victoriametrics.monitoring.svc.cluster.local:8428/api/v1/write
+  extraArgs:
+    evaluationInterval: 30s
+  config:
+    alerts:
+      groups:
+        - name: shugraph
+          rules:
+            - alert: ServiceDown
+              expr: min by (service_name) (avg_over_time(probe_success{job="blackbox"}[2m])) < 0.5
+              for: 1m
+              labels:
+                severity: critical
+              annotations:
+                summary: "Сервис {{ "{{" }} $labels.service_name {{ "}}" }} не отвечает"
+                description: >-
+                  За последние 2 минуты успешна меньше половины проверок Blackbox Exporter
+                  (доля успешных проверок {{ "{{" }} $value | humanizePercentage {{ "}}" }}).
+                  Проверь поды сервиса в namespace prod, его логи и ответ /readyz; панель
+                  «Доступность сервисов» на дашборде «Сервисы» в Grafana.
+            - alert: HighErrorRate
+              expr: >-
+                (
+                  sum by (service_name) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+                  /
+                  sum by (service_name) (rate(http_server_request_duration_seconds_count[5m]))
+                ) > 0.1
+                and
+                sum by (service_name) (increase(http_server_request_duration_seconds_count[5m])) >= 10
+              labels:
+                severity: warning
+              annotations:
+                summary: "Высокая доля 5xx в сервисе {{ "{{" }} $labels.service_name {{ "}}" }}"
+                description: >-
+                  За последние 5 минут доля ответов 5xx у сервиса {{ "{{" }} $labels.service_name {{ "}}" }} превышает 10%
+                  (текущая доля {{ "{{" }} $value | humanizePercentage {{ "}}" }}), запросов не меньше 10.
+                  Проверь панели ошибок и p95 по ручкам на дашборде «Сервисы» в Grafana и логи сервиса в namespace prod.
+            - alert: PodHighMemory
+              expr: >-
+                (
+                  max by (k8s_namespace_name, k8s_pod_name, k8s_container_name) (
+                    container_memory_working_set_bytes{k8s_namespace_name="prod"}
+                  )
+                  /
+                  on(k8s_namespace_name, k8s_pod_name, k8s_container_name)
+                  max by (k8s_namespace_name, k8s_pod_name, k8s_container_name) (
+                    k8s_container_memory_limit_bytes{k8s_namespace_name="prod"} > 0
+                  )
+                ) > 0.8
+              for: 5m
+              labels:
+                severity: warning
+              annotations:
+                summary: "Под {{ "{{" }} $labels.k8s_pod_name {{ "}}" }} использует больше 80% лимита памяти"
+                description: >-
+                  Контейнер {{ "{{" }} $labels.k8s_container_name {{ "}}" }} пода {{ "{{" }} $labels.k8s_pod_name {{ "}}" }} в namespace prod
+                  использует больше 80% лимита памяти дольше 5 минут
+                  (текущее потребление {{ "{{" }} $value | humanizePercentage {{ "}}" }} лимита).
+                  Проверь состояние пода и его потребление памяти, панель памяти подов относительно лимитов
+                  на дашборде «Сервисы» в Grafana.
+
+alertmanager:
+  enabled: true
+  fullnameOverride: vmalert-alertmanager
+  priorityClassName: prod
+  replicaCount: 1
+  persistentVolume:
+    enabled: false
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  extraVolumes:
+    - name: telegram-bot-token
+      secret:
+        secretName: alertmanager-telegram
+  extraVolumeMounts:
+    - name: telegram-bot-token
+      mountPath: /etc/alertmanager/secrets
+      readOnly: true
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: telegram
+      group_by:
+        - alertname
+        - service_name
+        - k8s_pod_name
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 4h
+    receivers:
+      - name: telegram
+        telegram_configs:
+          - send_resolved: true
+            bot_token_file: /etc/alertmanager/secrets/bot-token
+            chat_id: {{ requiredEnv "TELEGRAM_CHAT_ID" }}
+            {{- if env "TELEGRAM_MESSAGE_THREAD_ID" }}
+            message_thread_id: {{ env "TELEGRAM_MESSAGE_THREAD_ID" }}
+            {{- end }}
+            parse_mode: HTML
+            message: |-
+              {{ "{{-" }} if .Alerts.Firing {{ "-}}" }}
+              {{ "{{" }} range .Alerts.Firing {{ "-}}" }}
+              {{ "{{" }} if eq .Labels.severity "critical" {{ "}}" }}🔴{{ "{{" }} else if eq .Labels.severity "warning" {{ "}}" }}🟡{{ "{{" }} else {{ "}}" }}🔴{{ "{{" }} end {{ "}}" }} <b>FIRING {{ "{{" }} .Labels.severity | toUpper {{ "}}" }}</b> — {{ "{{" }} .Labels.alertname {{ "}}" }}
+              {{ "{{" }} .Annotations.summary {{ "}}" }}
+              {{ "{{" }} .Annotations.description {{ "}}" }}
+              {{ "{{" }} end {{ "-}}" }}
+              {{ "{{-" }} end {{ "-}}" }}
+              {{ "{{-" }} if .Alerts.Resolved {{ "-}}" }}
+              {{ "{{" }} range .Alerts.Resolved {{ "-}}" }}
+              ✅ <b>RESOLVED</b> — {{ "{{" }} .Labels.alertname {{ "}}" }}
+              {{ "{{" }} .Annotations.summary {{ "}}" }}
+              {{ "{{" }} end {{ "-}}" }}
+              {{ "{{-" }} end {{ "-}}" }}

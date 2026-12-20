@@ -17,11 +17,6 @@ type StatusOutput struct {
 	}
 }
 
-func readyz(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write([]byte(`{"status":"ok"}`))
-}
-
 func registerHealth(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "health",
@@ -30,9 +25,23 @@ func registerHealth(api huma.API) {
 		Path:        "/healthz",
 		Tags:        []string{healthTag},
 	}, func(_ context.Context, _ *struct{}) (*StatusOutput, error) {
-		out := &StatusOutput{}
-		out.Body.Status = "ok"
-
-		return out, nil
+		return statusOK(), nil
 	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "ready",
+		Summary:     "Check that the service can handle requests",
+		Method:      http.MethodGet,
+		Path:        "/readyz",
+		Tags:        []string{healthTag},
+	}, func(_ context.Context, _ *struct{}) (*StatusOutput, error) {
+		return statusOK(), nil
+	})
+}
+
+func statusOK() *StatusOutput {
+	out := &StatusOutput{}
+	out.Body.Status = "ok"
+
+	return out
 }

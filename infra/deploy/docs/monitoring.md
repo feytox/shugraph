@@ -4,28 +4,38 @@
 
 ## Компоненты
 
-- **VictoriaMetrics** (`victoriametrics.monitoring.svc.cluster.local:8428`) - хранение метрик, ретеншн 14 дней, PVC 2 GiB.
+- **VictoriaMetrics** (`victoriametrics.monitoring.svc.cluster.local:8428`) - хранение метрик, ретеншн 14 дней, PVC 2 GiB. Раз в 15 секунд сама скрейпит Blackbox Exporter по `/probe` и пишет `probe_success`.
 - **VictoriaLogs** (`victorialogs.monitoring.svc.cluster.local:9428`) - хранение логов, ретеншн 7 дней, PVC 2 GiB.
 - **OpenTelemetry Collector** (`otel-collector.monitoring.svc.cluster.local`, DaemonSet):
   - читает логи подов `prod` (`/var/log/pods/prod_*/*/*.log`), парсит CRI и JSON-поля сервисов (`timestamp`, `level`, `message`, `service.name`, `request_id` и др.), добавляет k8s-метаданные и отправляет в VictoriaLogs;
   - принимает OTLP от сервисов по gRPC (`4317`) и HTTP (`4318`) и отправляет метрики в VictoriaMetrics;
   - собирает метрики узла (`host_metrics`), подов/контейнеров (`kubelet_stats`) и лимитов/состояния объектов кластера (`k8s_cluster`).
 - **Grafana** (`https://grafana.shugraph.feytox.ru`) - преднастроенные datasource VictoriaMetrics и VictoriaLogs (плагин `victoriametrics-logs-datasource`). Дашборды и алерты хранятся в git (values и JSON дашбордов в `infra/k3s/monitoring/`).
-- **VMAlert** - считает правила алертов из `infra/k3s/monitoring/values/vmalert.yaml` по метрикам VictoriaMetrics и передает срабатывания в Alertmanager.
-- **Alertmanager** - отправляет алерты в Telegram-чат команды. Токен бота лежит в k8s Secret `alertmanager-telegram` (ключ `bot-token`), chat_id берется из GitHub variable `TELEGRAM_CHAT_ID`.
+- **VMAlert** - считает правила алертов из `infra/k3s/monitoring/values/vmalert.yaml.gotmpl` по метрикам VictoriaMetrics и передает срабатывания в Alertmanager.
+- **Alertmanager** (входит в релиз `vmalert`) - отправляет алерты в Telegram-чат команды. Токен бота лежит в k8s Secret `alertmanager-telegram` (ключ `bot-token`), chat_id берется из GitHub variable `TELEGRAM_CHAT_ID`.
 - **Blackbox Exporter** - проверяет `http://graph-api.prod.svc.cluster.local:8080/readyz` и `http://graph-admin-api.prod.svc.cluster.local:8081/readyz` раз в 15 секунд через модуль `http_2xx`.
-- **VMAgent** - раз в 15 секунд скрейпит Blackbox Exporter по `/probe` и пишет метрики `probe_success` в VictoriaMetrics.
 
 ## Дашборды
 
 Дашборды лежат в `infra/k3s/monitoring/dashboards/` и подставляются в values Grafana при деплое:
 
 - **Продукт**: принятые события в минуту, найденные группы по схемам, решения аналитика, p95 времени сборки групп по схемам.
-- **Сервисы**: запросы, доля ошибок 5xx и p95 длительности по ручкам, память и CPU подов относительно лимитов, последние ошибки из логов `prod`.
+- **Сервисы**: доступность сервисов по `probe_success`, запросы, доля ошибок 5xx и p95 длительности по ручкам, память и CPU подов относительно лимитов, последние ошибки из логов `prod`.
+
+### Доменные метрики
+
+Дашборд «Продукт» ждёт от сервисов (задача GSD-74) следующие метрики OpenTelemetry. Это контракт для инструментов: имена, типы, единицы и атрибуты должны совпадать с таблицей. При `opentelemetry.usePrometheusNaming=true` в VictoriaMetrics они придут под именами из последнего столбца.
+
+| Метрика OpenTelemetry | Тип | Единица | Атрибуты | Метрика в VictoriaMetrics |
+|---|---|---|---|---|
+| `shugraph.events.accepted` | Counter | `1` | `event_type` (`login`, `transfer`), `result` (`201`, `204`, `409`) | `shugraph_events_accepted_total` |
+| `shugraph.groups.found` | Counter | `1` | `scheme` (`farm`, `address`, `chain`, `ring`) | `shugraph_groups_found_total` |
+| `shugraph.group.decisions` | Counter | `1` | `scheme`, `decision` (`approved`, `declined`) | `shugraph_group_decisions_total` |
+| `shugraph.group.assembly.duration` | Histogram | `s` | `scheme` | `shugraph_group_assembly_duration_seconds_bucket` |
 
 ## Алерты
 
-Правила лежат в `infra/k3s/monitoring/values/vmalert.yaml`; в описании каждого алерта написано, что проверить:
+Правила лежат в `infra/k3s/monitoring/values/vmalert.yaml.gotmpl`; в описании каждого алерта написано, что проверить:
 
 - `ServiceDown` - за 2 минуты успешна меньше половины проверок Blackbox Exporter (`probe_success`).
 - `HighErrorRate` - за 5 минут больше 10% ответов сервиса 5xx, запросов не меньше 10.
@@ -48,7 +58,7 @@
 Workflow `deploy` при обновлении мониторинга создает/обновляет Secret `alertmanager-telegram` в namespace `monitoring` и передает `TELEGRAM_CHAT_ID` в helmfile. Если поменялся только токен, после деплоя перезапусти Alertmanager, чтобы под перечитал Secret:
 
 ```bash
-kubectl -n monitoring rollout restart statefulset/alertmanager
+kubectl -n monitoring rollout restart deployment/vmalert-alertmanager
 ```
 
 ## Доступ в Grafana

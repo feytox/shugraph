@@ -67,7 +67,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 0
+        "y": 4
       },
       "id": 1,
       "options": {
@@ -91,8 +91,8 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum by (event_type) (rate(shugraph_events_accepted_total[$__rate_interval])) * 60",
-          "legendFormat": "{{event_type}}",
+          "expr": "sum by (event_type, result) (rate(shugraph_events_accepted_total[$__rate_interval])) * 60",
+          "legendFormat": "{{event_type}} {{result}}",
           "range": true,
           "refId": "A"
         }
@@ -125,15 +125,15 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
+        "h": 4,
         "w": 12,
-        "x": 12,
+        "x": 0,
         "y": 0
       },
       "id": 2,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
@@ -186,15 +186,15 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
+        "h": 4,
         "w": 12,
-        "x": 0,
-        "y": 8
+        "x": 12,
+        "y": 0
       },
       "id": 3,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
@@ -281,7 +281,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 8
+        "y": 4
       },
       "id": 4,
       "options": {

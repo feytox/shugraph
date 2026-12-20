@@ -42,22 +42,15 @@ releases:
     values:
       - values/otel-collector.yaml
 
-  - name: alertmanager
-    namespace: monitoring
-    chart: prometheus-community/alertmanager
-    version: 2.6.0
-    values:
-      - values/alertmanager.yaml.gotmpl
-
   - name: vmalert
     namespace: monitoring
     chart: vm/victoria-metrics-alert
     version: 0.55.0
     needs:
       - victoriametrics
-      - alertmanager
+      - blackbox-exporter
     values:
-      - values/vmalert.yaml
+      - values/vmalert.yaml.gotmpl
 
   - name: blackbox-exporter
     namespace: monitoring
@@ -65,16 +58,6 @@ releases:
     version: 12.1.1
     values:
       - values/blackbox-exporter.yaml
-
-  - name: vmagent
-    namespace: monitoring
-    chart: vm/victoria-metrics-agent
-    version: 0.54.0
-    needs:
-      - victoriametrics
-      - blackbox-exporter
-    values:
-      - values/vmagent.yaml
 
   - name: grafana
     namespace: monitoring
