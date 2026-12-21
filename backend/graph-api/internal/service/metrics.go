@@ -15,6 +15,8 @@ const meterName = "github.com/feytox/shugraph/backend/graph-api/internal/service
 
 var assemblyDurationBucketsSeconds = []float64{0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10}
 
+var analystDecisions = []domain.GroupStatus{domain.GroupStatusApproved, domain.GroupStatusDeclined}
+
 type assemblyMetrics struct {
 	groupsFound metric.Int64Counter
 	duration    metric.Float64Histogram
@@ -33,7 +35,15 @@ func newAssemblyMetrics(meters metric.MeterProvider) (assemblyMetrics, error) {
 		metric.WithExplicitBucketBoundaries(assemblyDurationBucketsSeconds...),
 	)
 
-	return assemblyMetrics{groupsFound: groupsFound, duration: duration}, errors.Join(errFound, errDuration)
+	if err := errors.Join(errFound, errDuration); err != nil {
+		return assemblyMetrics{}, err
+	}
+
+	for _, scheme := range domain.AllGroupSchemes() {
+		groupsFound.Add(context.Background(), 0, metric.WithAttributes(schemeAttribute(scheme)))
+	}
+
+	return assemblyMetrics{groupsFound: groupsFound, duration: duration}, nil
 }
 
 type assemblyReport struct {
@@ -65,15 +75,25 @@ func newDecisionMetrics(meters metric.MeterProvider) (decisionMetrics, error) {
 		metric.WithUnit("1"),
 		metric.WithDescription("Analyst decisions on groups, by scheme and decision"),
 	)
+	if err != nil {
+		return decisionMetrics{}, err
+	}
 
-	return decisionMetrics{decisions: decisions}, err
+	for _, scheme := range domain.AllGroupSchemes() {
+		for _, decision := range analystDecisions {
+			decisions.Add(context.Background(), 0, metric.WithAttributes(decisionAttributes(scheme, decision)...))
+		}
+	}
+
+	return decisionMetrics{decisions: decisions}, nil
 }
 
 func (m decisionMetrics) record(ctx context.Context, group domain.Group) {
-	m.decisions.Add(ctx, 1, metric.WithAttributes(
-		schemeAttribute(group.Scheme),
-		attribute.String("decision", string(group.Status)),
-	))
+	m.decisions.Add(ctx, 1, metric.WithAttributes(decisionAttributes(group.Scheme, group.Status)...))
+}
+
+func decisionAttributes(scheme domain.GroupScheme, decision domain.GroupStatus) []attribute.KeyValue {
+	return []attribute.KeyValue{schemeAttribute(scheme), attribute.String("decision", string(decision))}
 }
 
 func schemeAttribute(scheme domain.GroupScheme) attribute.KeyValue {

@@ -63,6 +63,15 @@ func NewScenarioService(
 		return nil, fmt.Errorf("create scenario metrics: %w", err)
 	}
 
+	scenarioNames, err := scenarioRepository.ListNames()
+	if err != nil {
+		return nil, fmt.Errorf("list scenarios: %w", err)
+	}
+
+	for _, name := range scenarioNames {
+		runs.Add(context.Background(), 0, metric.WithAttributes(scenarioAttribute(name)))
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 
 	return &ScenarioService{
@@ -86,7 +95,7 @@ func (s *ScenarioService) Run(scenarioID string, delay time.Duration) error {
 		return fmt.Errorf("prepare scenario %q: %w", scenarioID, err)
 	}
 
-	s.runs.Add(s.ctx, 1, metric.WithAttributes(attribute.String("scenario", scenarioID)))
+	s.runs.Add(s.ctx, 1, metric.WithAttributes(scenarioAttribute(scenarioID)))
 
 	s.wg.Go(func() {
 		err := s.playScenario(s.ctx, events, delay)
@@ -176,4 +185,8 @@ func (s *ScenarioService) playScenario(ctx context.Context, events []preparedEve
 	}
 
 	return nil
+}
+
+func scenarioAttribute(name string) attribute.KeyValue {
+	return attribute.String("scenario", name)
 }

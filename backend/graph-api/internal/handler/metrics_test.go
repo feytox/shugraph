@@ -13,6 +13,27 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
+func TestEventCountersStartAtZeroForEveryResult(t *testing.T) {
+	reader := sdkmetric.NewManualReader()
+
+	_, err := newEventMetrics(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
+	require.NoError(t, err)
+
+	var collected metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(t.Context(), &collected))
+	require.Len(t, collected.ScopeMetrics, 1)
+
+	accepted := collected.ScopeMetrics[0].Metrics[0]
+	require.Equal(t, "shugraph.events.accepted", accepted.Name)
+
+	points := accepted.Data.(metricdata.Sum[int64]).DataPoints
+	require.Len(t, points, len(countedEventTypes)*len(acceptanceStatuses))
+
+	for _, point := range points {
+		require.Zero(t, point.Value)
+	}
+}
+
 func TestRequestMetricsUseRoutePattern(t *testing.T) {
 	reader := sdkmetric.NewManualReader()
 	router := newTestRouter(t, Deps{

@@ -88,8 +88,12 @@ func (m eventAPIMock) TransferEvent(ctx context.Context, eventID string, payload
 }
 
 type scenarioRepositoryMock struct {
-	scenarioRepository
 	getScenarios func(name string) (*domain.Scenario, error)
+	names        []string
+}
+
+func (r scenarioRepositoryMock) ListNames() ([]string, error) {
+	return r.names, nil
 }
 
 func (r scenarioRepositoryMock) GetByName(name string) (*domain.Scenario, error) {
@@ -234,6 +238,7 @@ func TestScenarioServiceRunCountsStartedRuns(t *testing.T) {
 			getScenarios: func(name string) (*domain.Scenario, error) {
 				return domainScenario, nil
 			},
+			names: []string{domainScenario.Name, "idle_scenario"},
 		}
 		reader := sdkmetric.NewManualReader()
 
@@ -246,19 +251,7 @@ func TestScenarioServiceRunCountsStartedRuns(t *testing.T) {
 		require.NoError(t, svc.Run(domainScenario.Name, 0))
 		synctest.Wait()
 
-		var collected metricdata.ResourceMetrics
-		require.NoError(t, reader.Collect(t.Context(), &collected))
-		require.Len(t, collected.ScopeMetrics, 1)
-
-		runs := collected.ScopeMetrics[0].Metrics[0]
-		require.Equal(t, "shugraph.scenario.runs", runs.Name)
-
-		points := runs.Data.(metricdata.Sum[int64]).DataPoints
-		require.Len(t, points, 1)
-		require.Equal(t, int64(2), points[0].Value)
-
-		scenario, _ := points[0].Attributes.Value("scenario")
-		require.Equal(t, domainScenario.Name, scenario.AsString())
+		assert.Equal(t, map[string]int64{domainScenario.Name: 2, "idle_scenario": 0}, scenarioRuns(t, reader))
 	})
 }
 
@@ -268,6 +261,7 @@ func TestScenarioServiceRunDoesNotCountRejectedRun(t *testing.T) {
 		getScenarios: func(name string) (*domain.Scenario, error) {
 			return domainScenario, nil
 		},
+		names: []string{domainScenario.Name},
 	}
 	reader := sdkmetric.NewManualReader()
 
@@ -278,9 +272,27 @@ func TestScenarioServiceRunDoesNotCountRejectedRun(t *testing.T) {
 
 	require.Error(t, svc.Run(domainScenario.Name, 0))
 
+	assert.Equal(t, map[string]int64{domainScenario.Name: 0}, scenarioRuns(t, reader))
+}
+
+func scenarioRuns(t *testing.T, reader *sdkmetric.ManualReader) map[string]int64 {
+	t.Helper()
+
 	var collected metricdata.ResourceMetrics
 	require.NoError(t, reader.Collect(t.Context(), &collected))
-	require.Empty(t, collected.ScopeMetrics)
+	require.Len(t, collected.ScopeMetrics, 1)
+
+	runs := collected.ScopeMetrics[0].Metrics[0]
+	require.Equal(t, "shugraph.scenario.runs", runs.Name)
+
+	counts := make(map[string]int64)
+
+	for _, point := range runs.Data.(metricdata.Sum[int64]).DataPoints {
+		scenario, _ := point.Attributes.Value("scenario")
+		counts[scenario.AsString()] = point.Value
+	}
+
+	return counts
 }
 
 func newTestScenarioService(t *testing.T, api eventAPI, repo scenarioRepository, logger *slog.Logger) *ScenarioService {
