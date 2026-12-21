@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -34,12 +35,15 @@ type Deps struct {
 	Tracers  trace.TracerProvider
 }
 
-func New(deps Deps) http.Handler {
+func New(deps Deps) (http.Handler, error) {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, instrument(deps), accessLog(deps.Log), recoverPanics(deps.Log))
-	registerAPI(router, deps)
 
-	return router
+	if _, err := registerAPI(router, deps); err != nil {
+		return nil, err
+	}
+
+	return router, nil
 }
 
 func instrument(deps Deps) func(http.Handler) http.Handler {
@@ -57,21 +61,31 @@ func isNotProbe(r *http.Request) bool {
 }
 
 func OpenAPISpec() ([]byte, error) {
-	api := registerAPI(chi.NewRouter(), Deps{Log: slog.New(slog.DiscardHandler)})
+	api, err := registerAPI(chi.NewRouter(), Deps{Log: slog.New(slog.DiscardHandler), Meters: noop.NewMeterProvider()})
+	if err != nil {
+		return nil, err
+	}
+
 	return api.OpenAPI().YAML()
 }
 
-func registerAPI(router chi.Router, deps Deps) huma.API {
+func registerAPI(router chi.Router, deps Deps) (huma.API, error) {
 	config := huma.DefaultConfig(apiTitle, apiVersion)
 	config.CreateHooks = nil
 
 	api := humachi.New(router, config)
 	registerHealth(api, &healthHandlers{database: deps.Database, log: deps.Log})
-	registerEvents(api, &eventHandlers{events: deps.Events, log: deps.Log})
+
+	accepted, err := newEventMetrics(deps.Meters)
+	if err != nil {
+		return nil, err
+	}
+
+	registerEvents(api, &eventHandlers{events: deps.Events, log: deps.Log, metrics: accepted})
 	registerGroups(api, &groupHandlers{groups: deps.Groups, log: deps.Log})
 	registerAdminData(api, &dataHandlers{data: deps.Data, log: deps.Log})
 
 	registerUser(api)
 
-	return api
+	return api, nil
 }

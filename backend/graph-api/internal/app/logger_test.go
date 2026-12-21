@@ -46,11 +46,12 @@ func TestAccessLogKeepsCallerTraceID(t *testing.T) {
 
 	var output bytes.Buffer
 
-	router := handler.New(handler.Deps{
+	router, err := handler.New(handler.Deps{
 		Log:     slog.New(requestContextHandler{slog.NewJSONHandler(&output, nil)}),
 		Meters:  noop.NewMeterProvider(),
 		Tracers: sdktrace.NewTracerProvider(),
 	})
+	require.NoError(t, err)
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/groups/not-a-uuid", nil)
 	request.Header.Set("traceparent", "00-"+callerTraceID+"-00f067aa0ba902b7-01")

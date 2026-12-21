@@ -15,7 +15,7 @@ import (
 
 func TestRequestMetricsUseRoutePattern(t *testing.T) {
 	reader := sdkmetric.NewManualReader()
-	router := New(Deps{
+	router := newTestRouter(t, Deps{
 		Log:     slog.New(slog.DiscardHandler),
 		Meters:  sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)),
 		Tracers: sdktrace.NewTracerProvider(),
@@ -29,7 +29,7 @@ func TestRequestMetricsUseRoutePattern(t *testing.T) {
 
 func TestProbesAreNotMeasured(t *testing.T) {
 	reader := sdkmetric.NewManualReader()
-	router := New(Deps{
+	router := newTestRouter(t, Deps{
 		Log:      slog.New(slog.DiscardHandler),
 		Database: pingerFunc(func() error { return nil }),
 		Meters:   sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)),
@@ -71,4 +71,13 @@ type pingerFunc func() error
 
 func (f pingerFunc) Ping(context.Context) error {
 	return f()
+}
+
+func newTestRouter(t *testing.T, deps Deps) http.Handler {
+	t.Helper()
+
+	router, err := New(deps)
+	require.NoError(t, err)
+
+	return router
 }

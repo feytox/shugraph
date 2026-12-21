@@ -20,8 +20,9 @@ type EventService interface {
 }
 
 type eventHandlers struct {
-	events EventService
-	log    *slog.Logger
+	events  EventService
+	log     *slog.Logger
+	metrics eventMetrics
 }
 
 func registerEvents(api huma.API, h *eventHandlers) {
@@ -110,6 +111,8 @@ func (h *eventHandlers) login(ctx context.Context, in *LoginInput) (*EventAccept
 		DeviceID:   in.Body.DeviceID,
 		AddressID:  in.Body.AddressID,
 	})
+	h.metrics.record(ctx, domain.EventTypeLogin, created, err)
+
 	if err != nil {
 		return nil, h.eventProblem(ctx, err)
 	}
@@ -127,6 +130,8 @@ func (h *eventHandlers) transfer(ctx context.Context, in *TransferInput) (*Event
 		ToClientID:    in.Body.ToClientID,
 		Amount:        in.Body.Amount,
 	})
+	h.metrics.record(ctx, domain.EventTypeTransfer, created, err)
+
 	if err != nil {
 		return nil, h.eventProblem(ctx, err)
 	}

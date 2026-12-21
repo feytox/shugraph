@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
+
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 )
@@ -29,40 +32,27 @@ type EventRepositories struct {
 type EventService struct {
 	transactor Transactor[EventRepositories]
 	rules      domain.GroupRules
+	metrics    assemblyMetrics
 }
 
-func NewEventService(transactor Transactor[EventRepositories], rules domain.GroupRules) *EventService {
-	return &EventService{transactor: transactor, rules: rules}
+func NewEventService(
+	transactor Transactor[EventRepositories],
+	rules domain.GroupRules,
+	meters metric.MeterProvider,
+) (*EventService, error) {
+	metrics, err := newAssemblyMetrics(meters)
+	if err != nil {
+		return nil, fmt.Errorf("create assembly metrics: %w", err)
+	}
+
+	return &EventService{transactor: transactor, rules: rules, metrics: metrics}, nil
 }
 
 func (s *EventService) AcceptLogin(ctx context.Context, event domain.LoginEvent) (created bool, err error) {
-	err = s.transactor(ctx, func(r EventRepositories) error {
-		if err := r.Groups.LockIngestionShared(ctx); err != nil {
-			return fmt.Errorf("lock ingestion before login %s: %w", event.EventID, err)
-		}
-
-		created, err = r.Events.SaveLogin(ctx, event)
-		if err != nil {
-			return fmt.Errorf("save login %s: %w", event.EventID, err)
-		}
-
-		if !created {
-			return nil
-		}
-
-		for _, detector := range s.detectors(r) {
-			if err := detector.AfterLogin(ctx, event); err != nil {
-				return fmt.Errorf("assemble groups after login %s: %w", event.EventID, err)
-			}
-		}
-
-		return nil
-	})
-	if err != nil {
-		return false, err
-	}
-
-	return created, nil
+	return s.accept(ctx, "login "+event.EventID,
+		func(r EventRepositories) (bool, error) { return r.Events.SaveLogin(ctx, event) },
+		func(d schemeDetector) error { return d.AfterLogin(ctx, event) },
+	)
 }
 
 func (s *EventService) AcceptTransfer(ctx context.Context, event domain.TransferEvent) (created bool, err error) {
@@ -70,24 +60,37 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 		return false, domain.ErrSameAccounts
 	}
 
+	return s.accept(ctx, "transfer "+event.EventID,
+		func(r EventRepositories) (bool, error) { return r.Events.SaveTransfer(ctx, event) },
+		func(d schemeDetector) error { return d.AfterTransfer(ctx, event) },
+	)
+}
+
+func (s *EventService) accept(
+	ctx context.Context,
+	eventName string,
+	save func(EventRepositories) (bool, error),
+	detect func(schemeDetector) error,
+) (created bool, err error) {
+	var report assemblyReport
+
 	err = s.transactor(ctx, func(r EventRepositories) error {
 		if err := r.Groups.LockIngestionShared(ctx); err != nil {
-			return fmt.Errorf("lock ingestion before transfer %s: %w", event.EventID, err)
+			return fmt.Errorf("lock ingestion before %s: %w", eventName, err)
 		}
 
-		created, err = r.Events.SaveTransfer(ctx, event)
+		created, err = save(r)
 		if err != nil {
-			return fmt.Errorf("save transfer %s: %w", event.EventID, err)
+			return fmt.Errorf("save %s: %w", eventName, err)
 		}
 
 		if !created {
 			return nil
 		}
 
-		for _, detector := range s.detectors(r) {
-			if err := detector.AfterTransfer(ctx, event); err != nil {
-				return fmt.Errorf("assemble groups after transfer %s: %w", event.EventID, err)
-			}
+		report, err = s.assemble(r, detect)
+		if err != nil {
+			return fmt.Errorf("assemble groups after %s: %w", eventName, err)
 		}
 
 		return nil
@@ -96,14 +99,40 @@ func (s *EventService) AcceptTransfer(ctx context.Context, event domain.Transfer
 		return false, err
 	}
 
+	s.metrics.record(ctx, report)
+
 	return created, nil
 }
 
-func (s *EventService) detectors(r EventRepositories) []schemeDetector {
-	return []schemeDetector{
-		farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms},
-		addressDetector{rules: s.rules, groups: r.Groups, addresses: r.Addresses},
-		ringDetector{rules: s.rules, groups: r.Groups, rings: r.Rings},
-		chainDetector{rules: s.rules, groups: r.Groups, chain: r.Chains},
+func (s *EventService) assemble(r EventRepositories, detect func(schemeDetector) error) (assemblyReport, error) {
+	tracker := &createdGroupsTracker{groupAssemblyRepository: r.Groups}
+	r.Groups = tracker
+
+	var timings []schemeTiming
+
+	for _, scheme := range s.detectors(r) {
+		started := time.Now()
+
+		if err := detect(scheme.detector); err != nil {
+			return assemblyReport{}, err
+		}
+
+		timings = append(timings, schemeTiming{scheme: scheme.scheme, duration: time.Since(started)})
+	}
+
+	return assemblyReport{createdGroups: tracker.created, timings: timings}, nil
+}
+
+type schemeDetectorOf struct {
+	scheme   domain.GroupScheme
+	detector schemeDetector
+}
+
+func (s *EventService) detectors(r EventRepositories) []schemeDetectorOf {
+	return []schemeDetectorOf{
+		{domain.GroupSchemeFarm, farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms}},
+		{domain.GroupSchemeAddress, addressDetector{rules: s.rules, groups: r.Groups, addresses: r.Addresses}},
+		{domain.GroupSchemeRing, ringDetector{rules: s.rules, groups: r.Groups, rings: r.Rings}},
+		{domain.GroupSchemeChain, chainDetector{rules: s.rules, groups: r.Groups, chain: r.Chains}},
 	}
 }
