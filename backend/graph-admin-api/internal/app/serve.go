@@ -54,41 +54,19 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger, version 
 		return nil, err
 	}
 
-	srv, err := newInstrumentedServer(cfg, log, telemetry)
+	graph, err := newGraphAPIClient(cfg.GraphAPI, telemetry)
 	if err != nil {
 		return nil, errors.Join(err, telemetry.shutdown(ctx))
 	}
 
-	return srv, nil
-}
-
-func newInstrumentedServer(cfg config.Serve, log *slog.Logger, telemetry telemetry) (*server, error) {
-	graph, err := graphapi.New(cfg.GraphAPI.URL, &http.Client{
-		Timeout: cfg.GraphAPI.Timeout,
-		Transport: otelhttp.NewTransport(http.DefaultTransport,
-			otelhttp.WithMeterProvider(telemetry.meters),
-			otelhttp.WithTracerProvider(telemetry.tracers),
-			otelhttp.WithPropagators(propagation.TraceContext{}),
-		),
-	})
-	if err != nil {
-		return nil, err
-	}
-
 	scenarios, err := service.NewScenarioService(graph, repository.NewScenarioReadOnlyRepository(scenariosfs.FS), log, telemetry.meters)
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, telemetry.shutdown(ctx))
 	}
 
 	httpServer := &http.Server{
-		Addr: net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),
-		Handler: handler.New(handler.Deps{
-			Scenarios: scenarios,
-			Data:      service.NewDataService(graph),
-			Log:       log,
-			Meters:    telemetry.meters,
-			Tracers:   telemetry.tracers,
-		}),
+		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),
+		Handler:           newRouter(graph, scenarios, log, telemetry),
 		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
 		ReadTimeout:       cfg.HTTP.ReadTimeout,
 		WriteTimeout:      cfg.HTTP.WriteTimeout,
@@ -102,6 +80,27 @@ func newInstrumentedServer(cfg config.Serve, log *slog.Logger, telemetry telemet
 		scenarioStopper: scenarios,
 		telemetry:       telemetry,
 	}, nil
+}
+
+func newGraphAPIClient(cfg config.GraphAPI, telemetry telemetry) (*graphapi.Client, error) {
+	return graphapi.New(cfg.URL, &http.Client{
+		Timeout: cfg.Timeout,
+		Transport: otelhttp.NewTransport(http.DefaultTransport,
+			otelhttp.WithMeterProvider(telemetry.meters),
+			otelhttp.WithTracerProvider(telemetry.tracers),
+			otelhttp.WithPropagators(propagation.TraceContext{}),
+		),
+	})
+}
+
+func newRouter(graph *graphapi.Client, scenarios *service.ScenarioService, log *slog.Logger, telemetry telemetry) http.Handler {
+	return handler.New(handler.Deps{
+		Scenarios: scenarios,
+		Data:      service.NewDataService(graph),
+		Log:       log,
+		Meters:    telemetry.meters,
+		Tracers:   telemetry.tracers,
+	})
 }
 
 func (s *server) run(ctx context.Context) error {

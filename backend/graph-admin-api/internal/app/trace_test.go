@@ -25,17 +25,15 @@ func TestGraphAPICallKeepsCallerTraceID(t *testing.T) {
 	}))
 	t.Cleanup(graph.Close)
 
-	srv, err := newInstrumentedServer(
-		config.Serve{GraphAPI: config.GraphAPI{URL: graph.URL}},
-		slog.New(slog.DiscardHandler),
-		telemetry{meters: noop.NewMeterProvider(), tracers: sdktrace.NewTracerProvider()},
-	)
+	telemetry := telemetry{meters: noop.NewMeterProvider(), tracers: sdktrace.NewTracerProvider()}
+	client, err := newGraphAPIClient(config.GraphAPI{URL: graph.URL}, telemetry)
 	require.NoError(t, err)
-	t.Cleanup(srv.scenarioStopper.Stop)
+
+	router := newRouter(client, nil, slog.New(slog.DiscardHandler), telemetry)
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/admin-api/v1/data/reset", nil)
 	request.Header.Set("traceparent", "00-"+callerTraceID+"-00f067aa0ba902b7-01")
-	srv.httpServer.Handler.ServeHTTP(httptest.NewRecorder(), request)
+	router.ServeHTTP(httptest.NewRecorder(), request)
 
 	select {
 	case traceparent := <-forwarded:
