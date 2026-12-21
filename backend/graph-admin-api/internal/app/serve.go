@@ -10,6 +10,9 @@ import (
 	"strconv"
 	"time"
 
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/propagation"
+
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/config"
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/graphapi"
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/handler"
@@ -19,13 +22,13 @@ import (
 	scenariosfs "github.com/feytox/shugraph/backend/graph-admin-api/scenarios"
 )
 
-func Serve(ctx context.Context, log *slog.Logger) error {
+func Serve(ctx context.Context, log *slog.Logger, version string) error {
 	cfg, err := config.Load[config.Serve]()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	srv, err := newServer(cfg, log)
+	srv, err := newServer(ctx, cfg, log, version)
 	if err != nil {
 		return err
 	}
@@ -42,22 +45,49 @@ type server struct {
 	httpServer      *http.Server
 	shutdownTimeout time.Duration
 	scenarioStopper stopper
+	telemetry       telemetry
 }
 
-func newServer(cfg config.Serve, log *slog.Logger) (*server, error) {
-	graph, err := graphapi.New(cfg.GraphAPI.URL, &http.Client{Timeout: cfg.GraphAPI.Timeout})
+func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger, version string) (*server, error) {
+	telemetry, err := newTelemetry(ctx, cfg.Telemetry, version)
 	if err != nil {
 		return nil, err
 	}
 
-	scenarios := service.NewScenarioService(graph, repository.NewScenarioReadOnlyRepository(scenariosfs.FS), log)
-	data := service.NewDataService(graph)
+	srv, err := newInstrumentedServer(cfg, log, telemetry)
+	if err != nil {
+		return nil, errors.Join(err, telemetry.shutdown(ctx))
+	}
+
+	return srv, nil
+}
+
+func newInstrumentedServer(cfg config.Serve, log *slog.Logger, telemetry telemetry) (*server, error) {
+	graph, err := graphapi.New(cfg.GraphAPI.URL, &http.Client{
+		Timeout: cfg.GraphAPI.Timeout,
+		Transport: otelhttp.NewTransport(http.DefaultTransport,
+			otelhttp.WithMeterProvider(telemetry.meters),
+			otelhttp.WithTracerProvider(telemetry.tracers),
+			otelhttp.WithPropagators(propagation.TraceContext{}),
+		),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	scenarios, err := service.NewScenarioService(graph, repository.NewScenarioReadOnlyRepository(scenariosfs.FS), log, telemetry.meters)
+	if err != nil {
+		return nil, err
+	}
+
 	httpServer := &http.Server{
 		Addr: net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),
 		Handler: handler.New(handler.Deps{
 			Scenarios: scenarios,
-			Data:      data,
+			Data:      service.NewDataService(graph),
 			Log:       log,
+			Meters:    telemetry.meters,
+			Tracers:   telemetry.tracers,
 		}),
 		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
 		ReadTimeout:       cfg.HTTP.ReadTimeout,
@@ -70,6 +100,7 @@ func newServer(cfg config.Serve, log *slog.Logger) (*server, error) {
 		httpServer:      httpServer,
 		shutdownTimeout: cfg.HTTP.ShutdownTimeout,
 		scenarioStopper: scenarios,
+		telemetry:       telemetry,
 	}, nil
 }
 
@@ -106,6 +137,10 @@ func (s *server) shutdown() {
 
 	s.log.Info("stopping scenarios")
 	s.scenarioStopper.Stop()
+
+	if err := s.telemetry.shutdown(ctx); err != nil {
+		s.log.Error("telemetry shutdown failed", logattr.Error(err))
+	}
 
 	s.log.Info("shutdown complete")
 }

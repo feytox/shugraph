@@ -12,6 +12,9 @@ import (
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/graphapi/oapi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/metric/noop"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 )
 
 const validScenarioJSON = `{
@@ -142,7 +145,7 @@ func TestScenarioServiceRunSuccess(t *testing.T) {
 		}
 
 		logger := slog.New(slog.DiscardHandler)
-		svc := NewScenarioService(api, repo, logger)
+		svc := newTestScenarioService(t, api, repo, logger)
 		t.Cleanup(svc.Stop)
 
 		err := svc.Run(domainScenario.Name, 0)
@@ -171,7 +174,7 @@ func TestScenarioServiceRunInvalidType(t *testing.T) {
 		},
 	}
 	logger := slog.New(slog.DiscardHandler)
-	svc := NewScenarioService(api, repo, logger)
+	svc := newTestScenarioService(t, api, repo, logger)
 	t.Cleanup(svc.Stop)
 
 	err := svc.Run(domainScenario.Name, 0)
@@ -200,7 +203,7 @@ func TestScenarioServiceRunStop(t *testing.T) {
 		}
 
 		logger := slog.New(slog.DiscardHandler)
-		svc := NewScenarioService(api, repo, logger)
+		svc := newTestScenarioService(t, api, repo, logger)
 		t.Cleanup(svc.Stop)
 
 		err := svc.Run(domainScenario.Name, 1*time.Second)
@@ -222,4 +225,69 @@ func testScenario(t *testing.T, scenarioJSON string) *domain.Scenario {
 	require.NoError(t, err)
 
 	return &s
+}
+
+func TestScenarioServiceRunCountsStartedRuns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		domainScenario := testScenario(t, validScenarioJSON)
+		repo := scenarioRepositoryMock{
+			getScenarios: func(name string) (*domain.Scenario, error) {
+				return domainScenario, nil
+			},
+		}
+		reader := sdkmetric.NewManualReader()
+
+		svc, err := NewScenarioService(&eventAPIMock{}, repo, slog.New(slog.DiscardHandler),
+			sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
+		require.NoError(t, err)
+		t.Cleanup(svc.Stop)
+
+		require.NoError(t, svc.Run(domainScenario.Name, 0))
+		require.NoError(t, svc.Run(domainScenario.Name, 0))
+		synctest.Wait()
+
+		var collected metricdata.ResourceMetrics
+		require.NoError(t, reader.Collect(t.Context(), &collected))
+		require.Len(t, collected.ScopeMetrics, 1)
+
+		runs := collected.ScopeMetrics[0].Metrics[0]
+		require.Equal(t, "shugraph.scenario.runs", runs.Name)
+
+		points := runs.Data.(metricdata.Sum[int64]).DataPoints
+		require.Len(t, points, 1)
+		require.Equal(t, int64(2), points[0].Value)
+
+		scenario, _ := points[0].Attributes.Value("scenario")
+		require.Equal(t, domainScenario.Name, scenario.AsString())
+	})
+}
+
+func TestScenarioServiceRunDoesNotCountRejectedRun(t *testing.T) {
+	domainScenario := testScenario(t, invalidScenarioJSON)
+	repo := scenarioRepositoryMock{
+		getScenarios: func(name string) (*domain.Scenario, error) {
+			return domainScenario, nil
+		},
+	}
+	reader := sdkmetric.NewManualReader()
+
+	svc, err := NewScenarioService(&eventAPIMock{}, repo, slog.New(slog.DiscardHandler),
+		sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
+	require.NoError(t, err)
+	t.Cleanup(svc.Stop)
+
+	require.Error(t, svc.Run(domainScenario.Name, 0))
+
+	var collected metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(t.Context(), &collected))
+	require.Empty(t, collected.ScopeMetrics)
+}
+
+func newTestScenarioService(t *testing.T, api eventAPI, repo scenarioRepository, logger *slog.Logger) *ScenarioService {
+	t.Helper()
+
+	svc, err := NewScenarioService(api, repo, logger, noop.NewMeterProvider())
+	require.NoError(t, err)
+
+	return svc
 }

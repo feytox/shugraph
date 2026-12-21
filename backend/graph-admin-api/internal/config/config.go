@@ -7,10 +7,19 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
+type Service struct {
+	Name        string `env:"SERVICE_NAME" envDefault:"graph-admin-api"`
+	Environment string `env:"DEPLOYMENT_ENVIRONMENT" envDefault:"local"`
+}
+
 type Log struct {
-	Level       slog.Level `env:"LOG_LEVEL" envDefault:"info"`
-	ServiceName string     `env:"SERVICE_NAME" envDefault:"graph-admin-api"`
-	Environment string     `env:"DEPLOYMENT_ENVIRONMENT" envDefault:"local"`
+	Level   slog.Level `env:"LOG_LEVEL" envDefault:"info"`
+	Service Service
+}
+
+type Telemetry struct {
+	Service      Service
+	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
 }
 
 type HTTP struct {
@@ -28,8 +37,9 @@ type GraphAPI struct {
 }
 
 type Serve struct {
-	HTTP     HTTP
-	GraphAPI GraphAPI
+	HTTP      HTTP
+	GraphAPI  GraphAPI
+	Telemetry Telemetry
 }
 
 func Load[T any]() (T, error) {
