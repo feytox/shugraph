@@ -21,13 +21,13 @@ import (
 	"github.com/feytox/shugraph/backend/graph-api/internal/service"
 )
 
-func Serve(ctx context.Context, log *slog.Logger) error {
+func Serve(ctx context.Context, log *slog.Logger, version string) error {
 	cfg, err := config.Load[config.Serve]()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	srv, err := newServer(ctx, cfg, log)
+	srv, err := newServer(ctx, cfg, log, version)
 	if err != nil {
 		return err
 	}
@@ -39,13 +39,20 @@ func Serve(ctx context.Context, log *slog.Logger) error {
 type server struct {
 	log             *slog.Logger
 	pool            *pgxpool.Pool
+	telemetry       telemetry
 	httpServer      *http.Server
 	shutdownTimeout time.Duration
 }
 
-func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger) (*server, error) {
+func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger, version string) (*server, error) {
 	pool, err := postgres.Connect(ctx, cfg.Database)
 	if err != nil {
+		return nil, err
+	}
+
+	telemetry, err := newTelemetry(ctx, cfg.Telemetry, version)
+	if err != nil {
+		pool.Close()
 		return nil, err
 	}
 
@@ -65,6 +72,8 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger) (*server
 			Data:     data,
 			Database: pool,
 			Log:      log,
+			Meters:   telemetry.meters,
+			Tracers:  telemetry.tracers,
 		}),
 		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
 		ReadTimeout:       cfg.HTTP.ReadTimeout,
@@ -75,6 +84,7 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger) (*server
 	return &server{
 		log:             log,
 		pool:            pool,
+		telemetry:       telemetry,
 		httpServer:      httpServer,
 		shutdownTimeout: cfg.HTTP.ShutdownTimeout,
 	}, nil
@@ -109,6 +119,10 @@ func (s *server) shutdown() {
 
 	if err := s.httpServer.Shutdown(ctx); err != nil {
 		s.log.Error("http server shutdown failed", logattr.Error(err))
+	}
+
+	if err := s.telemetry.shutdown(ctx); err != nil {
+		s.log.Error("telemetry shutdown failed", logattr.Error(err))
 	}
 
 	s.log.Info("shutdown complete")

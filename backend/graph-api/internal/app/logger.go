@@ -25,9 +25,9 @@ func NewLogger(version string) (*slog.Logger, error) {
 	})
 
 	return slog.New(requestIDHandler{handler}).With(
-		slog.String("service.name", cfg.ServiceName),
+		slog.String("service.name", cfg.Service.Name),
 		slog.String("service.version", version),
-		slog.String("deployment.environment.name", cfg.Environment),
+		slog.String("deployment.environment.name", cfg.Service.Environment),
 	), nil
 }
 

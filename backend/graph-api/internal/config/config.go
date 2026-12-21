@@ -9,10 +9,19 @@ import (
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 )
 
+type Service struct {
+	Name        string `env:"SERVICE_NAME" envDefault:"graph-api"`
+	Environment string `env:"DEPLOYMENT_ENVIRONMENT" envDefault:"local"`
+}
+
 type Log struct {
-	Level       slog.Level `env:"LOG_LEVEL" envDefault:"info"`
-	ServiceName string     `env:"SERVICE_NAME" envDefault:"graph-api"`
-	Environment string     `env:"DEPLOYMENT_ENVIRONMENT" envDefault:"local"`
+	Level   slog.Level `env:"LOG_LEVEL" envDefault:"info"`
+	Service Service
+}
+
+type Telemetry struct {
+	Service      Service
+	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
 }
 
 type Database struct {
@@ -93,9 +102,10 @@ func (g Groups) Rules() domain.GroupRules {
 }
 
 type Serve struct {
-	Database Database
-	HTTP     HTTP
-	Groups   Groups
+	Database  Database
+	HTTP      HTTP
+	Groups    Groups
+	Telemetry Telemetry
 }
 
 type Migrate struct {

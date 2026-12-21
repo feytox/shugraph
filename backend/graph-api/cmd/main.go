@@ -42,7 +42,7 @@ func run(ctx context.Context, log *slog.Logger, args []string) error {
 
 	switch command {
 	case "serve":
-		return app.Serve(ctx, log)
+		return app.Serve(ctx, log, version)
 	case "migrate":
 		return app.Migrate(ctx, log)
 	case "openapi":
