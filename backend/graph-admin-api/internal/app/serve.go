@@ -49,7 +49,7 @@ type server struct {
 }
 
 func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger, version string) (*server, error) {
-	telemetry, err := newTelemetry(ctx, cfg.Telemetry, version)
+	telemetry, err := newTelemetry(ctx, cfg.Telemetry, log, version)
 	if err != nil {
 		return nil, err
 	}

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/metric/noop"
@@ -15,6 +17,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/config"
+	"github.com/feytox/shugraph/backend/graph-admin-api/internal/logattr"
 )
 
 type telemetry struct {
@@ -23,7 +26,11 @@ type telemetry struct {
 	shutdown func(context.Context) error
 }
 
-func newTelemetry(ctx context.Context, cfg config.Telemetry, version string) (telemetry, error) {
+func newTelemetry(ctx context.Context, cfg config.Telemetry, log *slog.Logger, version string) (telemetry, error) {
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
+		log.Error("telemetry export failed", logattr.Error(err))
+	}))
+
 	service := resource.NewWithAttributes(semconv.SchemaURL,
 		semconv.ServiceName(cfg.Service.Name),
 		semconv.ServiceVersion(version),

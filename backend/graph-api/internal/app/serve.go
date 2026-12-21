@@ -51,7 +51,7 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger, version 
 		return nil, err
 	}
 
-	telemetry, err := newTelemetry(ctx, cfg.Telemetry, version)
+	telemetry, err := newTelemetry(ctx, cfg.Telemetry, log, version)
 	if err != nil {
 		pool.Close()
 		return nil, err
