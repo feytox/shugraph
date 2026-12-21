@@ -5,10 +5,14 @@ environments:
         namespace: {{ requiredEnv "NAMESPACE" }}
         host: {{ requiredEnv "HOST" }}
       - priorityClassName: prod
+        telemetryEnv:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.monitoring.svc.cluster.local:4318
+          OTEL_METRIC_EXPORT_INTERVAL: 15000
   stage:
     values:
       - *common
       - priorityClassName: ""
+        telemetryEnv: {}
 ---
 helmDefaults:
   wait: true
@@ -53,6 +57,9 @@ releases:
           PORT: 8080
           SERVICE_NAME: graph-api
           DEPLOYMENT_ENVIRONMENT: {{ .Environment.Name }}
+          {{- range $name, $value := .Values.telemetryEnv }}
+          {{ $name }}: {{ $value | quote }}
+          {{- end }}
 
   - name: graph-admin-api
     namespace: {{ .Values.namespace }}
@@ -74,6 +81,9 @@ releases:
           PORT: 8081
           SERVICE_NAME: graph-admin-api
           DEPLOYMENT_ENVIRONMENT: {{ .Environment.Name }}
+          {{- range $name, $value := .Values.telemetryEnv }}
+          {{ $name }}: {{ $value | quote }}
+          {{- end }}
           GRAPH_API_URL: http://graph-api:8080
 
   - name: graph-frontapp

@@ -32,14 +32,18 @@ gh workflow run deploy.yml --ref <ветка> -f environment=stage -f update-mon
 
 ## Подключение сервисов (OTLP)
 
-Внутри кластера сервисы отправляют метрики по OTLP/HTTP на:
+`graph-api` и `graph-admin-api` отправляют метрики по OTLP/HTTP раз в 15 секунд. Адрес и интервал задаёт `telemetryEnv` окружения `prod` в [helmfile](../helmfile.yaml.gotmpl):
 
 ```text
 OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.monitoring.svc.cluster.local:4318
-OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_METRIC_EXPORT_INTERVAL=15000
 ```
 
-gRPC доступен на `otel-collector.monitoring.svc.cluster.local:4317`.
+- Без `OTEL_EXPORTER_OTLP_ENDPOINT` сервис метрики не отправляет. Так работают `stage` (сетевая политика Collector пускает только namespace `prod`) и локальный запуск.
+- Сервисы шлют только по HTTP, `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` не поддерживается.
+- В JSON-логах запроса есть `trace_id`. `graph-admin-api` передаёт его в `graph-api` в заголовке `traceparent`, поэтому один вызов виден в логах обоих сервисов под одним `trace_id`. Трейсы никуда не отправляются.
+
+Локально: подними `compose.monitoring.yaml` и запусти сервис с `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`.
 
 ## Основные метрики и логи
 
