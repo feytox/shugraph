@@ -39,9 +39,9 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.monitoring.svc.cluster.local:4
 OTEL_METRIC_EXPORT_INTERVAL=15000
 ```
 
-- Без `OTEL_EXPORTER_OTLP_ENDPOINT` сервис метрики не отправляет. Так работают `stage` (сетевая политика Collector пускает только namespace `prod`) и локальный запуск.
-- Сервисы шлют только по HTTP, `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` не поддерживается.
-- В JSON-логах запроса есть `trace_id`. `graph-admin-api` передаёт его в `graph-api` в заголовке `traceparent`, поэтому один вызов виден в логах обоих сервисов под одним `trace_id`. Трейсы никуда не отправляются.
+- Без `OTEL_EXPORTER_OTLP_ENDPOINT` или `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` сервис метрики не отправляет. Так работают `stage` (сетевая политика Collector пускает только namespace `prod`) и локальный запуск.
+- Сервисы шлют только по HTTP: с `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` сервис не запустится. Ошибки отправки пишутся в лог с уровнем `ERROR`.
+- В JSON-логах запроса есть `trace_id`. Когда `graph-admin-api` вызывает `graph-api` внутри запроса (например, сброс данных), он передаёт `trace_id` в заголовке `traceparent`, и вызов виден в логах обоих сервисов под одним `trace_id`. События запущенного сценария уходят в фоне, у каждого из них в `graph-api` свой `trace_id`. Трейсы никуда не отправляются.
 
 Локально: подними `compose.monitoring.yaml` и запусти сервис с `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`.
 
