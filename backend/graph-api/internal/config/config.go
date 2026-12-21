@@ -20,8 +20,27 @@ type Log struct {
 }
 
 type Telemetry struct {
-	Service      Service
-	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
+	Service Service
+	OTLP    OTLP
+}
+
+type OTLP struct {
+	Endpoint        string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
+	MetricsEndpoint string `env:"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"`
+	Protocol        string `env:"OTEL_EXPORTER_OTLP_PROTOCOL" envDefault:"http/protobuf"`
+	MetricsProtocol string `env:"OTEL_EXPORTER_OTLP_METRICS_PROTOCOL"`
+}
+
+func (o OTLP) Enabled() bool {
+	return o.Endpoint != "" || o.MetricsEndpoint != ""
+}
+
+func (o OTLP) EffectiveMetricsProtocol() string {
+	if o.MetricsProtocol != "" {
+		return o.MetricsProtocol
+	}
+
+	return o.Protocol
 }
 
 type Database struct {

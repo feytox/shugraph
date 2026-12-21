@@ -20,6 +20,8 @@ import (
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/logattr"
 )
 
+const supportedOTLPProtocol = "http/protobuf"
+
 type telemetry struct {
 	meters   metric.MeterProvider
 	tracers  trace.TracerProvider
@@ -38,13 +40,13 @@ func newTelemetry(ctx context.Context, cfg config.Telemetry, log *slog.Logger, v
 	)
 	tracers := sdktrace.NewTracerProvider(sdktrace.WithResource(service))
 
-	if cfg.OTLPEndpoint == "" {
+	if !cfg.OTLP.Enabled() {
 		return telemetry{meters: noop.NewMeterProvider(), tracers: tracers, shutdown: tracers.Shutdown}, nil
 	}
 
-	exporter, err := otlpmetrichttp.New(ctx)
+	exporter, err := newMetricExporter(ctx, cfg.OTLP)
 	if err != nil {
-		return telemetry{}, fmt.Errorf("create metric exporter: %w", err)
+		return telemetry{}, errors.Join(err, tracers.Shutdown(ctx))
 	}
 
 	meters := sdkmetric.NewMeterProvider(sdkmetric.WithResource(service), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exporter)))
@@ -56,4 +58,17 @@ func newTelemetry(ctx context.Context, cfg config.Telemetry, log *slog.Logger, v
 			return errors.Join(meters.Shutdown(ctx), tracers.Shutdown(ctx))
 		},
 	}, nil
+}
+
+func newMetricExporter(ctx context.Context, otlp config.OTLP) (sdkmetric.Exporter, error) {
+	if protocol := otlp.EffectiveMetricsProtocol(); protocol != supportedOTLPProtocol {
+		return nil, fmt.Errorf("unsupported OTLP protocol %q, only %q is supported", protocol, supportedOTLPProtocol)
+	}
+
+	exporter, err := otlpmetrichttp.New(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("create metric exporter: %w", err)
+	}
+
+	return exporter, nil
 }
