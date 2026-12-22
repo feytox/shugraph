@@ -22,6 +22,8 @@ type EventRepositories struct {
 	Groups    groupAssemblyRepository
 	Farms     farmRepository
 	Addresses addressRepository
+	Rings     ringRepository
+	Chains    chainRepository
 }
 
 type EventService struct {
@@ -101,5 +103,7 @@ func (s *EventService) detectors(r EventRepositories) []schemeDetector {
 	return []schemeDetector{
 		farmDetector{rules: s.rules, groups: r.Groups, farms: r.Farms},
 		addressDetector{rules: s.rules, groups: r.Groups, addresses: r.Addresses},
+		ringDetector{rules: s.rules, groups: r.Groups, rings: r.Rings},
+		chainDetector{rules: s.rules, groups: r.Groups, chain: r.Chains},
 	}
 }

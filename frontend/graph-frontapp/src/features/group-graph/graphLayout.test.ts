@@ -44,20 +44,23 @@ describe('graphLayout', () => {
 
   it('цепочка: счета в линию слева направо по ходу денег', () => {
     const at = laidOut('chain', reversed(elementsOf('chain')));
-    const chain = ['c-1', 'c-2', 'c-3', 'c-4', 'c-5'].map((id) => `account:${id}`);
+    const chain = ['acc-oleg', 'acc-igor', 'acc-pavel', 'acc-roman', 'acc-timur'].map(
+      (id) => `account:${id}`
+    );
     expect(increasing(xs(at, chain))).toBe(true);
     expect(same(ys(at, chain))).toBe(true);
   });
 
   it('кольцо: первый счёт сверху, дальше по часовой стрелке', () => {
     const at = laidOut('ring');
-    const [first, second, third, fourth] = ['r-1', 'r-2', 'r-3', 'r-4'].map((id) =>
+    const [first, second, third] = ['acc-artem', 'acc-bogdan', 'acc-vlad'].map((id) =>
       at(`account:${id}`)
     );
+    expect(first.y).toBeLessThan(second.y);
     expect(first.y).toBeLessThan(third.y);
-    expect(second.x).toBeGreaterThan(fourth.x);
-    expect(first.x).toBeCloseTo(third.x);
-    expect(second.y).toBeCloseTo(fourth.y);
+    expect(second.x).toBeGreaterThan(first.x);
+    expect(third.x).toBeLessThan(first.x);
+    expect(second.y).toBeCloseTo(third.y);
   });
 
   it('ферма: устройство слева, дропы колонкой по времени входа, сборщик справа', () => {
@@ -72,19 +75,18 @@ describe('graphLayout', () => {
   it('адрес: адрес слева, счета и их устройства колонкой по времени, получатель справа', () => {
     const at = laidOut('address');
     const column = [
-      'account:a-1',
-      'device:pc-01',
-      'account:a-2',
-      'account:a-3',
-      'device:pc-02',
-      'account:a-4',
-      'device:phone-9c',
-      'account:a-5',
+      'account:acc-anna',
+      'device:dev-anna',
+      'account:acc-boris',
+      'device:dev-boris',
+      'account:acc-vera',
+      'device:dev-vera',
+      'account:acc-vova',
     ];
     expect(same(xs(at, column))).toBe(true);
     expect(increasing(ys(at, column))).toBe(true);
-    expect(at('network_address:178.4.2.10').x).toBeLessThan(at(column[0]).x);
-    expect(at(column[0]).x).toBeLessThan(at('account:a-6').x);
+    expect(at('network_address:198.51.100.61').x).toBeLessThan(at(column[0]).x);
+    expect(at(column[0]).x).toBeLessThan(at('account:acc-collector').x);
   });
 
   it('звезда: общая точка и получатель на одной высоте посередине', () => {

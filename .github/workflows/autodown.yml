@@ -24,5 +24,7 @@ jobs:
       contents: read
       actions: read
     uses: ./.github/workflows/down.yml # zizmor: ignore[self-repository]
+    with:
+      autodown: true
     secrets:
       YC_SA_KEY: ${{ secrets.YC_SA_KEY }}

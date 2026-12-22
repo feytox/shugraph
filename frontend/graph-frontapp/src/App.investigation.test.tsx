@@ -5,12 +5,13 @@ import { apiClient, type ErrorModel, type Group, type GroupItem } from '@/api/cl
 import { createGroupsDemo } from '@/mocks/groupsDemo';
 import { mockGroups } from '@/mocks/groupGraphs';
 import { groupsPage } from '@/mocks/groupsPage';
+import { currentUser } from '@/mocks/currentUser';
 import { server } from '@/mocks/server';
 import { advance, renderScreen, waitForScreen } from '@/test/renderScreen';
 
 const card = () => within(screen.getByRole('complementary', { name: 'Карточка расследования' }));
 const openAddress = () =>
-  fireEvent.click(screen.getByRole('link', { name: /^Адрес.*Риск средний: 70.*6 счетов/ }));
+  fireEvent.click(screen.getByRole('link', { name: /^Адрес.*Риск средний: 65.*5 счетов/ }));
 const farm = mockGroups.find(({ item }) => item.scheme === 'farm');
 if (!farm) throw new Error('Нет моковой фермы');
 const farmDetailPath = `/api/v1/groups/${farm.item.id}`;
@@ -89,7 +90,7 @@ it('показывает карточку фермы с текстом и сла
     'С одного устройства заходили в личный кабинет разные клиенты (всего 3).'
   );
   const remainder = card().getByText(
-    'Деньги с их счетов ушли на общий счёт для вывода — вероятный сборщик. Это признак фермы: возможно, за разными счетами стоит один организатор, который работает с одного устройства и собирает деньги на своём счёте.'
+    'Один телефон на несколько клиентов сам по себе не доказывает схему — он бывает у семьи или в офисе. Но несколько клиентов с одного устройства и общий получатель денег — повод проверить версию фермы: возможно, это подставные клиенты, которые дробят суммы и обходят лимиты. Наблюдаемый общий получатель средств усиливает подозрение.'
   );
   const control = summary.closest('summary');
   if (!control) throw new Error('Нет элемента раскрытия объяснения');
@@ -105,9 +106,9 @@ it('показывает карточку фермы с текстом и сла
   const table = within(card().getByRole('table', { name: 'Из чего риск' }));
   expect(table.getAllByRole('row').map((row) => row.textContent)).toEqual([
     'Схема «ферма»+50',
-    'Скорость+15',
-    'Клиентов на устройстве+0',
-    'Общий счёт для вывода+10',
+    'Скорость, 28 мин+15',
+    'Клиентов на устройстве, 3+0',
+    'Общий счёт для вывода, есть+10',
   ]);
   expect(card().getByText('4')).toBeVisible();
   expect(card().getByText('28 мин')).toBeVisible();
@@ -116,23 +117,34 @@ it('показывает карточку фермы с текстом и сла
   expect(within(currentGroup()).getByText('Новая')).toBeVisible();
 
   openAddress();
-  expect(await card().findByLabelText('Риск средний: 70')).toBeVisible();
-  expect(card().getByText('210 000 ₽')).toBeVisible();
-  expect(card().queryByText(/С одного устройства заходили/)).not.toBeInTheDocument();
-  expect(card().queryByRole('table', { name: 'Из чего риск' })).not.toBeInTheDocument();
+  expect(await card().findByLabelText('Риск средний: 65')).toBeVisible();
+  expect(card().getByText('195 000 ₽')).toBeVisible();
+  expect(
+    card().getByText(
+      'С одного сетевого адреса заходили в личный кабинет разные клиенты с разных устройств.'
+    )
+  ).toBeVisible();
+  const addressTable = within(card().getByRole('table', { name: 'Из чего риск' }));
+  expect(addressTable.getAllByRole('row').map((row) => row.textContent)).toEqual([
+    'Схема «адрес»+40',
+    'Скорость, 40 мин+10',
+    'Клиентов на одном адресе, 4+0',
+    'Устройств на одном адресе, 3+5',
+    'Кучность первых входов, 10 мин+10',
+  ]);
 });
 
-it('объясняет риск фермы без общего счёта и считает уникальных клиентов', async () => {
+it('объясняет риск фермы без общего счёта и берёт число клиентов из признаков схемы', async () => {
   const group = createGroupsDemo().getGroup(farm.item.id);
   if (!group) throw new Error('Нет моковой фермы');
   server.use(
     http.get(farmPath, () =>
       HttpResponse.json({
         ...group,
-        features: { ...group.features, total_amount: 16100051 },
+        features: { ...group.features, total_amount: 16100051, farm: { clients_count: 3 } },
         risk_score: 65,
         risk_level: 'medium',
-        logins: [...group.logins, { ...group.logins[0], event_id: 'repeated-login' }],
+        logins: [],
         risk_parts: { farm: { scheme: 50, speed: 15, clients: 0, collector: 0 } },
       })
     )
@@ -149,10 +161,10 @@ it('объясняет риск фермы без общего счёта и с�
   fireEvent.click(control);
   expect(
     card().getByText(
-      'Общего счёта для вывода не видно, но несколько клиентов на одном устройстве — уже признак фермы: возможно, счетами управляет один человек.'
+      'Один телефон на несколько клиентов сам по себе не доказывает схему — он бывает у семьи или в офисе. Но несколько клиентов с одного устройства — повод проверить версию фермы: возможно, это подставные клиенты, которые дробят суммы и обходят лимиты. Стоит проверить, не управляет ли счетами один человек и не связаны ли владельцы между собой.'
     )
   ).toBeVisible();
-  expect(card().getByRole('row', { name: 'Общий счёт для вывода +0' })).toBeVisible();
+  expect(card().getByRole('row', { name: 'Общий счёт для вывода, нет +0' })).toBeVisible();
 });
 
 it('сообщает об ошибке карточки в её панели и позволяет открыть другую группу', async () => {
@@ -164,7 +176,7 @@ it('сообщает об ошибке карточки в её панели и 
   );
   expect(screen.getByRole('main')).toBeVisible();
   openAddress();
-  expect(await card().findByLabelText('Риск средний: 70')).toBeVisible();
+  expect(await card().findByLabelText('Риск средний: 65')).toBeVisible();
 });
 
 it('показывает русское сообщение и позволяет повторно загрузить карточку', async () => {
@@ -265,6 +277,7 @@ it.each([
     fireEvent.change(comment, { target: { value: `  ${decisionComment}  ` } });
     fireEvent.click(actionButton);
     expect(await card().findByText(label)).toBeVisible();
+    expect(await card().findByText(currentUser.name)).toBeVisible();
     expect(requests).toEqual([
       {
         path: `${farmDetailPath}/solution`,
@@ -278,7 +291,7 @@ it.each([
     expect(loadedGroups().getAllByRole('listitem')).toHaveLength(29);
 
     openAddress();
-    expect(await card().findByLabelText('Риск средний: 70')).toBeVisible();
+    expect(await card().findByLabelText('Риск средний: 65')).toBeVisible();
     await waitFor(() => expect(listResponses).toBeGreaterThanOrEqual(listResponsesBeforeSave + 4), {
       timeout: 5500,
     });
@@ -326,7 +339,7 @@ it('сбрасывает черновик при переходе и восст�
   const farmLink = await openFarm();
   fireEvent.change(comment(), { target: { value: 'Черновик фермы' } });
   openAddress();
-  expect(await card().findByLabelText('Риск средний: 70')).toBeVisible();
+  expect(await card().findByLabelText('Риск средний: 65')).toBeVisible();
   expect(comment()).toHaveValue('');
 
   fireEvent.click(farmLink);
@@ -338,7 +351,7 @@ it('сбрасывает черновик при переходе и восст�
   expect(await card().findByRole('status')).toHaveTextContent('Сохранение решения…');
 
   openAddress();
-  expect(await card().findByLabelText('Риск средний: 70')).toBeVisible();
+  expect(await card().findByLabelText('Риск средний: 65')).toBeVisible();
   expect(comment()).toBeEnabled();
   fireEvent.click(farmLink);
   expect(await card().findByRole('status')).toHaveTextContent('Сохранение решения…');
@@ -365,7 +378,7 @@ it('после очистки кэша мутаций сохраняет ком�
   );
 
   openAddress();
-  await waitForScreen(() => expect(card().getByLabelText('Риск средний: 70')).toBeVisible());
+  await waitForScreen(() => expect(card().getByLabelText('Риск средний: 65')).toBeVisible());
   fireEvent.click(farmLink);
   await waitForScreen(() => expect(comment()).toHaveValue(decisionComment));
   await advance(5 * 60 * 1000 + 1);
@@ -510,6 +523,13 @@ it('после сохранения решения можно повторить
   expect(within(farmLink).getByText('Подтверждена')).toBeVisible();
 });
 
+const otherAnalystDecision = {
+  comment: 'Уже проверили, это семья',
+  decided_at: '2026-12-17T23:45:00Z',
+  decided_by_login: 'b.petrov',
+  decided_by_name: 'Борис Петров',
+};
+
 it('при конфликте перечитывает статус карточки и списка с сервера', async () => {
   const demo = createGroupsDemo();
   const groupId = farm.item.id;
@@ -521,7 +541,13 @@ it('при конфликте перечитывает статус карточ
     }),
     http.get(farmPath, () => {
       const group = demo.getGroup(groupId);
-      return group ? HttpResponse.json<Group>({ ...group, status }) : HttpResponse.error();
+      return group
+        ? HttpResponse.json<Group>({
+            ...group,
+            status,
+            decision: status === 'new' ? undefined : otherAnalystDecision,
+          })
+        : HttpResponse.error();
     }),
     http.get('*/api/v1/groups', ({ request }) =>
       HttpResponse.json(
@@ -537,6 +563,12 @@ it('при конфликте перечитывает статус карточ
   fireEvent.change(comment(), { target: { value: decisionComment } });
   fireEvent.click(approve());
   expect(await card().findByText('Отклонена')).toBeVisible();
+  expect(card().getByText(otherAnalystDecision.comment)).toBeVisible();
+  expect(card().getByText('Борис Петров')).toBeVisible();
+  expect(card().getByText('17.12.26, 23:45 UTC')).toHaveAttribute(
+    'datetime',
+    otherAnalystDecision.decided_at
+  );
   expect(await within(farmLink).findByText('Отклонена')).toBeVisible();
   expect(await card().findByRole('alert')).toHaveTextContent('По группе уже вынесено решение');
   expect(card().queryByRole('textbox', { name: 'Комментарий' })).not.toBeInTheDocument();

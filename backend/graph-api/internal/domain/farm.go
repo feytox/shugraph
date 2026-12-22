@@ -129,10 +129,3 @@ func collectorAccounts(members accountSet, transfers []TransferLink, minSenders 
 
 	return collectors
 }
-
-type accountSet map[string]struct{}
-
-func (s accountSet) has(account string) bool {
-	_, ok := s[account]
-	return ok
-}

@@ -1,8 +1,8 @@
 import { Box, Group, Loader, Stack, Text } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 import type { GroupItem } from '@/api/client';
-import { FarmRiskParts, FarmSummary } from '@/features/group-card/FarmExplanation';
-import { farmClientCount } from '@/features/group-card/farmClients';
+import { RiskPartsTable, SchemeDisclosure } from '@/features/group-card/ExplanationParts';
+import { getSchemeExplanation } from '@/features/group-card/schemeExplanations';
 import { GroupNotFound, type useGroupDetails } from '@/features/group-card/useGroupDetails';
 import { ErrorNotice } from '@/shared/ErrorNotice';
 import { RiskBadge, StatusBadge } from '@/shared/GroupBadges';
@@ -25,11 +25,10 @@ export function GroupCard({
   status,
   children,
 }: {
-  details: ReturnType<typeof useGroupDetails>;
+  details: Pick<ReturnType<typeof useGroupDetails>, 'data' | 'isFetching' | 'error' | 'refetch'>;
   status: GroupItem['status'];
   children: ReactNode;
 }) {
-  const riskTitleId = useId();
   const decisionTitleId = useId();
   const { data: group, isFetching, error, refetch } = details;
 
@@ -62,7 +61,7 @@ export function GroupCard({
   }
 
   const { accounts_count, span_minutes, total_amount } = group.features;
-  const farmRisk = group.scheme === 'farm' && group.logins.length > 0 && group.risk_parts.farm;
+  const { clientsCount, breakdown } = getSchemeExplanation(group);
   const decision = status !== 'new' && group.decision;
 
   return (
@@ -75,21 +74,14 @@ export function GroupCard({
           </Text>
           <RiskBadge level={group.risk_level} score={group.risk_score} />
         </Group>
-        {farmRisk && <FarmSummary group={group} risk={farmRisk} />}
+        {breakdown && <SchemeDisclosure lead={breakdown.lead} details={breakdown.details} />}
         <div className={classes.facts}>
           <Fact label="счетов" value={accounts_count} />
-          {farmRisk && <Fact label="клиентов" value={farmClientCount(group)} />}
+          {clientsCount !== undefined && <Fact label="клиентов" value={clientsCount} />}
           <Fact label="за" value={`${span_minutes} мин`} />
           <Fact label="оборот" value={formatWholeRub(total_amount)} />
         </div>
-        {farmRisk && (
-          <div>
-            <p id={riskTitleId} className={classes.sectionTitle}>
-              Из чего риск
-            </p>
-            <FarmRiskParts risk={farmRisk} titleId={riskTitleId} />
-          </div>
-        )}
+        {breakdown && <RiskPartsTable rows={breakdown.rows} />}
         <section aria-labelledby={decisionTitleId} className={classes.decision}>
           <div className={classes.decisionHead}>
             <p id={decisionTitleId} className={classes.sectionTitle}>
@@ -100,7 +92,12 @@ export function GroupCard({
           {decision && (
             <>
               <p className={classes.comment}>{decision.comment}</p>
-              <span className={classes.decided}>{formatDecidedAtUtc(decision.decided_at)}</span>
+              <p className={classes.decided}>
+                {decision.decided_by_name && <b>{decision.decided_by_name} </b>}
+                <time dateTime={decision.decided_at}>
+                  {formatDecidedAtUtc(decision.decided_at)}
+                </time>
+              </p>
             </>
           )}
           {children}

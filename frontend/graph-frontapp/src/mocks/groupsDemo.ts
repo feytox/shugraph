@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { Group, GroupItem, GroupSolutionInput, GroupSolutionResponse } from '@/api/client';
+import { currentUser } from '@/mocks/currentUser';
 import { mockGroup, mockGroups } from '@/mocks/groupGraphs';
 
 dayjs.extend(utc);
@@ -9,9 +10,9 @@ const evolvingGroupNumber = 25;
 const evolvingStartAmount = 12345;
 const evolvingTransferAmount = 10000;
 const demoDecisionAuthor = {
-  decided_by_login: 'analyst',
-  decided_by_name: 'Аналитик',
-} as const;
+  decided_by_login: currentUser.login,
+  decided_by_name: currentUser.name,
+};
 const generatedGroupId = (number: number) =>
   `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 
@@ -90,6 +91,7 @@ export function createGroupsDemo() {
             ? evolvingStartAmount + step * evolvingTransferAmount
             : number * 10000,
           span_minutes: 30,
+          ...(scheme === 'farm' ? { farm: { clients_count: accountsCount } } : {}),
         },
       };
     });

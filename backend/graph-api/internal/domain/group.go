@@ -29,7 +29,9 @@ func AllGroupSchemes() []GroupScheme {
 type GroupRules struct {
 	Window  time.Duration
 	Farm    FarmRules
+	Chain   ChainRules
 	Address AddressRules
+	Ring    RingRules
 	Risk    RiskRules
 }
 
@@ -168,4 +170,11 @@ type GroupSolution struct {
 	Status  GroupStatus
 	Comment string
 	Author  DecisionAuthor
+}
+
+type accountSet map[string]struct{}
+
+func (s accountSet) has(account string) bool {
+	_, ok := s[account]
+	return ok
 }

@@ -374,5 +374,7 @@ jobs:
             -f target_url="$RUN_URL" -f description="Задеплоено на prod" > /dev/null
 
       - name: Schedule autodown
-        if: always()
-        run: gh workflow run autodown.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        if: always() && steps.up.outcome != 'skipped'
+        uses: ./.github/actions/schedule-autodown # zizmor: ignore[self-repository]
+        with:
+          github-token: ${{ github.token }}
