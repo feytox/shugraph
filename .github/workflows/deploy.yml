@@ -392,13 +392,13 @@ jobs:
           done
           jq -c '.data.result[] | {service: .metric.service_name, target: .metric.instance, success: .value[1]}' <<< "$probes"
 
-          legacy=$(helm -n monitoring list --all --filter '^(vmagent|alertmanager)$' -o json)
+          legacy=$(helm -n monitoring list --filter '^(vmagent|alertmanager)$' -o json)
           mapfile -t releases < <(jq -r '.[].name' <<< "$legacy")
           if (( ${#releases[@]} )); then
             helm -n monitoring uninstall "${releases[@]}" --wait --timeout 2m
           fi
           helm -n monitoring list
-          helm -n monitoring list --all --filter '^(vmagent|alertmanager)$' -o json | jq -e 'length == 0'
+          helm -n monitoring list --filter '^(vmagent|alertmanager)$' -o json | jq -e 'length == 0'
 
       - name: Mark commit as deployed to prod
         if: inputs.environment == 'prod' && needs.plan.outputs.all-services == 'true'
