@@ -4,13 +4,58 @@
 
 ## Компоненты
 
-- **VictoriaMetrics** (`victoriametrics.monitoring.svc.cluster.local:8428`) - хранение метрик, ретеншн 14 дней, PVC 2 GiB.
+- **VictoriaMetrics** (`victoriametrics.monitoring.svc.cluster.local:8428`) - хранение метрик, ретеншн 14 дней, PVC 2 GiB. Раз в 15 секунд сама скрейпит Blackbox Exporter по `/probe` и пишет `probe_success`.
 - **VictoriaLogs** (`victorialogs.monitoring.svc.cluster.local:9428`) - хранение логов, ретеншн 7 дней, PVC 2 GiB.
 - **OpenTelemetry Collector** (`otel-collector.monitoring.svc.cluster.local`, DaemonSet):
   - читает логи подов `prod` (`/var/log/pods/prod_*/*/*.log`), парсит CRI и JSON-поля сервисов (`timestamp`, `level`, `message`, `service.name`, `request_id` и др.), добавляет k8s-метаданные и отправляет в VictoriaLogs;
   - принимает OTLP от сервисов по gRPC (`4317`) и HTTP (`4318`) и отправляет метрики в VictoriaMetrics;
   - собирает метрики узла (`host_metrics`), подов/контейнеров (`kubelet_stats`) и лимитов/состояния объектов кластера (`k8s_cluster`).
-- **Grafana** (`https://grafana.shugraph.feytox.ru`) - преднастроенные datasource VictoriaMetrics и VictoriaLogs (плагин `victoriametrics-logs-datasource`). Дашборды и алерты хранятся в git (см. values в `infra/k3s/monitoring/values/grafana.yaml`).
+- **Grafana** (`https://grafana.shugraph.feytox.ru`) - преднастроенные datasource VictoriaMetrics и VictoriaLogs (плагин `victoriametrics-logs-datasource`). Дашборды и алерты хранятся в git (values и JSON дашбордов в `infra/k3s/monitoring/`).
+- **VMAlert** - считает правила алертов из `infra/k3s/monitoring/values/vmalert.yaml.gotmpl` по метрикам VictoriaMetrics и передает срабатывания в Alertmanager.
+- **Alertmanager** (входит в релиз `vmalert`) - отправляет алерты в Telegram-чат команды. Токен бота лежит в k8s Secret `alertmanager-telegram` (ключ `bot-token`), chat_id берется из GitHub variable `TELEGRAM_CHAT_ID`.
+- **Blackbox Exporter** - проверяет `http://graph-api.prod.svc.cluster.local:8080/readyz` и `http://graph-admin-api.prod.svc.cluster.local:8081/readyz` раз в 15 секунд через модуль `http_2xx`.
+
+## Дашборды
+
+Дашборды лежат в `infra/k3s/monitoring/dashboards/` и подставляются в values Grafana при деплое:
+
+- **Продукт**: принятые события в минуту, найденные группы по схемам, решения аналитика, p95 времени сборки групп по схемам.
+- **Сервисы**: доступность сервисов по `probe_success`, запросы, доля ошибок 5xx и p95 длительности по ручкам, память и CPU подов относительно лимитов, последние ошибки из логов `prod`.
+
+### Доменные метрики
+
+Дашборд «Продукт» ждёт от сервисов (задача GSD-74) следующие метрики OpenTelemetry. Это контракт для инструментов: имена, типы, единицы и атрибуты должны совпадать с таблицей. При `opentelemetry.usePrometheusNaming=true` в VictoriaMetrics они придут под именами из последнего столбца.
+
+| Метрика OpenTelemetry | Тип | Единица | Атрибуты | Метрика в VictoriaMetrics |
+|---|---|---|---|---|
+| `shugraph.events.accepted` | Counter | `1` | `event_type` (`login`, `transfer`), `result` (`201`, `204`, `409`) | `shugraph_events_accepted_total` |
+| `shugraph.groups.found` | Counter | `1` | `scheme` (`farm`, `address`, `chain`, `ring`) | `shugraph_groups_found_total` |
+| `shugraph.group.decisions` | Counter | `1` | `scheme`, `decision` (`approved`, `declined`) | `shugraph_group_decisions_total` |
+| `shugraph.group.assembly.duration` | Histogram | `s` | `scheme` | `shugraph_group_assembly_duration_seconds_bucket` |
+
+## Алерты
+
+Правила лежат в `infra/k3s/monitoring/values/vmalert.yaml.gotmpl`; в описании каждого алерта написано, что проверить:
+
+- `ServiceDown` - за 2 минуты успешна меньше половины проверок Blackbox Exporter (`probe_success`).
+- `HighErrorRate` - за 5 минут больше 10% ответов сервиса 5xx, запросов не меньше 10.
+- `PodHighMemory` - под использует больше 80% лимита памяти дольше 5 минут.
+
+## Telegram
+
+Для деплоя мониторинга в GitHub environment `vm` должны быть заданы:
+
+- secret `TELEGRAM_BOT_TOKEN` - токен бота;
+- variable `TELEGRAM_CHAT_ID` - id чата команды;
+- optional variable `TELEGRAM_MESSAGE_THREAD_ID` - id темы (message thread) в группе с темами, если алерты должны идти в конкретную тему.
+
+Как получить `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` и id темы:
+
+1. В Telegram открой `@BotFather`, выполни `/newbot` (если бота ещё нет) и сохрани токен вида `123456:AA...`.
+2. Добавь бота в группу команды и отправь в нужную тему сообщение с упоминанием бота, например `/start@<username_бота>`.
+3. Открой `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getUpdates` и возьми `result[].message.chat.id` — у группы он отрицательный, обычно начинается с `-100...`. Если группа с темами, там же будет `result[].message.message_thread_id` — это id темы для `TELEGRAM_MESSAGE_THREAD_ID`. Если апдейтов нет, отправь сообщение с упоминанием бота ещё раз или используй в группе бота вроде `@getidsbot`.
+
+Workflow `deploy` при обновлении мониторинга создает/обновляет Secret `alertmanager-telegram` в namespace `monitoring` и передает `TELEGRAM_CHAT_ID` в helmfile. Kubernetes обновит смонтированный файл, а Alertmanager прочитает новый токен при следующей отправке после обновления файла.
 
 ## Доступ в Grafana
 
@@ -29,6 +74,8 @@ Workflow `deploy` синхронизирует `infra/k3s/monitoring/helmfile.ya
 ```bash
 gh workflow run deploy.yml --ref <ветка> -f environment=stage -f update-monitoring=true
 ```
+
+При выкладке на prod workflow проверяет готовность встроенного Alertmanager и успешность Blackbox-проб для обоих API. После этого он удаляет старые отдельные релизы `vmagent` и `alertmanager`, если они ещё установлены, и проверяет список релизов.
 
 ## Подключение сервисов (OTLP)
 
@@ -72,6 +119,8 @@ docker compose -f compose.yaml -f compose.monitoring.yaml up -d
 ```bash
 docker compose -f compose.monitoring.yaml up -d
 ```
+
+Локальная Grafana загружает дашборды «Продукт» и «Сервисы» в папку ShuGraph.
 
 Локальные адреса:
 - Grafana (без логина): `http://127.0.0.1:3001`
