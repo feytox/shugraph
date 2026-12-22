@@ -24,11 +24,11 @@ type farmDetector struct {
 	farms  farmRepository
 }
 
-func (a farmDetector) AfterLogin(ctx context.Context, event domain.LoginEvent) error {
-	if err := a.prepare(ctx, event.OccurredAt); err != nil {
-		return err
-	}
+func (farmDetector) Scheme() domain.GroupScheme {
+	return domain.GroupSchemeFarm
+}
 
+func (a farmDetector) AfterLogin(ctx context.Context, event domain.LoginEvent) error {
 	if err := a.assembleFarm(ctx, event.DeviceID, event.OccurredAt); err != nil {
 		return fmt.Errorf("assemble farm on device %s: %w", event.DeviceID, err)
 	}
@@ -37,10 +37,6 @@ func (a farmDetector) AfterLogin(ctx context.Context, event domain.LoginEvent) e
 }
 
 func (a farmDetector) AfterTransfer(ctx context.Context, event domain.TransferEvent) error {
-	if err := a.prepare(ctx, event.OccurredAt); err != nil {
-		return err
-	}
-
 	devices, err := a.farms.ListOpenGroupDevices(ctx, event.FromAccountID)
 	if err != nil {
 		return err
@@ -53,10 +49,6 @@ func (a farmDetector) AfterTransfer(ctx context.Context, event domain.TransferEv
 	}
 
 	return nil
-}
-
-func (a farmDetector) prepare(ctx context.Context, eventAt time.Time) error {
-	return lockAndFreezeStale(ctx, a.groups, domain.GroupSchemeFarm, eventAt.Add(-a.rules.Window))
 }
 
 func (a farmDetector) assembleFarm(ctx context.Context, deviceID string, eventAt time.Time) error {

@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 )
 
 type groupAssemblyLocker interface {
@@ -46,11 +48,21 @@ type GroupService struct {
 	groups     groupRepository
 	snapshot   Transactor[GroupRepositories]
 	transactor Transactor[GroupSolutionRepositories]
+	metrics    decisionMetrics
 }
 
-func NewGroupService(groups groupRepository, snapshot Transactor[GroupRepositories],
-	transactor Transactor[GroupSolutionRepositories]) *GroupService {
-	return &GroupService{groups: groups, snapshot: snapshot, transactor: transactor}
+func NewGroupService(
+	groups groupRepository,
+	snapshot Transactor[GroupRepositories],
+	transactor Transactor[GroupSolutionRepositories],
+	meters metric.MeterProvider,
+) (*GroupService, error) {
+	metrics, err := newDecisionMetrics(meters)
+	if err != nil {
+		return nil, fmt.Errorf("create decision metrics: %w", err)
+	}
+
+	return &GroupService{groups: groups, snapshot: snapshot, transactor: transactor, metrics: metrics}, nil
 }
 
 func (s *GroupService) List(ctx context.Context, filter domain.GroupFilter) (GroupPage, error) {
@@ -133,6 +145,8 @@ func (s *GroupService) Resolve(ctx context.Context, id uuid.UUID, solution domai
 	}); err != nil {
 		return domain.Group{}, fmt.Errorf("resolve group %s: %w", id, err)
 	}
+
+	s.metrics.record(ctx, resolvedGroup)
 
 	return resolvedGroup, nil
 }

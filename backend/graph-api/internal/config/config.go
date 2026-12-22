@@ -9,10 +9,38 @@ import (
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 )
 
+type Service struct {
+	Name        string `env:"SERVICE_NAME" envDefault:"graph-api"`
+	Environment string `env:"DEPLOYMENT_ENVIRONMENT" envDefault:"local"`
+}
+
 type Log struct {
-	Level       slog.Level `env:"LOG_LEVEL" envDefault:"info"`
-	ServiceName string     `env:"SERVICE_NAME" envDefault:"graph-api"`
-	Environment string     `env:"DEPLOYMENT_ENVIRONMENT" envDefault:"local"`
+	Level   slog.Level `env:"LOG_LEVEL" envDefault:"info"`
+	Service Service
+}
+
+type Telemetry struct {
+	Service Service
+	OTLP    OTLP
+}
+
+type OTLP struct {
+	Endpoint        string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
+	MetricsEndpoint string `env:"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"`
+	Protocol        string `env:"OTEL_EXPORTER_OTLP_PROTOCOL" envDefault:"http/protobuf"`
+	MetricsProtocol string `env:"OTEL_EXPORTER_OTLP_METRICS_PROTOCOL"`
+}
+
+func (o OTLP) Enabled() bool {
+	return o.Endpoint != "" || o.MetricsEndpoint != ""
+}
+
+func (o OTLP) EffectiveMetricsProtocol() string {
+	if o.MetricsProtocol != "" {
+		return o.MetricsProtocol
+	}
+
+	return o.Protocol
 }
 
 type Database struct {
@@ -93,9 +121,10 @@ func (g Groups) Rules() domain.GroupRules {
 }
 
 type Serve struct {
-	Database Database
-	HTTP     HTTP
-	Groups   Groups
+	Database  Database
+	HTTP      HTTP
+	Groups    Groups
+	Telemetry Telemetry
 }
 
 type Migrate struct {

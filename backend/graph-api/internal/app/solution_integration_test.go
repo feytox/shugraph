@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/metric/noop"
 
 	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 	"github.com/feytox/shugraph/backend/graph-api/internal/repository"
@@ -144,7 +145,8 @@ func TestGroupSolution_UsesGroupSchemeLock(t *testing.T) {
 			return resolve(solutionRepositories(tx))
 		})
 	}
-	groups := service.NewGroupService(nil, nil, solutionTx)
+	groups, err := service.NewGroupService(nil, nil, solutionTx, noop.NewMeterProvider())
+	require.NoError(t, err)
 
 	_, err = groups.Resolve(ctx, uuid.MustParse(testRingGroupID), domain.GroupSolution{
 		Status:  domain.GroupStatusApproved,

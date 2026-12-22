@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"testing"
 	"testing/synctest"
@@ -12,6 +13,10 @@ import (
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/graphapi/oapi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/metric/noop"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const validScenarioJSON = `{
@@ -85,8 +90,12 @@ func (m eventAPIMock) TransferEvent(ctx context.Context, eventID string, payload
 }
 
 type scenarioRepositoryMock struct {
-	scenarioRepository
 	getScenarios func(name string) (*domain.Scenario, error)
+	names        []string
+}
+
+func (r scenarioRepositoryMock) ListNames() ([]string, error) {
+	return r.names, nil
 }
 
 func (r scenarioRepositoryMock) GetByName(name string) (*domain.Scenario, error) {
@@ -142,10 +151,10 @@ func TestScenarioServiceRunSuccess(t *testing.T) {
 		}
 
 		logger := slog.New(slog.DiscardHandler)
-		svc := NewScenarioService(api, repo, logger)
+		svc := newTestScenarioService(t, api, repo, logger)
 		t.Cleanup(svc.Stop)
 
-		err := svc.Run(domainScenario.Name, 0)
+		err := svc.Run(t.Context(), domainScenario.Name, 0)
 		require.NoError(t, err)
 
 		synctest.Wait()
@@ -171,10 +180,10 @@ func TestScenarioServiceRunInvalidType(t *testing.T) {
 		},
 	}
 	logger := slog.New(slog.DiscardHandler)
-	svc := NewScenarioService(api, repo, logger)
+	svc := newTestScenarioService(t, api, repo, logger)
 	t.Cleanup(svc.Stop)
 
-	err := svc.Run(domainScenario.Name, 0)
+	err := svc.Run(t.Context(), domainScenario.Name, 0)
 	require.Error(t, err)
 }
 
@@ -200,10 +209,10 @@ func TestScenarioServiceRunStop(t *testing.T) {
 		}
 
 		logger := slog.New(slog.DiscardHandler)
-		svc := NewScenarioService(api, repo, logger)
+		svc := newTestScenarioService(t, api, repo, logger)
 		t.Cleanup(svc.Stop)
 
-		err := svc.Run(domainScenario.Name, 1*time.Second)
+		err := svc.Run(t.Context(), domainScenario.Name, 1*time.Second)
 		require.NoError(t, err)
 
 		<-firstEventStarted
@@ -222,4 +231,146 @@ func testScenario(t *testing.T, scenarioJSON string) *domain.Scenario {
 	require.NoError(t, err)
 
 	return &s
+}
+
+func TestScenarioServiceRunCountsStartedRuns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		domainScenario := testScenario(t, validScenarioJSON)
+		repo := scenarioRepositoryMock{
+			getScenarios: func(name string) (*domain.Scenario, error) {
+				return domainScenario, nil
+			},
+			names: []string{domainScenario.Name, "idle_scenario"},
+		}
+		reader := sdkmetric.NewManualReader()
+
+		svc, err := NewScenarioService(&eventAPIMock{}, repo, slog.New(slog.DiscardHandler),
+			sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
+		require.NoError(t, err)
+		t.Cleanup(svc.Stop)
+
+		require.NoError(t, svc.Run(t.Context(), domainScenario.Name, 0))
+		require.NoError(t, svc.Run(t.Context(), domainScenario.Name, 0))
+		synctest.Wait()
+
+		assert.Equal(t, map[string]int64{domainScenario.Name: 2, "idle_scenario": 0}, scenarioRuns(t, reader))
+	})
+}
+
+func TestScenarioServiceRunDoesNotCountRejectedRun(t *testing.T) {
+	domainScenario := testScenario(t, invalidScenarioJSON)
+	repo := scenarioRepositoryMock{
+		getScenarios: func(name string) (*domain.Scenario, error) {
+			return domainScenario, nil
+		},
+		names: []string{domainScenario.Name},
+	}
+	reader := sdkmetric.NewManualReader()
+
+	svc, err := NewScenarioService(&eventAPIMock{}, repo, slog.New(slog.DiscardHandler),
+		sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
+	require.NoError(t, err)
+	t.Cleanup(svc.Stop)
+
+	require.Error(t, svc.Run(t.Context(), domainScenario.Name, 0))
+
+	assert.Equal(t, map[string]int64{domainScenario.Name: 0}, scenarioRuns(t, reader))
+}
+
+func TestScenarioServiceRunKeepsRequestTrace(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		domainScenario := testScenario(t, validScenarioJSON)
+		repo := scenarioRepositoryMock{
+			getScenarios: func(name string) (*domain.Scenario, error) {
+				return domainScenario, nil
+			},
+		}
+
+		requestTrace := trace.NewSpanContext(trace.SpanContextConfig{TraceID: trace.TraceID{1}, SpanID: trace.SpanID{1}})
+		requestCtx, finishRequest := context.WithCancel(trace.ContextWithSpanContext(t.Context(), requestTrace))
+
+		var sentTraces []trace.TraceID
+
+		api := &eventAPIMock{
+			login: func(ctx context.Context, _ string, _ oapi.LoginPayload) error {
+				sentTraces = append(sentTraces, trace.SpanContextFromContext(ctx).TraceID())
+				return ctx.Err()
+			},
+			transfer: func(ctx context.Context, _ string, _ oapi.TransferPayload) error {
+				sentTraces = append(sentTraces, trace.SpanContextFromContext(ctx).TraceID())
+				return errors.New("graph-api is down")
+			},
+		}
+
+		failures := &failureLog{}
+		svc := newTestScenarioService(t, api, repo, slog.New(failures))
+		t.Cleanup(svc.Stop)
+
+		require.NoError(t, svc.Run(requestCtx, domainScenario.Name, time.Second))
+		finishRequest()
+		time.Sleep(3 * time.Second)
+		synctest.Wait()
+
+		assert.Equal(t, []trace.TraceID{requestTrace.TraceID(), requestTrace.TraceID()}, sentTraces)
+		assert.Equal(t, []scenarioFailure{{traceID: requestTrace.TraceID(), scenario: domainScenario.Name}}, failures.records)
+	})
+}
+
+type scenarioFailure struct {
+	traceID  trace.TraceID
+	scenario string
+}
+
+type failureLog struct {
+	slog.Handler
+	records []scenarioFailure
+}
+
+func (l *failureLog) Enabled(context.Context, slog.Level) bool {
+	return true
+}
+
+func (l *failureLog) Handle(ctx context.Context, record slog.Record) error {
+	failure := scenarioFailure{traceID: trace.SpanContextFromContext(ctx).TraceID()}
+
+	record.Attrs(func(attr slog.Attr) bool {
+		if attr.Key == "scenario" {
+			failure.scenario = attr.Value.String()
+		}
+
+		return true
+	})
+
+	l.records = append(l.records, failure)
+
+	return nil
+}
+
+func scenarioRuns(t *testing.T, reader *sdkmetric.ManualReader) map[string]int64 {
+	t.Helper()
+
+	var collected metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(t.Context(), &collected))
+	require.Len(t, collected.ScopeMetrics, 1)
+
+	runs := collected.ScopeMetrics[0].Metrics[0]
+	require.Equal(t, "shugraph.scenario.runs", runs.Name)
+
+	counts := make(map[string]int64)
+
+	for _, point := range runs.Data.(metricdata.Sum[int64]).DataPoints {
+		scenario, _ := point.Attributes.Value("scenario")
+		counts[scenario.AsString()] = point.Value
+	}
+
+	return counts
+}
+
+func newTestScenarioService(t *testing.T, api eventAPI, repo scenarioRepository, logger *slog.Logger) *ScenarioService {
+	t.Helper()
+
+	svc, err := NewScenarioService(api, repo, logger, noop.NewMeterProvider())
+	require.NoError(t, err)
+
+	return svc
 }

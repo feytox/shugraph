@@ -24,14 +24,14 @@
 
 ### Доменные метрики
 
-Дашборд «Продукт» ждёт от сервисов (задача GSD-74) следующие метрики OpenTelemetry. Это контракт для инструментов: имена, типы, единицы и атрибуты должны совпадать с таблицей. При `opentelemetry.usePrometheusNaming=true` в VictoriaMetrics они придут под именами из последнего столбца.
+Дашборд «Продукт» построен на метриках OpenTelemetry, которые отправляет `graph-api`. Таблица - контракт для инструментов: имена, типы, единицы и атрибуты в коде должны с ней совпадать. При `opentelemetry.usePrometheusNaming=true` в VictoriaMetrics они придут под именами из последнего столбца.
 
 | Метрика OpenTelemetry | Тип | Единица | Атрибуты | Метрика в VictoriaMetrics |
 |---|---|---|---|---|
 | `shugraph.events.accepted` | Counter | `1` | `event_type` (`login`, `transfer`), `result` (`201`, `204`, `409`) | `shugraph_events_accepted_total` |
 | `shugraph.groups.found` | Counter | `1` | `scheme` (`farm`, `address`, `chain`, `ring`) | `shugraph_groups_found_total` |
 | `shugraph.group.decisions` | Counter | `1` | `scheme`, `decision` (`approved`, `declined`) | `shugraph_group_decisions_total` |
-| `shugraph.group.assembly.duration` | Histogram | `s` | `scheme` | `shugraph_group_assembly_duration_seconds_bucket` |
+| `shugraph.group.assembly.duration` | Histogram | `s` | `scheme`, `event_type` (`login`, `transfer`) | `shugraph_group_assembly_duration_seconds_bucket` |
 
 ## Алерты
 
@@ -79,14 +79,18 @@ gh workflow run deploy.yml --ref <ветка> -f environment=stage -f update-mon
 
 ## Подключение сервисов (OTLP)
 
-Внутри кластера сервисы отправляют метрики по OTLP/HTTP на:
+`graph-api` и `graph-admin-api` отправляют метрики по OTLP/HTTP раз в 15 секунд. Адрес и интервал задаёт `telemetryEnv` окружения `prod` в [helmfile](../helmfile.yaml.gotmpl):
 
 ```text
 OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.monitoring.svc.cluster.local:4318
-OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_METRIC_EXPORT_INTERVAL=15000
 ```
 
-gRPC доступен на `otel-collector.monitoring.svc.cluster.local:4317`.
+- Без `OTEL_EXPORTER_OTLP_ENDPOINT` или `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` сервис метрики не отправляет. Так работают `stage` (сетевая политика Collector пускает только namespace `prod`) и локальный запуск.
+- Сервисы шлют только по HTTP: если задан адрес Collector, с `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` сервис не запустится. Без адреса протокол не проверяется. Ошибки отправки пишутся в лог с уровнем `ERROR`.
+- В JSON-логах запроса есть `trace_id`. Когда `graph-admin-api` вызывает `graph-api` внутри запроса (например, сброс данных), он передаёт `trace_id` в заголовке `traceparent`, и вызов виден в логах обоих сервисов под одним `trace_id`. События сценария уходят в фоне с `trace_id` запроса, который его запустил, поэтому логи одного запуска находятся в обоих сервисах одним запросом. Трейсы никуда не отправляются.
+
+Как включить отправку локально, описано в разделе [Локальный запуск](#локальный-запуск).
 
 ## Основные метрики и логи
 
@@ -111,10 +115,12 @@ gRPC доступен на `otel-collector.monitoring.svc.cluster.local:4317`.
 Для локальной проверки отправки OTLP-метрик и логов (например, при разработке сервисов) есть опциональный файл [compose.monitoring.yaml](../../../compose.monitoring.yaml):
 
 ```bash
-docker compose -f compose.yaml -f compose.monitoring.yaml up -d
+OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 docker compose -f compose.yaml -f compose.monitoring.yaml up -d
 ```
 
-Или отдельно без основных сервисов:
+Адрес указывает на контейнер Collector: `127.0.0.1` внутри контейнера сервиса - это сам контейнер. Без переменной сервисы в compose метрики не отправляют.
+
+Или отдельно без основных сервисов, а сервис запусти на хосте с `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`:
 
 ```bash
 docker compose -f compose.monitoring.yaml up -d

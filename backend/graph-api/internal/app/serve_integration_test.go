@@ -13,19 +13,18 @@ import (
 
 	"github.com/caarlos0/env/v11"
 	"github.com/feytox/shugraph/backend/graph-api/internal/config"
-	"github.com/feytox/shugraph/backend/graph-api/internal/handler"
 	pgdb "github.com/feytox/shugraph/backend/graph-api/internal/postgres"
-	"github.com/feytox/shugraph/backend/graph-api/internal/repository"
-	"github.com/feytox/shugraph/backend/graph-api/internal/service"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
 var (
-	serverURL string
-	testPool  *pgxpool.Pool
+	serverURL   string
+	testPool    *pgxpool.Pool
+	testMetrics = sdkmetric.NewManualReader()
 )
 
 func TestMain(m *testing.M) {
@@ -81,24 +80,22 @@ func run(m *testing.M) int {
 		return 1
 	}
 
-	eventService := service.NewEventService(inTx(testPool, pgx.TxOptions{}, eventRepositories), groupsCfg.Rules())
-	groupService := service.NewGroupService(repository.NewPgGroupRepository(testPool), inTx(testPool, snapshotTx, groupRepositories),
-		inTx(testPool, pgx.TxOptions{}, solutionRepositories))
-	dataService := service.NewDataService(inTx(testPool, pgx.TxOptions{}, dataRepositories))
-
 	errMigrate := pgdb.Migrate(ctx, testPool, slog.Default())
 	if errMigrate != nil {
 		slog.Error("could not migrate", "err", errMigrate)
 		return 1
 	}
 
-	server := httptest.NewServer(handler.New(handler.Deps{
-		Events:   eventService,
-		Groups:   groupService,
-		Data:     dataService,
-		Database: testPool,
-		Log:      slog.Default(),
-	}))
+	router, err := newRouter(testPool, groupsCfg.Rules(), slog.Default(), telemetry{
+		meters:  sdkmetric.NewMeterProvider(sdkmetric.WithReader(testMetrics)),
+		tracers: sdktrace.NewTracerProvider(),
+	})
+	if err != nil {
+		slog.Error("could not build router", "err", err)
+		return 1
+	}
+
+	server := httptest.NewServer(router)
 	defer server.Close()
 
 	serverURL = server.URL

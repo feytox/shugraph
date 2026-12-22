@@ -27,15 +27,15 @@ type ringDetector struct {
 	rings  ringRepository
 }
 
-func (a ringDetector) AfterLogin(ctx context.Context, event domain.LoginEvent) error {
-	return a.prepare(ctx, event.OccurredAt)
+func (ringDetector) Scheme() domain.GroupScheme {
+	return domain.GroupSchemeRing
+}
+
+func (ringDetector) AfterLogin(context.Context, domain.LoginEvent) error {
+	return nil
 }
 
 func (a ringDetector) AfterTransfer(ctx context.Context, event domain.TransferEvent) error {
-	if err := a.prepare(ctx, event.OccurredAt); err != nil {
-		return err
-	}
-
 	link := domain.TransferLink{
 		EventID:       event.EventID,
 		FromAccountID: event.FromAccountID,
@@ -80,10 +80,6 @@ func (a ringDetector) saveRing(ctx context.Context, ring domain.Ring, eventAt ti
 	}
 
 	return a.rings.AddRounds(ctx, groupID, ring.NewRounds)
-}
-
-func (a ringDetector) prepare(ctx context.Context, eventAt time.Time) error {
-	return lockAndFreezeStale(ctx, a.groups, domain.GroupSchemeRing, eventAt.Add(-a.rules.Window))
 }
 
 func (a ringDetector) scoreRing(facts domain.RingFacts) groupScore {

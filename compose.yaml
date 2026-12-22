@@ -18,6 +18,10 @@ x-log-env: &log-env
   LOG_LEVEL: ${LOG_LEVEL:-info}
   DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-local}
 
+x-telemetry-env: &telemetry-env
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-15000}
+
 x-graph-api-env: &graph-api-env
   <<: *log-env
   DATABASE_URL: postgres://graph_api:${GRAPH_API_DB_PASSWORD:?}@postgres:5432/graph_api?sslmode=disable
@@ -55,7 +59,7 @@ services:
     <<: *graph-api-image
     command: [serve]
     environment:
-      <<: *graph-api-env
+      <<: [*graph-api-env, *telemetry-env]
       PORT: 8080
       SERVICE_NAME: graph-api
     ports:
@@ -77,7 +81,7 @@ services:
     <<: *graph-admin-api-image
     command: [serve]
     environment:
-      <<: *log-env
+      <<: [*log-env, *telemetry-env]
       PORT: 8081
       SERVICE_NAME: graph-admin-api
       GRAPH_API_URL: http://graph-api:8080
