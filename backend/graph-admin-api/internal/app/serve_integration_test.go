@@ -93,7 +93,11 @@ func TestScenarioConflictIntegration(t *testing.T) {
 		default:
 			startOnce.Do(func() {
 				close(firstStarted)
-				<-releaseFirst
+
+				select {
+				case <-releaseFirst:
+				case <-req.Context().Done():
+				}
 			})
 
 			status := int(eventStatus.Load())
@@ -167,6 +171,7 @@ func TestScenarioConflictIntegration(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond)
 
 	eventStatus.Store(http.StatusCreated)
+
 	rec = requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/scenarios/shared_address/run?delay_s=0", "")
 	require.Equal(t, http.StatusAccepted, rec.Code)
 }
