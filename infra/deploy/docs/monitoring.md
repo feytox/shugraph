@@ -40,10 +40,10 @@ OTEL_METRIC_EXPORT_INTERVAL=15000
 ```
 
 - Без `OTEL_EXPORTER_OTLP_ENDPOINT` или `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` сервис метрики не отправляет. Так работают `stage` (сетевая политика Collector пускает только namespace `prod`) и локальный запуск.
-- Сервисы шлют только по HTTP: с `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` сервис не запустится. Ошибки отправки пишутся в лог с уровнем `ERROR`.
-- В JSON-логах запроса есть `trace_id`. Когда `graph-admin-api` вызывает `graph-api` внутри запроса (например, сброс данных), он передаёт `trace_id` в заголовке `traceparent`, и вызов виден в логах обоих сервисов под одним `trace_id`. События запущенного сценария уходят в фоне, у каждого из них в `graph-api` свой `trace_id`. Трейсы никуда не отправляются.
+- Сервисы шлют только по HTTP: если задан адрес Collector, с `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` сервис не запустится. Без адреса протокол не проверяется. Ошибки отправки пишутся в лог с уровнем `ERROR`.
+- В JSON-логах запроса есть `trace_id`. Когда `graph-admin-api` вызывает `graph-api` внутри запроса (например, сброс данных), он передаёт `trace_id` в заголовке `traceparent`, и вызов виден в логах обоих сервисов под одним `trace_id`. События сценария уходят в фоне с `trace_id` запроса, который его запустил, поэтому логи одного запуска находятся в обоих сервисах одним запросом. Трейсы никуда не отправляются.
 
-Локально: подними `compose.monitoring.yaml` и запусти сервис с `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`.
+Как включить отправку локально, описано в разделе [Локальный запуск](#локальный-запуск).
 
 ## Основные метрики и логи
 
@@ -68,10 +68,12 @@ OTEL_METRIC_EXPORT_INTERVAL=15000
 Для локальной проверки отправки OTLP-метрик и логов (например, при разработке сервисов) есть опциональный файл [compose.monitoring.yaml](../../../compose.monitoring.yaml):
 
 ```bash
-docker compose -f compose.yaml -f compose.monitoring.yaml up -d
+OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 docker compose -f compose.yaml -f compose.monitoring.yaml up -d
 ```
 
-Или отдельно без основных сервисов:
+Адрес указывает на контейнер Collector: `127.0.0.1` внутри контейнера сервиса - это сам контейнер. Без переменной сервисы в compose метрики не отправляют.
+
+Или отдельно без основных сервисов, а сервис запусти на хосте с `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`:
 
 ```bash
 docker compose -f compose.monitoring.yaml up -d
