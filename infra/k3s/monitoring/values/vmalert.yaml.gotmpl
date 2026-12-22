@@ -20,7 +20,7 @@ server:
         - name: shugraph
           rules:
             - alert: ServiceDown
-              expr: min by (service_name) (avg_over_time(probe_success{job="blackbox"}[2m])) < 0.5
+              expr: min by (service_name) (avg_over_time(probe_success{job="blackbox",service_name!=""}[2m])) < 0.5
               for: 1m
               labels:
                 severity: critical

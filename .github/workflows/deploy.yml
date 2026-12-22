@@ -367,6 +367,39 @@ jobs:
           kubectl apply -f infra/k3s/monitoring/network-policies.yaml
           helmfile -f infra/k3s/monitoring/helmfile.yaml.gotmpl sync
 
+      - name: Verify prod monitoring and remove legacy releases
+        if: inputs.environment == 'prod'
+        run: |
+          kubectl -n monitoring rollout status deployment/vmalert-alertmanager --timeout=2m
+          kubectl -n monitoring port-forward svc/victoriametrics 18428:8428 &
+          forward_pid=$!
+          trap 'kill "$forward_pid" 2>/dev/null || true' EXIT
+
+          for attempt in {1..20}; do
+            probes=$(curl -fsSG --max-time 5 http://127.0.0.1:18428/api/v1/query \
+              --data-urlencode 'query=last_over_time(probe_success{job="blackbox",service_name!=""}[45s])') || probes=
+            if jq -e '
+              [.data.result[] | select(.value[1] == "1") | .metric.service_name]
+              | (index("graph-api") != null and index("graph-admin-api") != null)
+            ' <<< "$probes" >/dev/null && [[ -n "$probes" ]]; then
+              break
+            fi
+            if (( attempt == 20 )); then
+              echo "::error::Blackbox probes for both prod APIs did not become healthy"
+              exit 1
+            fi
+            sleep 5
+          done
+          jq -c '.data.result[] | {service: .metric.service_name, target: .metric.instance, success: .value[1]}' <<< "$probes"
+
+          legacy=$(helm -n monitoring list --all --filter '^(vmagent|alertmanager)$' -o json)
+          mapfile -t releases < <(jq -r '.[].name' <<< "$legacy")
+          if (( ${#releases[@]} )); then
+            helm -n monitoring uninstall "${releases[@]}" --wait --timeout 2m
+          fi
+          helm -n monitoring list
+          helm -n monitoring list --all --filter '^(vmagent|alertmanager)$' -o json | jq -e 'length == 0'
+
       - name: Mark commit as deployed to prod
         if: inputs.environment == 'prod' && needs.plan.outputs.all-services == 'true'
         run: |

@@ -68,7 +68,7 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "avg by (service_name) (avg_over_time(probe_success{job=\"blackbox\"}[5m]))",
+          "expr": "avg by (service_name) (avg_over_time(probe_success{job=\"blackbox\",service_name!=\"\"}[5m]))",
           "instant": true,
           "legendFormat": "{{service_name}}",
           "refId": "A"

@@ -75,16 +75,7 @@ Workflow `deploy` синхронизирует `infra/k3s/monitoring/helmfile.ya
 gh workflow run deploy.yml --ref <ветка> -f environment=stage -f update-monitoring=true
 ```
 
-### Очистка после перехода на встроенный Alertmanager и скрейпинг VictoriaMetrics
-
-При выкладке GSD-75 на prod перед мержем проверь, что релиз `vmalert` со встроенным Alertmanager работает и VictoriaMetrics собирает `probe_success` с меткой `service_name`. Затем удали старые отдельные релизы и проверь список:
-
-```bash
-helm -n monitoring uninstall vmagent alertmanager
-helm -n monitoring list
-```
-
-В списке должны остаться актуальные релизы мониторинга без `vmagent` и `alertmanager`.
+При выкладке на prod workflow проверяет готовность встроенного Alertmanager и успешность Blackbox-проб для обоих API. После этого он удаляет старые отдельные релизы `vmagent` и `alertmanager`, если они ещё установлены, и проверяет список релизов.
 
 ## Подключение сервисов (OTLP)
 
