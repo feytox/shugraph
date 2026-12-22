@@ -65,7 +65,7 @@ func newMetricExporter(ctx context.Context, otlp config.OTLP) (sdkmetric.Exporte
 		return nil, fmt.Errorf("unsupported OTLP protocol %q, only %q is supported", protocol, supportedOTLPProtocol)
 	}
 
-	exporter, err := otlpmetrichttp.New(ctx)
+	exporter, err := otlpmetrichttp.New(ctx, otlpmetrichttp.WithTemporalitySelector(sdkmetric.CumulativeTemporalitySelector))
 	if err != nil {
 		return nil, fmt.Errorf("create metric exporter: %w", err)
 	}
