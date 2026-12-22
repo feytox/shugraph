@@ -111,13 +111,8 @@ func (h *eventHandlers) login(ctx context.Context, in *LoginInput) (*EventAccept
 		DeviceID:   in.Body.DeviceID,
 		AddressID:  in.Body.AddressID,
 	})
-	h.metrics.record(ctx, domain.EventTypeLogin, created, err)
 
-	if err != nil {
-		return nil, h.eventProblem(ctx, err)
-	}
-
-	return eventAccepted(created), nil
+	return h.respond(ctx, domain.EventTypeLogin, created, err)
 }
 
 func (h *eventHandlers) transfer(ctx context.Context, in *TransferInput) (*EventAcceptedOutput, error) {
@@ -130,13 +125,27 @@ func (h *eventHandlers) transfer(ctx context.Context, in *TransferInput) (*Event
 		ToClientID:    in.Body.ToClientID,
 		Amount:        in.Body.Amount,
 	})
-	h.metrics.record(ctx, domain.EventTypeTransfer, created, err)
 
+	return h.respond(ctx, domain.EventTypeTransfer, created, err)
+}
+
+func (h *eventHandlers) respond(
+	ctx context.Context,
+	eventType domain.EventType,
+	created bool,
+	err error,
+) (*EventAcceptedOutput, error) {
 	if err != nil {
-		return nil, h.eventProblem(ctx, err)
+		problem := h.eventProblem(ctx, err)
+		h.metrics.record(ctx, eventType, problem.GetStatus())
+
+		return nil, problem
 	}
 
-	return eventAccepted(created), nil
+	accepted := eventAccepted(created)
+	h.metrics.record(ctx, eventType, accepted.Status)
+
+	return accepted, nil
 }
 
 func eventAccepted(created bool) *EventAcceptedOutput {
@@ -147,7 +156,7 @@ func eventAccepted(created bool) *EventAcceptedOutput {
 	return &EventAcceptedOutput{Status: http.StatusNoContent}
 }
 
-func (h *eventHandlers) eventProblem(ctx context.Context, err error) error {
+func (h *eventHandlers) eventProblem(ctx context.Context, err error) huma.StatusError {
 	switch {
 	case errors.Is(err, domain.ErrEventConflict):
 		return huma.Error409Conflict(domain.ErrEventConflict.Error())

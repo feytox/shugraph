@@ -2,8 +2,8 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -41,9 +41,8 @@ func newEventMetrics(meters metric.MeterProvider) (eventMetrics, error) {
 	return eventMetrics{accepted: accepted}, nil
 }
 
-func (m eventMetrics) record(ctx context.Context, eventType domain.EventType, created bool, err error) {
-	status, counted := acceptanceStatus(created, err)
-	if !counted {
+func (m eventMetrics) record(ctx context.Context, eventType domain.EventType, status int) {
+	if !slices.Contains(acceptanceStatuses, status) {
 		return
 	}
 
@@ -52,17 +51,4 @@ func (m eventMetrics) record(ctx context.Context, eventType domain.EventType, cr
 
 func acceptanceAttributes(eventType domain.EventType, status int) []attribute.KeyValue {
 	return []attribute.KeyValue{attribute.String("event_type", string(eventType)), attribute.String("result", strconv.Itoa(status))}
-}
-
-func acceptanceStatus(created bool, err error) (status int, counted bool) {
-	switch {
-	case err == nil && created:
-		return http.StatusCreated, true
-	case err == nil:
-		return http.StatusNoContent, true
-	case errors.Is(err, domain.ErrEventConflict):
-		return http.StatusConflict, true
-	default:
-		return 0, false
-	}
 }
