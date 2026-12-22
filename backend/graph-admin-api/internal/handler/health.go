@@ -25,9 +25,23 @@ func registerHealth(api huma.API) {
 		Path:        "/healthz",
 		Tags:        []string{healthTag},
 	}, func(_ context.Context, _ *struct{}) (*StatusOutput, error) {
-		out := &StatusOutput{}
-		out.Body.Status = "ok"
-
-		return out, nil
+		return statusOK(), nil
 	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "ready",
+		Summary:     "Check that the service can handle requests",
+		Method:      http.MethodGet,
+		Path:        "/readyz",
+		Tags:        []string{healthTag},
+	}, func(_ context.Context, _ *struct{}) (*StatusOutput, error) {
+		return statusOK(), nil
+	})
+}
+
+func statusOK() *StatusOutput {
+	out := &StatusOutput{}
+	out.Body.Status = "ok"
+
+	return out
 }

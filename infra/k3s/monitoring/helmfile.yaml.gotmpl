@@ -6,6 +6,8 @@ repositories:
     url: https://open-telemetry.github.io/opentelemetry-helm-charts
   - name: grafana-community
     url: https://grafana-community.github.io/helm-charts
+  - name: prometheus-community
+    url: https://prometheus-community.github.io/helm-charts
 
 helmDefaults:
   wait: true
@@ -40,6 +42,23 @@ releases:
     values:
       - values/otel-collector.yaml
 
+  - name: vmalert
+    namespace: monitoring
+    chart: vm/victoria-metrics-alert
+    version: 0.55.0
+    needs:
+      - victoriametrics
+      - blackbox-exporter
+    values:
+      - values/vmalert.yaml.gotmpl
+
+  - name: blackbox-exporter
+    namespace: monitoring
+    chart: prometheus-community/prometheus-blackbox-exporter
+    version: 12.1.1
+    values:
+      - values/blackbox-exporter.yaml
+
   - name: grafana
     namespace: monitoring
     chart: grafana-community/grafana
@@ -49,7 +68,7 @@ releases:
       - victoriametrics
       - victorialogs
     values:
-      - values/grafana.yaml
+      - values/grafana.yaml.gotmpl
       - grafana.ini:
           server:
             domain: grafana.{{ $domain }}
