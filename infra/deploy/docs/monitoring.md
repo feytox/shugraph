@@ -24,14 +24,14 @@
 
 ### Доменные метрики
 
-Дашборд «Продукт» ждёт от сервисов (задача GSD-74) следующие метрики OpenTelemetry. Это контракт для инструментов: имена, типы, единицы и атрибуты должны совпадать с таблицей. При `opentelemetry.usePrometheusNaming=true` в VictoriaMetrics они придут под именами из последнего столбца.
+Дашборд «Продукт» построен на метриках OpenTelemetry, которые отправляет `graph-api`. Таблица - контракт для инструментов: имена, типы, единицы и атрибуты в коде должны с ней совпадать. При `opentelemetry.usePrometheusNaming=true` в VictoriaMetrics они придут под именами из последнего столбца.
 
 | Метрика OpenTelemetry | Тип | Единица | Атрибуты | Метрика в VictoriaMetrics |
 |---|---|---|---|---|
 | `shugraph.events.accepted` | Counter | `1` | `event_type` (`login`, `transfer`), `result` (`201`, `204`, `409`) | `shugraph_events_accepted_total` |
 | `shugraph.groups.found` | Counter | `1` | `scheme` (`farm`, `address`, `chain`, `ring`) | `shugraph_groups_found_total` |
 | `shugraph.group.decisions` | Counter | `1` | `scheme`, `decision` (`approved`, `declined`) | `shugraph_group_decisions_total` |
-| `shugraph.group.assembly.duration` | Histogram | `s` | `scheme` | `shugraph_group_assembly_duration_seconds_bucket` |
+| `shugraph.group.assembly.duration` | Histogram | `s` | `scheme`, `event_type` (`login`, `transfer`) | `shugraph_group_assembly_duration_seconds_bucket` |
 
 ## Алерты
 
