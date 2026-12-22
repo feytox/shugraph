@@ -31,7 +31,7 @@ func newAssemblyMetrics(meters metric.MeterProvider) (assemblyMetrics, error) {
 	)
 	duration, errDuration := meter.Float64Histogram("shugraph.group.assembly.duration",
 		metric.WithUnit("s"),
-		metric.WithDescription("Time one scheme detector spends on an accepted event"),
+		metric.WithDescription("Time one scheme detector spends on an accepted event, without waiting for the scheme lock"),
 		metric.WithExplicitBucketBoundaries(assemblyDurationBucketsSeconds...),
 	)
 
@@ -56,13 +56,16 @@ type schemeTiming struct {
 	duration time.Duration
 }
 
-func (m assemblyMetrics) record(ctx context.Context, report assemblyReport) {
+func (m assemblyMetrics) record(ctx context.Context, eventType domain.EventType, report assemblyReport) {
 	for _, scheme := range report.createdGroups {
 		m.groupsFound.Add(ctx, 1, metric.WithAttributes(schemeAttribute(scheme)))
 	}
 
 	for _, timing := range report.timings {
-		m.duration.Record(ctx, timing.duration.Seconds(), metric.WithAttributes(schemeAttribute(timing.scheme)))
+		m.duration.Record(ctx, timing.duration.Seconds(), metric.WithAttributes(
+			schemeAttribute(timing.scheme),
+			attribute.String("event_type", string(eventType)),
+		))
 	}
 }
 

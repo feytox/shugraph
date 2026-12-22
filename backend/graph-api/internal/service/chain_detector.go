@@ -22,15 +22,15 @@ type chainDetector struct {
 	chain  chainRepository
 }
 
-func (c chainDetector) AfterLogin(ctx context.Context, event domain.LoginEvent) error {
-	return c.prepare(ctx, event.OccurredAt)
+func (chainDetector) Scheme() domain.GroupScheme {
+	return domain.GroupSchemeChain
+}
+
+func (chainDetector) AfterLogin(context.Context, domain.LoginEvent) error {
+	return nil
 }
 
 func (c chainDetector) AfterTransfer(ctx context.Context, event domain.TransferEvent) error {
-	if err := c.prepare(ctx, event.OccurredAt); err != nil {
-		return err
-	}
-
 	anchor := domain.ChainTransfer{
 		EventID:    event.EventID,
 		OccurredAt: event.OccurredAt,
@@ -76,10 +76,6 @@ func (c chainDetector) AfterTransfer(ctx context.Context, event domain.TransferE
 	}
 
 	return nil
-}
-
-func (c chainDetector) prepare(ctx context.Context, eventAt time.Time) error {
-	return lockAndFreezeStale(ctx, c.groups, domain.GroupSchemeChain, eventAt.Add(-c.rules.Window))
 }
 
 func (c chainDetector) saveChain(ctx context.Context, eventAt time.Time, chain domain.Chain, open openGroup) error {

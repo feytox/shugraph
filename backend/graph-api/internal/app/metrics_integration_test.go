@@ -53,9 +53,9 @@ func TestMetrics_GrowAfterEventsAndDecision(t *testing.T) {
 		attributes: attributes(attribute.String("scheme", "farm"), attribute.String("decision", "approved")),
 	}])
 
-	acceptedEvents := eventsByType["login"] + eventsByType["transfer"] + 1
 	for _, scheme := range []string{"farm", "address", "ring", "chain"} {
-		require.Equal(t, acceptedEvents, grown[schemePoint("shugraph.group.assembly.duration", scheme)], scheme)
+		require.Equal(t, eventsByType["login"]+1, grown[assemblyPoint(scheme, "login")], scheme)
+		require.Equal(t, eventsByType["transfer"], grown[assemblyPoint(scheme, "transfer")], scheme)
 	}
 }
 
@@ -68,6 +68,13 @@ func eventsPoint(eventType, result string) metricPoint {
 
 func schemePoint(name, scheme string) metricPoint {
 	return metricPoint{name: name, attributes: attributes(attribute.String("scheme", scheme))}
+}
+
+func assemblyPoint(scheme, eventType string) metricPoint {
+	return metricPoint{
+		name:       "shugraph.group.assembly.duration",
+		attributes: attributes(attribute.String("scheme", scheme), attribute.String("event_type", eventType)),
+	}
 }
 
 func attributes(values ...attribute.KeyValue) attribute.Distinct {

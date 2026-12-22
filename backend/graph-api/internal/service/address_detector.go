@@ -25,11 +25,11 @@ type addressDetector struct {
 	addresses addressRepository
 }
 
-func (a addressDetector) AfterLogin(ctx context.Context, event domain.LoginEvent) error {
-	if err := a.prepare(ctx, event.OccurredAt); err != nil {
-		return err
-	}
+func (addressDetector) Scheme() domain.GroupScheme {
+	return domain.GroupSchemeAddress
+}
 
+func (a addressDetector) AfterLogin(ctx context.Context, event domain.LoginEvent) error {
 	if err := a.assembleAddress(ctx, event.AddressID, event.OccurredAt); err != nil {
 		return fmt.Errorf("assemble address group on %s: %w", event.AddressID, err)
 	}
@@ -38,10 +38,6 @@ func (a addressDetector) AfterLogin(ctx context.Context, event domain.LoginEvent
 }
 
 func (a addressDetector) AfterTransfer(ctx context.Context, event domain.TransferEvent) error {
-	if err := a.prepare(ctx, event.OccurredAt); err != nil {
-		return err
-	}
-
 	around := domain.TimeWindow{Start: event.OccurredAt.Add(-a.rules.Window), End: event.OccurredAt.Add(a.rules.Window)}
 
 	addresses, err := a.addresses.ListRecentAccountAddresses(ctx, event.FromAccountID, around)
@@ -56,10 +52,6 @@ func (a addressDetector) AfterTransfer(ctx context.Context, event domain.Transfe
 	}
 
 	return nil
-}
-
-func (a addressDetector) prepare(ctx context.Context, eventAt time.Time) error {
-	return lockAndFreezeStale(ctx, a.groups, domain.GroupSchemeAddress, eventAt.Add(-a.rules.Window))
 }
 
 func (a addressDetector) assembleAddress(ctx context.Context, addressID string, eventAt time.Time) error {
