@@ -11,6 +11,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/domain"
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/graphapi/oapi"
@@ -84,7 +85,7 @@ func NewScenarioService(
 	}, nil
 }
 
-func (s *ScenarioService) Run(scenarioID string, delay time.Duration) error {
+func (s *ScenarioService) Run(ctx context.Context, scenarioID string, delay time.Duration) error {
 	scenario, err := s.scenarioRepository.GetByName(scenarioID)
 	if err != nil {
 		return fmt.Errorf("get scenario %q: %w", scenarioID, err)
@@ -95,17 +96,19 @@ func (s *ScenarioService) Run(scenarioID string, delay time.Duration) error {
 		return fmt.Errorf("prepare scenario %q: %w", scenarioID, err)
 	}
 
-	s.runs.Add(s.ctx, 1, metric.WithAttributes(scenarioAttribute(scenarioID)))
+	s.runs.Add(ctx, 1, metric.WithAttributes(scenarioAttribute(scenarioID)))
+
+	playCtx := trace.ContextWithSpanContext(s.ctx, trace.SpanContextFromContext(ctx))
 
 	s.wg.Go(func() {
-		err := s.playScenario(s.ctx, events, delay)
+		err := s.playScenario(playCtx, events, delay)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
-				s.logger.Info("scenario cancelled", logattr.Error(err))
+				s.logger.InfoContext(playCtx, "scenario cancelled", slog.String("scenario", scenarioID), logattr.Error(err))
 				return
 			}
 
-			s.logger.Error("send scenario failed", logattr.Error(err))
+			s.logger.ErrorContext(playCtx, "send scenario failed", slog.String("scenario", scenarioID), logattr.Error(err))
 		}
 	})
 

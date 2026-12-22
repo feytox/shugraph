@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -18,7 +19,7 @@ type scenarioServiceMock struct {
 	run func(scenarioID string, delay time.Duration) error
 }
 
-func (m scenarioServiceMock) Run(scenarioID string, delay time.Duration) error {
+func (m scenarioServiceMock) Run(_ context.Context, scenarioID string, delay time.Duration) error {
 	return m.run(scenarioID, delay)
 }
 
