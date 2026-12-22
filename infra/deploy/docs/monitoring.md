@@ -55,11 +55,7 @@
 2. Добавь бота в группу команды и отправь в нужную тему сообщение с упоминанием бота, например `/start@<username_бота>`.
 3. Открой `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getUpdates` и возьми `result[].message.chat.id` — у группы он отрицательный, обычно начинается с `-100...`. Если группа с темами, там же будет `result[].message.message_thread_id` — это id темы для `TELEGRAM_MESSAGE_THREAD_ID`. Если апдейтов нет, отправь сообщение с упоминанием бота ещё раз или используй в группе бота вроде `@getidsbot`.
 
-Workflow `deploy` при обновлении мониторинга создает/обновляет Secret `alertmanager-telegram` в namespace `monitoring` и передает `TELEGRAM_CHAT_ID` в helmfile. Если поменялся только токен, после деплоя перезапусти Alertmanager, чтобы под перечитал Secret:
-
-```bash
-kubectl -n monitoring rollout restart deployment/vmalert-alertmanager
-```
+Workflow `deploy` при обновлении мониторинга создает/обновляет Secret `alertmanager-telegram` в namespace `monitoring` и передает `TELEGRAM_CHAT_ID` в helmfile. Kubernetes обновит смонтированный файл, а Alertmanager прочитает новый токен при следующей отправке после обновления файла.
 
 ## Доступ в Grafana
 
@@ -78,6 +74,17 @@ Workflow `deploy` синхронизирует `infra/k3s/monitoring/helmfile.ya
 ```bash
 gh workflow run deploy.yml --ref <ветка> -f environment=stage -f update-monitoring=true
 ```
+
+### Очистка после перехода на встроенный Alertmanager и скрейпинг VictoriaMetrics
+
+При выкладке GSD-75 на prod перед мержем проверь, что релиз `vmalert` со встроенным Alertmanager работает и VictoriaMetrics собирает `probe_success` с меткой `service_name`. Затем удали старые отдельные релизы и проверь список:
+
+```bash
+helm -n monitoring uninstall vmagent alertmanager
+helm -n monitoring list
+```
+
+В списке должны остаться актуальные релизы мониторинга без `vmagent` и `alertmanager`.
 
 ## Подключение сервисов (OTLP)
 
@@ -121,6 +128,8 @@ docker compose -f compose.yaml -f compose.monitoring.yaml up -d
 ```bash
 docker compose -f compose.monitoring.yaml up -d
 ```
+
+Локальная Grafana загружает дашборды «Продукт» и «Сервисы» в папку ShuGraph.
 
 Локальные адреса:
 - Grafana (без логина): `http://127.0.0.1:3001`
