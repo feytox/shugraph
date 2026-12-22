@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -63,6 +65,110 @@ func TestRunScenarioIntegration(t *testing.T) {
 		require.Equal(t, http.StatusNotFound, rec.Code)
 		require.Empty(t, received)
 	})
+}
+
+func TestScenarioConflictIntegration(t *testing.T) {
+	firstStarted := make(chan struct{})
+	releaseFirst := make(chan struct{})
+
+	var (
+		startOnce   sync.Once
+		eventStatus atomic.Int32
+		done        = make(chan struct{}, 1)
+	)
+
+	eventStatus.Store(http.StatusCreated)
+
+	expected := loadExpectedEvents(t, "device_farm")
+
+	var sentCount atomic.Int32
+
+	graphAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		switch req.URL.Path {
+		case "/api/v1/admin/data/cleanup", "/api/v1/admin/data/reset":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"deleted_groups":1,"deleted_events":2}`))
+		default:
+			startOnce.Do(func() {
+				close(firstStarted)
+				<-releaseFirst
+			})
+
+			status := int(eventStatus.Load())
+			w.WriteHeader(status)
+
+			if status >= http.StatusBadRequest || int(sentCount.Add(1)) == len(expected) {
+				select {
+				case done <- struct{}{}:
+				default:
+				}
+			}
+		}
+	}))
+	t.Cleanup(graphAPI.Close)
+
+	srv := startServer(t, graphAPI.URL)
+	t.Cleanup(srv.scenarioStopper.Stop)
+
+	rec := requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/scenarios/device_farm/run?delay_s=0", "")
+	require.Equal(t, http.StatusAccepted, rec.Code)
+
+	<-firstStarted
+
+	for _, tc := range []struct {
+		name string
+		path string
+		body string
+	}{
+		{name: "another scenario", path: "/admin-api/v1/scenarios/shared_address/run?delay_s=0"},
+		{name: "same scenario", path: "/admin-api/v1/scenarios/device_farm/run?delay_s=0"},
+		{name: "cleanup", path: "/admin-api/v1/data/cleanup", body: `{}`},
+		{name: "reset", path: "/admin-api/v1/data/reset"},
+	} {
+		t.Run("rejects "+tc.name+" while running", func(t *testing.T) {
+			conflictRec := requestWithBody(t, srv, http.MethodPost, tc.path, tc.body)
+			require.Equal(t, http.StatusConflict, conflictRec.Code)
+			require.Contains(t, conflictRec.Body.String(), `"detail":"Дождитесь окончания текущего сценария"`)
+		})
+	}
+
+	close(releaseFirst)
+
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		require.Fail(t, "timed out waiting for scenario completion")
+	}
+
+	// Wait until the scenario goroutine releases the lock after finishing the final HTTP call.
+	require.Eventually(t, func() bool {
+		return requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/data/cleanup", `{}`).Code == http.StatusOK
+	}, 5*time.Second, 10*time.Millisecond)
+
+	resetRec := requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/data/reset", "")
+	require.Equal(t, http.StatusOK, resetRec.Code)
+
+	// Verify lock is also released when a scenario fails mid-run.
+	eventStatus.Store(http.StatusInternalServerError)
+
+	rec = requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/scenarios/ring/run?delay_s=0", "")
+	require.Equal(t, http.StatusAccepted, rec.Code)
+
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		require.Fail(t, "timed out waiting for failed scenario")
+	}
+
+	require.Eventually(t, func() bool {
+		return requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/data/reset", "").Code == http.StatusOK
+	}, 5*time.Second, 10*time.Millisecond)
+
+	eventStatus.Store(http.StatusCreated)
+	rec = requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/scenarios/shared_address/run?delay_s=0", "")
+	require.Equal(t, http.StatusAccepted, rec.Code)
 }
 
 func startFakeGraphAPI(t *testing.T, status *atomic.Int32, expectedCount int) (*httptest.Server, <-chan receivedRequest) {
@@ -157,7 +263,13 @@ func startServer(t *testing.T, graphAPIURL string) *server {
 func request(t *testing.T, srv *server, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+	return requestWithBody(t, srv, method, path, "")
+}
+
+func requestWithBody(t *testing.T, srv *server, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 
 	rec := httptest.NewRecorder()

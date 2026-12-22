@@ -41,7 +41,7 @@ func TestDataServiceCleanupValidation(t *testing.T) {
 					t.Fatal("graph-api must not be called on invalid period")
 					return domain.DataCleanupResult{}, nil
 				},
-			})
+			}, &RunLock{})
 
 			_, err := svc.Cleanup(t.Context(), period)
 
@@ -71,7 +71,7 @@ func TestDataServiceCleanupSuccess(t *testing.T) {
 					gotPeriod = p
 					return want, nil
 				},
-			})
+			}, &RunLock{})
 
 			got, err := svc.Cleanup(t.Context(), period)
 
@@ -88,7 +88,7 @@ func TestDataServiceReset(t *testing.T) {
 		resetFn: func(context.Context) (domain.DataCleanupResult, error) {
 			return want, nil
 		},
-	})
+	}, &RunLock{})
 
 	got, err := svc.Reset(t.Context())
 
@@ -97,6 +97,7 @@ func TestDataServiceReset(t *testing.T) {
 }
 
 func TestDataServiceErrors(t *testing.T) {
+	lock := &RunLock{}
 	svc := NewDataService(stubDataGraphAPI{
 		cleanupFn: func(context.Context, domain.CleanupPeriod) (domain.DataCleanupResult, error) {
 			return domain.DataCleanupResult{}, domain.ErrGraphAPIUnavailable
@@ -104,11 +105,55 @@ func TestDataServiceErrors(t *testing.T) {
 		resetFn: func(context.Context) (domain.DataCleanupResult, error) {
 			return domain.DataCleanupResult{}, errors.New("boom")
 		},
-	})
+	}, lock)
 
 	_, err := svc.Cleanup(t.Context(), domain.CleanupPeriod{})
 	assert.ErrorIs(t, err, domain.ErrGraphAPIUnavailable)
 
 	_, err = svc.Reset(t.Context())
 	assert.Error(t, err)
+
+	unlock, ok := lock.TryLock()
+	require.True(t, ok)
+	unlock()
+}
+
+func TestDataServiceConflictWhileScenarioRunning(t *testing.T) {
+	lock := &RunLock{}
+	unlock, ok := lock.TryLock()
+	require.True(t, ok)
+
+	graphCalled := false
+	want := domain.DataCleanupResult{DeletedGroups: 1, DeletedEvents: 3}
+	svc := NewDataService(stubDataGraphAPI{
+		cleanupFn: func(context.Context, domain.CleanupPeriod) (domain.DataCleanupResult, error) {
+			graphCalled = true
+			return want, nil
+		},
+		resetFn: func(context.Context) (domain.DataCleanupResult, error) {
+			graphCalled = true
+			return want, nil
+		},
+	}, lock)
+
+	_, err := svc.Cleanup(t.Context(), domain.CleanupPeriod{})
+	assert.ErrorIs(t, err, domain.ErrScenarioRunning)
+
+	_, err = svc.Reset(t.Context())
+	assert.ErrorIs(t, err, domain.ErrScenarioRunning)
+	assert.False(t, graphCalled)
+
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	_, err = svc.Cleanup(t.Context(), domain.CleanupPeriod{From: &now, To: &now})
+	assert.ErrorIs(t, err, domain.ErrInvalidCleanupPeriod)
+
+	unlock()
+
+	got, err := svc.Cleanup(t.Context(), domain.CleanupPeriod{})
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+
+	got, err = svc.Reset(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
 }

@@ -31,7 +31,7 @@ func registerScenarios(api huma.API, h *scenarioHandlers) {
 		Path:          "/admin-api/v1/scenarios/{scenario_id}/run",
 		Tags:          []string{scenarioTag},
 		DefaultStatus: http.StatusAccepted,
-		Errors:        []int{http.StatusNotFound, http.StatusInternalServerError},
+		Errors:        []int{http.StatusNotFound, http.StatusConflict, http.StatusInternalServerError},
 	}, h.run)
 
 	huma.Register(api, huma.Operation{

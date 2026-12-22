@@ -43,6 +43,7 @@ type preparedEvent struct {
 type ScenarioService struct {
 	eventAPI           eventAPI
 	scenarioRepository scenarioRepository
+	lock               *RunLock
 	logger             *slog.Logger
 	runs               metric.Int64Counter
 	wg                 sync.WaitGroup
@@ -53,6 +54,7 @@ type ScenarioService struct {
 func NewScenarioService(
 	eventAPI eventAPI,
 	scenarioRepository scenarioRepository,
+	lock *RunLock,
 	logger *slog.Logger,
 	meters metric.MeterProvider,
 ) (*ScenarioService, error) {
@@ -78,6 +80,7 @@ func NewScenarioService(
 	return &ScenarioService{
 		eventAPI:           eventAPI,
 		scenarioRepository: scenarioRepository,
+		lock:               lock,
 		logger:             logger,
 		runs:               runs,
 		ctx:                ctx,
@@ -96,11 +99,18 @@ func (s *ScenarioService) Run(ctx context.Context, scenarioID string, delay time
 		return fmt.Errorf("prepare scenario %q: %w", scenarioID, err)
 	}
 
+	unlock, ok := s.lock.TryLock()
+	if !ok {
+		return domain.ErrScenarioRunning
+	}
+
 	s.runs.Add(ctx, 1, metric.WithAttributes(scenarioAttribute(scenarioID)))
 
 	playCtx := trace.ContextWithSpanContext(s.ctx, trace.SpanContextFromContext(ctx))
 
 	s.wg.Go(func() {
+		defer unlock()
+
 		err := s.playScenario(playCtx, events, delay)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {

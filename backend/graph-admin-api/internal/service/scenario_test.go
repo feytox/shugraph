@@ -244,12 +244,13 @@ func TestScenarioServiceRunCountsStartedRuns(t *testing.T) {
 		}
 		reader := sdkmetric.NewManualReader()
 
-		svc, err := NewScenarioService(&eventAPIMock{}, repo, slog.New(slog.DiscardHandler),
+		svc, err := NewScenarioService(&eventAPIMock{}, repo, &RunLock{}, slog.New(slog.DiscardHandler),
 			sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
 		require.NoError(t, err)
 		t.Cleanup(svc.Stop)
 
 		require.NoError(t, svc.Run(t.Context(), domainScenario.Name, 0))
+		synctest.Wait()
 		require.NoError(t, svc.Run(t.Context(), domainScenario.Name, 0))
 		synctest.Wait()
 
@@ -267,7 +268,7 @@ func TestScenarioServiceRunDoesNotCountRejectedRun(t *testing.T) {
 	}
 	reader := sdkmetric.NewManualReader()
 
-	svc, err := NewScenarioService(&eventAPIMock{}, repo, slog.New(slog.DiscardHandler),
+	svc, err := NewScenarioService(&eventAPIMock{}, repo, &RunLock{}, slog.New(slog.DiscardHandler),
 		sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
 	require.NoError(t, err)
 	t.Cleanup(svc.Stop)
@@ -366,10 +367,91 @@ func scenarioRuns(t *testing.T, reader *sdkmetric.ManualReader) map[string]int64
 	return counts
 }
 
+func TestScenarioServiceRunRejectsConcurrentRun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		domainScenario := testScenario(t, validScenarioJSON)
+		repo := scenarioRepositoryMock{
+			getScenarios: func(string) (*domain.Scenario, error) {
+				return domainScenario, nil
+			},
+			names: []string{domainScenario.Name, "other_scenario"},
+		}
+
+		firstStarted := make(chan struct{})
+		releaseFirst := make(chan struct{})
+
+		api := &eventAPIMock{
+			login: func(context.Context, string, oapi.LoginPayload) error {
+				select {
+				case <-firstStarted:
+				default:
+					close(firstStarted)
+					<-releaseFirst
+				}
+
+				return nil
+			},
+		}
+
+		reader := sdkmetric.NewManualReader()
+		svc, err := NewScenarioService(api, repo, &RunLock{}, slog.New(slog.DiscardHandler),
+			sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
+		require.NoError(t, err)
+		t.Cleanup(svc.Stop)
+
+		require.NoError(t, svc.Run(t.Context(), domainScenario.Name, 0))
+		<-firstStarted
+
+		assert.ErrorIs(t, svc.Run(t.Context(), domainScenario.Name, 0), domain.ErrScenarioRunning)
+		assert.ErrorIs(t, svc.Run(t.Context(), "other_scenario", 0), domain.ErrScenarioRunning)
+		assert.Equal(t, map[string]int64{domainScenario.Name: 1, "other_scenario": 0}, scenarioRuns(t, reader))
+
+		close(releaseFirst)
+		synctest.Wait()
+
+		require.NoError(t, svc.Run(t.Context(), "other_scenario", 0))
+		synctest.Wait()
+		assert.Equal(t, map[string]int64{domainScenario.Name: 1, "other_scenario": 1}, scenarioRuns(t, reader))
+	})
+}
+
+func TestScenarioServiceRunReleasesLockAfterError(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		domainScenario := testScenario(t, validScenarioJSON)
+		repo := scenarioRepositoryMock{
+			getScenarios: func(string) (*domain.Scenario, error) {
+				return domainScenario, nil
+			},
+		}
+
+		shouldFail := true
+		api := &eventAPIMock{
+			login: func(context.Context, string, oapi.LoginPayload) error {
+				if shouldFail {
+					return errors.New("graph-api is down")
+				}
+
+				return nil
+			},
+		}
+
+		svc := newTestScenarioService(t, api, repo, slog.New(slog.DiscardHandler))
+		t.Cleanup(svc.Stop)
+
+		require.NoError(t, svc.Run(t.Context(), domainScenario.Name, 0))
+		synctest.Wait()
+
+		shouldFail = false
+
+		require.NoError(t, svc.Run(t.Context(), domainScenario.Name, 0))
+		synctest.Wait()
+	})
+}
+
 func newTestScenarioService(t *testing.T, api eventAPI, repo scenarioRepository, logger *slog.Logger) *ScenarioService {
 	t.Helper()
 
-	svc, err := NewScenarioService(api, repo, logger, noop.NewMeterProvider())
+	svc, err := NewScenarioService(api, repo, &RunLock{}, logger, noop.NewMeterProvider())
 	require.NoError(t, err)
 
 	return svc

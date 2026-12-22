@@ -80,6 +80,11 @@ func TestCleanupDataErrors(t *testing.T) {
 			wantStatus: http.StatusUnprocessableEntity,
 			wantDetail: "invalid range from upstream",
 		},
+		"scenario running": {
+			err:        domain.ErrScenarioRunning,
+			wantStatus: http.StatusConflict,
+			wantDetail: scenarioRunningDetail,
+		},
 		"graph-api unavailable": {
 			err:        fmt.Errorf("cleanup data in graph-api: %w", domain.ErrGraphAPIUnavailable),
 			wantStatus: http.StatusBadGateway,
@@ -127,6 +132,11 @@ func TestResetDataErrors(t *testing.T) {
 		wantStatus int
 		wantDetail string
 	}{
+		"scenario running": {
+			err:        domain.ErrScenarioRunning,
+			wantStatus: http.StatusConflict,
+			wantDetail: scenarioRunningDetail,
+		},
 		"graph-api unavailable": {
 			err:        fmt.Errorf("reset data in graph-api: %w", domain.ErrGraphAPIUnavailable),
 			wantStatus: http.StatusBadGateway,

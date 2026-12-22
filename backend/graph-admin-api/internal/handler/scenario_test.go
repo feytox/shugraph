@@ -28,6 +28,7 @@ func TestScenarioHandlerRun(t *testing.T) {
 		mockRun    func(scenarioID string, delay time.Duration) error
 		url        string
 		wantStatus int
+		wantDetail string
 	}{
 		"success": {
 			mockRun: func(scenarioID string, delay time.Duration) error {
@@ -46,6 +47,14 @@ func TestScenarioHandlerRun(t *testing.T) {
 			url:        "/admin-api/v1/scenarios/unknown-scenario/run",
 			wantStatus: http.StatusNotFound,
 		},
+		"scenario already running": {
+			mockRun: func(string, time.Duration) error {
+				return domain.ErrScenarioRunning
+			},
+			url:        "/admin-api/v1/scenarios/my-scenario/run",
+			wantStatus: http.StatusConflict,
+			wantDetail: scenarioRunningDetail,
+		},
 		"scenario format error": {
 			mockRun: func(scenarioID string, delay time.Duration) error {
 				return fmt.Errorf("prepare scenario")
@@ -61,6 +70,10 @@ func TestScenarioHandlerRun(t *testing.T) {
 			rec := serve(t, Deps{Scenarios: scenarios}, http.MethodPost, tt.url, "")
 
 			assert.Equal(t, tt.wantStatus, rec.Code)
+
+			if tt.wantDetail != "" {
+				assert.Contains(t, rec.Body.String(), `"detail":"`+tt.wantDetail+`"`)
+			}
 		})
 	}
 }
