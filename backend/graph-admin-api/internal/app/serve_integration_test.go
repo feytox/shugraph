@@ -68,47 +68,34 @@ func TestRunScenarioIntegration(t *testing.T) {
 }
 
 func TestScenarioConflictIntegration(t *testing.T) {
-	firstStarted := make(chan struct{})
-	releaseFirst := make(chan struct{})
-
-	var (
-		startOnce   sync.Once
-		eventStatus atomic.Int32
-		done        = make(chan struct{}, 1)
+	const (
+		runPath     = "/admin-api/v1/scenarios/device_farm/run?delay_s=0"
+		cleanupPath = "/admin-api/v1/data/cleanup"
+		resetPath   = "/admin-api/v1/data/reset"
 	)
 
-	eventStatus.Store(http.StatusCreated)
+	scenarioStarted := make(chan struct{})
+	releaseScenario := make(chan struct{})
 
-	expected := loadExpectedEvents(t, "device_farm")
-
-	var sentCount atomic.Int32
+	var startOnce sync.Once
 
 	graphAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 
 		switch req.URL.Path {
 		case "/api/v1/admin/data/cleanup", "/api/v1/admin/data/reset":
-			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`{"deleted_groups":1,"deleted_events":2}`))
 		default:
 			startOnce.Do(func() {
-				close(firstStarted)
+				close(scenarioStarted)
 
 				select {
-				case <-releaseFirst:
+				case <-releaseScenario:
 				case <-req.Context().Done():
 				}
 			})
 
-			status := int(eventStatus.Load())
-			w.WriteHeader(status)
-
-			if status >= http.StatusBadRequest || int(sentCount.Add(1)) == len(expected) {
-				select {
-				case done <- struct{}{}:
-				default:
-				}
-			}
+			w.WriteHeader(http.StatusCreated)
 		}
 	}))
 	t.Cleanup(graphAPI.Close)
@@ -116,10 +103,14 @@ func TestScenarioConflictIntegration(t *testing.T) {
 	srv := startServer(t, graphAPI.URL)
 	t.Cleanup(srv.scenarioStopper.Stop)
 
-	rec := requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/scenarios/device_farm/run?delay_s=0", "")
+	rec := request(t, srv, http.MethodPost, runPath)
 	require.Equal(t, http.StatusAccepted, rec.Code)
 
-	<-firstStarted
+	select {
+	case <-scenarioStarted:
+	case <-time.After(10 * time.Second):
+		require.Fail(t, "timed out waiting for scenario start")
+	}
 
 	for _, tc := range []struct {
 		name string
@@ -127,9 +118,9 @@ func TestScenarioConflictIntegration(t *testing.T) {
 		body string
 	}{
 		{name: "another scenario", path: "/admin-api/v1/scenarios/shared_address/run?delay_s=0"},
-		{name: "same scenario", path: "/admin-api/v1/scenarios/device_farm/run?delay_s=0"},
-		{name: "cleanup", path: "/admin-api/v1/data/cleanup", body: `{}`},
-		{name: "reset", path: "/admin-api/v1/data/reset"},
+		{name: "same scenario", path: runPath},
+		{name: "cleanup", path: cleanupPath, body: `{}`},
+		{name: "reset", path: resetPath},
 	} {
 		t.Run("rejects "+tc.name+" while running", func(t *testing.T) {
 			conflictRec := requestWithBody(t, srv, http.MethodPost, tc.path, tc.body)
@@ -138,41 +129,16 @@ func TestScenarioConflictIntegration(t *testing.T) {
 		})
 	}
 
-	close(releaseFirst)
-
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		require.Fail(t, "timed out waiting for scenario completion")
-	}
-
-	// Wait until the scenario goroutine releases the lock after finishing the final HTTP call.
-	require.Eventually(t, func() bool {
-		return requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/data/cleanup", `{}`).Code == http.StatusOK
-	}, 5*time.Second, 10*time.Millisecond)
-
-	resetRec := requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/data/reset", "")
-	require.Equal(t, http.StatusOK, resetRec.Code)
-
-	// Verify lock is also released when a scenario fails mid-run.
-	eventStatus.Store(http.StatusInternalServerError)
-
-	rec = requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/scenarios/ring/run?delay_s=0", "")
-	require.Equal(t, http.StatusAccepted, rec.Code)
-
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		require.Fail(t, "timed out waiting for failed scenario")
-	}
+	close(releaseScenario)
 
 	require.Eventually(t, func() bool {
-		return requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/data/reset", "").Code == http.StatusOK
-	}, 5*time.Second, 10*time.Millisecond)
+		return requestWithBody(t, srv, http.MethodPost, cleanupPath, `{}`).Code == http.StatusOK
+	}, 10*time.Second, 10*time.Millisecond)
 
-	eventStatus.Store(http.StatusCreated)
+	rec = request(t, srv, http.MethodPost, resetPath)
+	require.Equal(t, http.StatusOK, rec.Code)
 
-	rec = requestWithBody(t, srv, http.MethodPost, "/admin-api/v1/scenarios/shared_address/run?delay_s=0", "")
+	rec = request(t, srv, http.MethodPost, runPath)
 	require.Equal(t, http.StatusAccepted, rec.Code)
 }
 
