@@ -12,7 +12,7 @@ const analystWorkplaceLink = { label: 'Рабочее место аналити�
 export function App() {
   return (
     <DatesProvider settings={{ locale: 'ru' }}>
-      <Notifications position="bottom-right" />
+      <Notifications position="bottom-left" />
       <div className={classes.page}>
         <ShuGraphHeader appLink={analystWorkplaceLink} />
         <main className={classes.main}>

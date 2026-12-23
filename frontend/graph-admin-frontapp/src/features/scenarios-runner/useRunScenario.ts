@@ -1,9 +1,11 @@
-import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { apiClient } from '@/api/client';
+import { createReplacingNotifier } from '@/shared/createReplacingNotifier';
 
 const runErrorFallback = 'Не удалось запустить сценарий';
+
+const showRunNotification = createReplacingNotifier();
 
 export function useRunScenario(scenarioId: string) {
   const inFlightRef = useRef(false);
@@ -30,13 +32,13 @@ export function useRunScenario(scenarioId: string) {
       }
     },
     onSuccess: () => {
-      notifications.show({
+      showRunNotification({
         color: 'green',
         message: `Сценарий ${scenarioId} запущен`,
       });
     },
     onError: (error) => {
-      notifications.show({
+      showRunNotification({
         color: 'red',
         message: error.message || runErrorFallback,
       });
