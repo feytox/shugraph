@@ -4,5 +4,5 @@ import "errors"
 
 var (
 	ErrGraphAPIUnavailable = errors.New("graph-api is unavailable")
-	ErrScenarioRunning     = errors.New("scenario is already running")
+	ErrOperationInProgress = errors.New("scenario or data cleanup is in progress")
 )

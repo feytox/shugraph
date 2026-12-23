@@ -403,8 +403,8 @@ func TestScenarioServiceRunRejectsConcurrentRun(t *testing.T) {
 		require.NoError(t, svc.Run(t.Context(), domainScenario.Name, 0))
 		<-firstStarted
 
-		assert.ErrorIs(t, svc.Run(t.Context(), domainScenario.Name, 0), domain.ErrScenarioRunning)
-		assert.ErrorIs(t, svc.Run(t.Context(), "other_scenario", 0), domain.ErrScenarioRunning)
+		assert.ErrorIs(t, svc.Run(t.Context(), domainScenario.Name, 0), domain.ErrOperationInProgress)
+		assert.ErrorIs(t, svc.Run(t.Context(), "other_scenario", 0), domain.ErrOperationInProgress)
 		assert.Equal(t, map[string]int64{domainScenario.Name: 1, "other_scenario": 0}, scenarioRuns(t, reader))
 
 		close(releaseFirst)

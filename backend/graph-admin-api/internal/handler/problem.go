@@ -11,11 +11,11 @@ import (
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/logattr"
 )
 
-const scenarioRunningDetail = "Дождитесь окончания текущего сценария"
+const operationInProgressDetail = "Дождитесь окончания текущего сценария или очистки"
 
 func problem(ctx context.Context, log *slog.Logger, err error) error {
-	if errors.Is(err, domain.ErrScenarioRunning) {
-		return huma.Error409Conflict(scenarioRunningDetail)
+	if errors.Is(err, domain.ErrOperationInProgress) {
+		return huma.Error409Conflict(operationInProgressDetail)
 	}
 
 	if errors.Is(err, domain.ErrGraphAPIUnavailable) {

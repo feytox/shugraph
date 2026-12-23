@@ -173,7 +173,7 @@ it('показывает красное уведомление с detail при 
 it('показывает красное уведомление при 409 конфликте запуска сценария', async () => {
   server.use(
     http.post('*/admin-api/v1/scenarios/:scenarioId/run', () =>
-      problem(409, 'Conflict', 'Дождитесь окончания текущего сценария')
+      problem(409, 'Conflict', 'Дождитесь окончания текущего сценария или очистки')
     )
   );
 
@@ -182,7 +182,7 @@ it('показывает красное уведомление при 409 кон
   const row = getScenarioRow('shared_address');
   fireEvent.click(within(row).getByRole('button', { name: 'Запустить' }));
 
-  await waitFor(() => expectNotificationTone('Дождитесь окончания текущего сценария', 'red'));
+  await waitFor(() => expectNotificationTone('Дождитесь окончания текущего сценария или очистки', 'red'));
 });
 
 it('показывает запасное красное уведомление если ответ ошибки без detail', async () => {

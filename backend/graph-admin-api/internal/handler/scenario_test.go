@@ -47,13 +47,13 @@ func TestScenarioHandlerRun(t *testing.T) {
 			url:        "/admin-api/v1/scenarios/unknown-scenario/run",
 			wantStatus: http.StatusNotFound,
 		},
-		"scenario already running": {
+		"operation in progress": {
 			mockRun: func(string, time.Duration) error {
-				return domain.ErrScenarioRunning
+				return domain.ErrOperationInProgress
 			},
 			url:        "/admin-api/v1/scenarios/my-scenario/run",
 			wantStatus: http.StatusConflict,
-			wantDetail: scenarioRunningDetail,
+			wantDetail: operationInProgressDetail,
 		},
 		"scenario format error": {
 			mockRun: func(scenarioID string, delay time.Duration) error {

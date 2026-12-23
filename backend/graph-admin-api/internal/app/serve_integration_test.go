@@ -134,7 +134,7 @@ func TestScenarioConflictIntegration(t *testing.T) {
 		t.Run("rejects "+tc.name+" while running", func(t *testing.T) {
 			conflictRec := requestWithBody(t, srv, http.MethodPost, tc.path, tc.body)
 			require.Equal(t, http.StatusConflict, conflictRec.Code)
-			require.Contains(t, conflictRec.Body.String(), `"detail":"Дождитесь окончания текущего сценария"`)
+			require.Contains(t, conflictRec.Body.String(), `"detail":"Дождитесь окончания текущего сценария или очистки"`)
 		})
 	}
 

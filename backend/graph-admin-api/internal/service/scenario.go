@@ -100,7 +100,7 @@ func (s *ScenarioService) Run(ctx context.Context, scenarioID string, delay time
 	}
 
 	if !s.lock.TryLock() {
-		return domain.ErrScenarioRunning
+		return domain.ErrOperationInProgress
 	}
 
 	s.runs.Add(ctx, 1, metric.WithAttributes(scenarioAttribute(scenarioID)))

@@ -118,7 +118,7 @@ func TestDataServiceErrors(t *testing.T) {
 	lock.Unlock()
 }
 
-func TestDataServiceConflictWhileScenarioRunning(t *testing.T) {
+func TestDataServiceConflictWhileOperationInProgress(t *testing.T) {
 	lock := &sync.Mutex{}
 	require.True(t, lock.TryLock())
 
@@ -136,10 +136,10 @@ func TestDataServiceConflictWhileScenarioRunning(t *testing.T) {
 	}, lock)
 
 	_, err := svc.Cleanup(t.Context(), domain.CleanupPeriod{})
-	assert.ErrorIs(t, err, domain.ErrScenarioRunning)
+	assert.ErrorIs(t, err, domain.ErrOperationInProgress)
 
 	_, err = svc.Reset(t.Context())
-	assert.ErrorIs(t, err, domain.ErrScenarioRunning)
+	assert.ErrorIs(t, err, domain.ErrOperationInProgress)
 	assert.False(t, graphCalled)
 
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)

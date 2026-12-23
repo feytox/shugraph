@@ -457,10 +457,10 @@ describe('DataCleanup', { timeout: 15_000 }, () => {
   it('показывает текст 409 ошибки при очистке за период и при полном сбросе во время сценария', async () => {
     server.use(
       http.post('*/admin-api/v1/data/cleanup', () =>
-        problem(409, 'Conflict', 'Дождитесь окончания текущего сценария')
+        problem(409, 'Conflict', 'Дождитесь окончания текущего сценария или очистки')
       ),
       http.post('*/admin-api/v1/data/reset', () =>
-        problem(409, 'Conflict', 'Дождитесь окончания текущего сценария')
+        problem(409, 'Conflict', 'Дождитесь окончания текущего сценария или очистки')
       )
     );
 
@@ -472,7 +472,7 @@ describe('DataCleanup', { timeout: 15_000 }, () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Очистить' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expectNotificationTone('Дождитесь окончания текущего сценария', 'red'));
+    await waitFor(() => expectNotificationTone('Дождитесь окончания текущего сценария или очистки', 'red'));
 
     notifications.clean();
 
@@ -481,6 +481,6 @@ describe('DataCleanup', { timeout: 15_000 }, () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Сбросить' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expectNotificationTone('Дождитесь окончания текущего сценария', 'red'));
+    await waitFor(() => expectNotificationTone('Дождитесь окончания текущего сценария или очистки', 'red'));
   });
 });

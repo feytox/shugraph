@@ -28,7 +28,7 @@ func (s *DataService) Cleanup(ctx context.Context, period domain.CleanupPeriod) 
 	}
 
 	if !s.lock.TryLock() {
-		return domain.DataCleanupResult{}, domain.ErrScenarioRunning
+		return domain.DataCleanupResult{}, domain.ErrOperationInProgress
 	}
 	defer s.lock.Unlock()
 
@@ -42,7 +42,7 @@ func (s *DataService) Cleanup(ctx context.Context, period domain.CleanupPeriod) 
 
 func (s *DataService) Reset(ctx context.Context) (domain.DataCleanupResult, error) {
 	if !s.lock.TryLock() {
-		return domain.DataCleanupResult{}, domain.ErrScenarioRunning
+		return domain.DataCleanupResult{}, domain.ErrOperationInProgress
 	}
 	defer s.lock.Unlock()
 
