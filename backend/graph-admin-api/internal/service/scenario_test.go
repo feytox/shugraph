@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -244,7 +245,7 @@ func TestScenarioServiceRunCountsStartedRuns(t *testing.T) {
 		}
 		reader := sdkmetric.NewManualReader()
 
-		svc, err := NewScenarioService(&eventAPIMock{}, repo, &RunLock{}, slog.New(slog.DiscardHandler),
+		svc, err := NewScenarioService(&eventAPIMock{}, repo, &sync.Mutex{}, slog.New(slog.DiscardHandler),
 			sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
 		require.NoError(t, err)
 		t.Cleanup(svc.Stop)
@@ -268,7 +269,7 @@ func TestScenarioServiceRunDoesNotCountRejectedRun(t *testing.T) {
 	}
 	reader := sdkmetric.NewManualReader()
 
-	svc, err := NewScenarioService(&eventAPIMock{}, repo, &RunLock{}, slog.New(slog.DiscardHandler),
+	svc, err := NewScenarioService(&eventAPIMock{}, repo, &sync.Mutex{}, slog.New(slog.DiscardHandler),
 		sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
 	require.NoError(t, err)
 	t.Cleanup(svc.Stop)
@@ -394,7 +395,7 @@ func TestScenarioServiceRunRejectsConcurrentRun(t *testing.T) {
 		}
 
 		reader := sdkmetric.NewManualReader()
-		svc, err := NewScenarioService(api, repo, &RunLock{}, slog.New(slog.DiscardHandler),
+		svc, err := NewScenarioService(api, repo, &sync.Mutex{}, slog.New(slog.DiscardHandler),
 			sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
 		require.NoError(t, err)
 		t.Cleanup(svc.Stop)
@@ -451,7 +452,7 @@ func TestScenarioServiceRunReleasesLockAfterError(t *testing.T) {
 func newTestScenarioService(t *testing.T, api eventAPI, repo scenarioRepository, logger *slog.Logger) *ScenarioService {
 	t.Helper()
 
-	svc, err := NewScenarioService(api, repo, &RunLock{}, logger, noop.NewMeterProvider())
+	svc, err := NewScenarioService(api, repo, &sync.Mutex{}, logger, noop.NewMeterProvider())
 	require.NoError(t, err)
 
 	return svc

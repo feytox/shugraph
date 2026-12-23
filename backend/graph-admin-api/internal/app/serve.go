@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -59,14 +60,14 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger, version 
 		return nil, errors.Join(err, telemetry.shutdown(ctx))
 	}
 
-	runLock := &service.RunLock{}
+	operationLock := &sync.Mutex{}
 
-	scenarios, err := service.NewScenarioService(graph, repository.NewScenarioReadOnlyRepository(scenariosfs.FS), runLock, log, telemetry.meters)
+	scenarios, err := service.NewScenarioService(graph, repository.NewScenarioReadOnlyRepository(scenariosfs.FS), operationLock, log, telemetry.meters)
 	if err != nil {
 		return nil, errors.Join(err, telemetry.shutdown(ctx))
 	}
 
-	data := service.NewDataService(graph, runLock)
+	data := service.NewDataService(graph, operationLock)
 
 	httpServer := &http.Server{
 		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),

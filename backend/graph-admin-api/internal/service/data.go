@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/domain"
 )
@@ -14,10 +15,10 @@ type dataGraphAPI interface {
 
 type DataService struct {
 	graph dataGraphAPI
-	lock  *RunLock
+	lock  *sync.Mutex
 }
 
-func NewDataService(graph dataGraphAPI, lock *RunLock) *DataService {
+func NewDataService(graph dataGraphAPI, lock *sync.Mutex) *DataService {
 	return &DataService{graph: graph, lock: lock}
 }
 
@@ -26,11 +27,10 @@ func (s *DataService) Cleanup(ctx context.Context, period domain.CleanupPeriod) 
 		return domain.DataCleanupResult{}, err
 	}
 
-	unlock, ok := s.lock.TryLock()
-	if !ok {
+	if !s.lock.TryLock() {
 		return domain.DataCleanupResult{}, domain.ErrScenarioRunning
 	}
-	defer unlock()
+	defer s.lock.Unlock()
 
 	result, err := s.graph.CleanupData(ctx, period)
 	if err != nil {
@@ -41,11 +41,10 @@ func (s *DataService) Cleanup(ctx context.Context, period domain.CleanupPeriod) 
 }
 
 func (s *DataService) Reset(ctx context.Context) (domain.DataCleanupResult, error) {
-	unlock, ok := s.lock.TryLock()
-	if !ok {
+	if !s.lock.TryLock() {
 		return domain.DataCleanupResult{}, domain.ErrScenarioRunning
 	}
-	defer unlock()
+	defer s.lock.Unlock()
 
 	result, err := s.graph.ResetData(ctx)
 	if err != nil {
