@@ -1,4 +1,3 @@
-import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import {
@@ -8,9 +7,12 @@ import {
   type ErrorModel,
 } from '@/api/client';
 import { formatDeletedSummary } from '@/features/data-cleanup/period';
+import { createReplacingNotifier } from '@/shared/createReplacingNotifier';
 
 const cleanupErrorFallback = 'Не удалось очистить данные';
 const resetErrorFallback = 'Не удалось сбросить данные расследований';
+
+const showCleanupNotification = createReplacingNotifier();
 
 type ApiResult = {
   data?: DataCleanupOutputBody;
@@ -42,13 +44,13 @@ function useDataCleanupMutation<TVariables>(
       return data;
     },
     onSuccess: (data) => {
-      notifications.show({
+      showCleanupNotification({
         color: 'green',
         message: formatDeletedSummary(data),
       });
     },
     onError: (error) => {
-      notifications.show({
+      showCleanupNotification({
         color: 'red',
         message: error.message || fallbackError,
       });

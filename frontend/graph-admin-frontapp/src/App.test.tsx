@@ -1,9 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
-import { DEFAULT_SCENARIOS, problem } from '@/mocks/handlers';
+import { DEFAULT_RESET_RESULT, DEFAULT_SCENARIOS, problem } from '@/mocks/handlers';
 import { server } from '@/mocks/server';
 import { renderScreen } from '@/test/renderScreen';
+
+const operationInProgressDetail = 'Дождитесь окончания текущего сценария или очистки';
 
 async function openReadyScreen() {
   renderScreen();
@@ -169,6 +171,62 @@ it('показывает красное уведомление с detail при 
 
   await waitFor(() => expectNotificationTone('Scenario not found', 'red'));
 });
+
+it('показывает красное уведомление при 409 конфликте запуска сценария', async () => {
+  server.use(
+    http.post('*/admin-api/v1/scenarios/:scenarioId/run', () =>
+      problem(409, 'Conflict', 'Дождитесь окончания текущего сценария или очистки')
+    )
+  );
+
+  await openReadyScreen();
+
+  const row = getScenarioRow('shared_address');
+  fireEvent.click(within(row).getByRole('button', { name: 'Запустить' }));
+
+  await waitFor(() =>
+    expectNotificationTone('Дождитесь окончания текущего сценария или очистки', 'red')
+  );
+});
+
+it.each([
+  {
+    outcome: 'успешный сброс',
+    resetResponse: () => HttpResponse.json(DEFAULT_RESET_RESULT),
+    expectedText: 'Удалено: 5 групп, 42 события',
+    expectedColor: 'green' as const,
+  },
+  {
+    outcome: '409 на сброс',
+    resetResponse: () => problem(409, 'Conflict', operationInProgressDetail),
+    expectedText: operationInProgressDetail,
+    expectedColor: 'red' as const,
+  },
+])(
+  'сразу показывает $outcome после многих нажатий на запуск разных сценариев',
+  async ({ resetResponse, expectedText, expectedColor }) => {
+    const runClicks = 15;
+    const calls = spyRunRequests();
+    server.use(http.post('*/admin-api/v1/data/reset', resetResponse));
+
+    await openReadyScreen();
+
+    for (let click = 0; click < runClicks; click++) {
+      const scenarioId = DEFAULT_SCENARIOS[click % DEFAULT_SCENARIOS.length]!;
+      const button = within(getScenarioRow(scenarioId)).getByRole('button', { name: 'Запустить' });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+      await waitFor(() => expect(calls).toHaveLength(click + 1));
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить данные расследований' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Сбросить' }));
+
+    await waitFor(() => expectNotificationTone(expectedText, expectedColor));
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+  }
+);
 
 it('показывает запасное красное уведомление если ответ ошибки без detail', async () => {
   server.use(

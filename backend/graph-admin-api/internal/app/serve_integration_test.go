@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -63,6 +65,81 @@ func TestRunScenarioIntegration(t *testing.T) {
 		require.Equal(t, http.StatusNotFound, rec.Code)
 		require.Empty(t, received)
 	})
+}
+
+func TestScenarioConflictIntegration(t *testing.T) {
+	const (
+		runPath     = "/admin-api/v1/scenarios/device_farm/run?delay_s=0"
+		cleanupPath = "/admin-api/v1/data/cleanup"
+		resetPath   = "/admin-api/v1/data/reset"
+	)
+
+	scenarioStarted := make(chan struct{})
+	releaseScenario := make(chan struct{})
+
+	var startOnce sync.Once
+
+	graphAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		switch req.URL.Path {
+		case "/api/v1/admin/data/cleanup", "/api/v1/admin/data/reset":
+			_, _ = w.Write([]byte(`{"deleted_groups":1,"deleted_events":2}`))
+		default:
+			startOnce.Do(func() {
+				close(scenarioStarted)
+
+				select {
+				case <-releaseScenario:
+				case <-req.Context().Done():
+				}
+			})
+
+			w.WriteHeader(http.StatusCreated)
+		}
+	}))
+	t.Cleanup(graphAPI.Close)
+
+	srv := startServer(t, graphAPI.URL)
+	t.Cleanup(srv.scenarioStopper.Stop)
+
+	rec := request(t, srv, http.MethodPost, runPath)
+	require.Equal(t, http.StatusAccepted, rec.Code)
+
+	select {
+	case <-scenarioStarted:
+	case <-time.After(10 * time.Second):
+		require.Fail(t, "timed out waiting for scenario start")
+	}
+
+	for _, tc := range []struct {
+		name string
+		path string
+		body string
+	}{
+		{name: "another scenario", path: "/admin-api/v1/scenarios/shared_address/run?delay_s=0"},
+		{name: "same scenario", path: runPath},
+		{name: "cleanup", path: cleanupPath, body: `{}`},
+		{name: "reset", path: resetPath},
+	} {
+		t.Run("rejects "+tc.name+" while running", func(t *testing.T) {
+			conflictRec := requestWithBody(t, srv, http.MethodPost, tc.path, tc.body)
+			require.Equal(t, http.StatusConflict, conflictRec.Code)
+			require.Contains(t, conflictRec.Body.String(), `"detail":"Дождитесь окончания текущего сценария или очистки"`)
+		})
+	}
+
+	close(releaseScenario)
+
+	require.Eventually(t, func() bool {
+		return requestWithBody(t, srv, http.MethodPost, cleanupPath, `{}`).Code == http.StatusOK
+	}, 10*time.Second, 10*time.Millisecond)
+
+	rec = request(t, srv, http.MethodPost, resetPath)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	rec = request(t, srv, http.MethodPost, runPath)
+	require.Equal(t, http.StatusAccepted, rec.Code)
 }
 
 func startFakeGraphAPI(t *testing.T, status *atomic.Int32, expectedCount int) (*httptest.Server, <-chan receivedRequest) {
@@ -157,7 +234,13 @@ func startServer(t *testing.T, graphAPIURL string) *server {
 func request(t *testing.T, srv *server, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+	return requestWithBody(t, srv, method, path, "")
+}
+
+func requestWithBody(t *testing.T, srv *server, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 
 	rec := httptest.NewRecorder()

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -41,7 +42,7 @@ func TestDataServiceCleanupValidation(t *testing.T) {
 					t.Fatal("graph-api must not be called on invalid period")
 					return domain.DataCleanupResult{}, nil
 				},
-			})
+			}, &sync.Mutex{})
 
 			_, err := svc.Cleanup(t.Context(), period)
 
@@ -71,7 +72,7 @@ func TestDataServiceCleanupSuccess(t *testing.T) {
 					gotPeriod = p
 					return want, nil
 				},
-			})
+			}, &sync.Mutex{})
 
 			got, err := svc.Cleanup(t.Context(), period)
 
@@ -88,7 +89,7 @@ func TestDataServiceReset(t *testing.T) {
 		resetFn: func(context.Context) (domain.DataCleanupResult, error) {
 			return want, nil
 		},
-	})
+	}, &sync.Mutex{})
 
 	got, err := svc.Reset(t.Context())
 
@@ -97,6 +98,7 @@ func TestDataServiceReset(t *testing.T) {
 }
 
 func TestDataServiceErrors(t *testing.T) {
+	lock := &sync.Mutex{}
 	svc := NewDataService(stubDataGraphAPI{
 		cleanupFn: func(context.Context, domain.CleanupPeriod) (domain.DataCleanupResult, error) {
 			return domain.DataCleanupResult{}, domain.ErrGraphAPIUnavailable
@@ -104,11 +106,53 @@ func TestDataServiceErrors(t *testing.T) {
 		resetFn: func(context.Context) (domain.DataCleanupResult, error) {
 			return domain.DataCleanupResult{}, errors.New("boom")
 		},
-	})
+	}, lock)
 
 	_, err := svc.Cleanup(t.Context(), domain.CleanupPeriod{})
 	assert.ErrorIs(t, err, domain.ErrGraphAPIUnavailable)
 
 	_, err = svc.Reset(t.Context())
 	assert.Error(t, err)
+
+	require.True(t, lock.TryLock())
+	lock.Unlock()
+}
+
+func TestDataServiceConflictWhileOperationInProgress(t *testing.T) {
+	lock := &sync.Mutex{}
+	require.True(t, lock.TryLock())
+
+	graphCalled := false
+	want := domain.DataCleanupResult{DeletedGroups: 1, DeletedEvents: 3}
+	svc := NewDataService(stubDataGraphAPI{
+		cleanupFn: func(context.Context, domain.CleanupPeriod) (domain.DataCleanupResult, error) {
+			graphCalled = true
+			return want, nil
+		},
+		resetFn: func(context.Context) (domain.DataCleanupResult, error) {
+			graphCalled = true
+			return want, nil
+		},
+	}, lock)
+
+	_, err := svc.Cleanup(t.Context(), domain.CleanupPeriod{})
+	assert.ErrorIs(t, err, domain.ErrOperationInProgress)
+
+	_, err = svc.Reset(t.Context())
+	assert.ErrorIs(t, err, domain.ErrOperationInProgress)
+	assert.False(t, graphCalled)
+
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	_, err = svc.Cleanup(t.Context(), domain.CleanupPeriod{From: &now, To: &now})
+	assert.ErrorIs(t, err, domain.ErrInvalidCleanupPeriod)
+
+	lock.Unlock()
+
+	got, err := svc.Cleanup(t.Context(), domain.CleanupPeriod{})
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+
+	got, err = svc.Reset(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
 }

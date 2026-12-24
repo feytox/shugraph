@@ -46,7 +46,7 @@ func registerData(api huma.API, h *dataHandlers) {
 		Path:          "/admin-api/v1/data/cleanup",
 		Tags:          []string{dataTag},
 		DefaultStatus: http.StatusOK,
-		Errors:        []int{http.StatusBadRequest, http.StatusUnprocessableEntity, http.StatusInternalServerError, http.StatusBadGateway},
+		Errors:        []int{http.StatusBadRequest, http.StatusConflict, http.StatusUnprocessableEntity, http.StatusInternalServerError, http.StatusBadGateway},
 	}, h.cleanup)
 
 	huma.Register(api, huma.Operation{
@@ -56,7 +56,7 @@ func registerData(api huma.API, h *dataHandlers) {
 		Path:          "/admin-api/v1/data/reset",
 		Tags:          []string{dataTag},
 		DefaultStatus: http.StatusOK,
-		Errors:        []int{http.StatusInternalServerError, http.StatusBadGateway},
+		Errors:        []int{http.StatusConflict, http.StatusInternalServerError, http.StatusBadGateway},
 	}, h.reset)
 }
 
