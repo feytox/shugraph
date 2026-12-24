@@ -1,6 +1,8 @@
 # Тест-план: схема «адрес»
 
-Приёмка схемы — на stage-площадке её PR (`http://pr-<n>.shugraph.feytox.ru/`). Prod не трогаем: запуск сценария, решение и очистка меняют данные.
+Колонка «Результат» заполнена по сквозному прогону GSD-69 на prod 21.12.2026. По журналу деплоев на момент подготовки отчёта на prod был [`2c1300223911b8ea7c77015c841942ab378b27b2`](https://github.com/feytox/shugraph/actions/runs/50736034544).
+
+Для отдельной приёмки схемы используем stage-площадку её PR (`http://pr-<n>.shugraph.feytox.ru/`).
 
 Swagger UI на stage не открывается: `/admin-api/docs` отдаёт 404. Запросы выполняем через HTTP-клиент (Postman, Insomnia, `curl`) по спеке OpenAPI из репозитория: `backend/graph-admin-api/openapi.yaml` для admin-api и `backend/graph-api/openapi.yaml` для graph-api. Базовый адрес — `http://pr-<n>.shugraph.feytox.ru`, пути admin-api начинаются с `/admin-api`, graph-api — с `/api`. Спеку graph-api берём с той же версии, что выкачена на площадке.
 
@@ -28,20 +30,20 @@ Swagger UI на stage не открывается: `/admin-api/docs` отдаё�
 
 | ID | Проверка | Ожидание | Результат |
 |---|---|---|---|
-| AD-1 | Очистка БД перед прогоном | Кнопка полного сброса «Сбросить данные расследований» в админке (GSD-66) или операция полного сброса GSD-65 из спеки admin-api через HTTP-клиент; список групп пуст | |
-| AD-2 | Запуск `shared_address` | `202`; в течение ~10 с в списке одна новая группа `address`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON | |
-| AD-3 | `GET /api/v1/groups` | `scheme=address`, `status=new`, `risk_score=65`, `risk_level=medium`, `risk_parts.address={"scheme":40,"speed":10,"clients":0,"devices":5,"burst":10}`, `features.accounts_count=5`, `features.address.clients_count=4`, `features.address.devices_count=3`, `features.address.burst_minutes=10`, `features.span_minutes=40`, `features.total_amount=19500000`, `last_event_at=2026-11-19T18:40:00Z` | |
-| AD-4 | Список на экране | «Адрес», «Новая», оранжевый «65», «5 счетов · 195 000 ₽», `19.11.26 18:40`; группа появляется без перезагрузки (polling ≤3 с) | |
-| AD-5 | `GET /api/v1/groups/{id}` | 5 счетов (`acc-anna`, `acc-boris`, `acc-vera`, `acc-vova`, `acc-collector`); 4 входа (`18:00`, `18:04`, `18:07`, `18:10`) с адреса `198.51.100.61`, клиенты `anna/boris/vera/vova`, устройства `dev-anna/dev-boris/dev-vera/dev-vera`; 4 перевода на `acc-collector` (`52 000`, `43 000`, `39 000`, `61 000 ₽` в `18:25/18:30/18:35/18:40`); `is_frozen=false`, `decision` нет | |
-| AD-6 | `GET /api/v1/groups/{id}/graph` | 14 узлов (5 клиентов, 5 счетов, 3 устройства, 1 сетевой адрес), 5 рёбер владения, 8 рёбер входа (у каждого из 4 входов ребро к устройству и ребро к адресу) с 4 разными `event_id`, 4 перевода | |
-| AD-7 | Граф на экране | Видны 5 синих счетов, 3 оранжевых ромба устройств и узел сетевого адреса `198.51.100.61`; 4 сплошные стрелки с суммой и временем, по два пунктирных входа на каждый из 4 счетов (к устройству и к адресу); легенда «счёт/устройство/сетевой адрес/перевод/вход», время UTC | |
-| AD-8 | Карточка на экране | Заголовок «Адрес» и плашка риска `65` (цвет `medium`); свёрнутое «Что произошло» = `summary_lead`, раскрытое = `summary_details`; плашки `счетов 5`, `клиентов 4`, `за 40 мин`, `оборот 195 000 ₽`; таблица «Из чего риск»: «Схема «адрес» +40», «Скорость, 40 мин +10», «Клиентов на одном адресе, 4 +0», «Устройств на одном адресе, 3 +5», «Кучность первых входов, 10 мин +10». Эталон — [cards/shared-address.md](../cards/shared-address.md#сценарий-shared_address) из PR #56 (GSD-51) | |
-| AD-9 | Решение без комментария | Кнопки неактивны; `PATCH .../solution` с пустым/пробельным комментарием — `422`, статус не меняется | |
-| AD-10 | Подтвердить с комментарием | `200`; `status=approved`, `is_frozen=true`, комментарий и `decided_at` сохранены; карточка и строка списка сразу показывают «Подтверждена», в карточке видно время решения, поле и кнопки исчезают, группа остаётся в списке | |
-| AD-10A | Автор и подпись решения | Если на stage есть GSD-62 и GSD-64: в ответе и в `GET /groups/{id}` у решения сохранены автор (текущий пользователь) и подпись, карточка показывает, кто и когда решил. Если их ещё нет — `n/a`, закрываем на stage PR GSD-62/GSD-64, затем в GSD-69 | |
-| AD-11 | Повторный `PATCH` по группе | `409`; решение не перезаписывается | |
-| AD-12 | Повторный запуск `shared_address` | `202`, но новых групп нет; группа сохраняет решение и риск. БД не очищаем. Перед сверкой списка в логах `graph-api` на площадке есть свежий приём последнего `event_id` из JSON — иначе повторный прогон не засчитываем | |
-| AD-13 | `PUT` события с существующим `event_id` | Например, `evt-sa-with-0001`: то же тело — `204`; изменённое тело — `409`; данные группы не меняются | |
+| AD-1 | Очистка БД перед прогоном | Кнопка полного сброса «Сбросить данные расследований» в админке (GSD-66) или операция полного сброса GSD-65 из спеки admin-api через HTTP-клиент; список групп пуст | ✓ |
+| AD-2 | Запуск `shared_address` | `202`; в течение ~10 с в списке одна новая группа `address`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON | Не подтверждено: `202`, группа `address` за ~0,6 с. В отчёте нет записи из логов `graph-api` о приёме последнего события `evt-sa-with-noise-0005` |
+| AD-3 | `GET /api/v1/groups` | `scheme=address`, `status=new`, `risk_score=65`, `risk_level=medium`, `risk_parts.address={"scheme":40,"speed":10,"clients":0,"devices":5,"burst":10}`, `features.accounts_count=5`, `features.address.clients_count=4`, `features.address.devices_count=3`, `features.address.burst_minutes=10`, `features.span_minutes=40`, `features.total_amount=19500000`, `last_event_at=2026-11-19T18:40:00Z` | ✓ |
+| AD-4 | Список на экране | «Адрес», «Новая», оранжевый «65», «5 счетов · 195 000 ₽», `19.11.26 18:40`; группа появляется без перезагрузки (polling ≤3 с) | ✓ |
+| AD-5 | `GET /api/v1/groups/{id}` | 5 счетов (`acc-anna`, `acc-boris`, `acc-vera`, `acc-vova`, `acc-collector`); 4 входа (`18:00`, `18:04`, `18:07`, `18:10`) с адреса `198.51.100.61`, клиенты `anna/boris/vera/vova`, устройства `dev-anna/dev-boris/dev-vera/dev-vera`; 4 перевода на `acc-collector` (`52 000`, `43 000`, `39 000`, `61 000 ₽` в `18:25/18:30/18:35/18:40`); `is_frozen=false`, `decision` нет | ✓ |
+| AD-6 | `GET /api/v1/groups/{id}/graph` | 14 узлов (5 клиентов, 5 счетов, 3 устройства, 1 сетевой адрес), 5 рёбер владения, 8 рёбер входа (у каждого из 4 входов ребро к устройству и ребро к адресу) с 4 разными `event_id`, 4 перевода | ✓ |
+| AD-7 | Граф на экране | Видны 5 синих счетов, 3 оранжевых ромба устройств и узел сетевого адреса `198.51.100.61`; 4 сплошные стрелки с суммой и временем, по два пунктирных входа на каждый из 4 счетов (к устройству и к адресу); легенда «счёт/устройство/сетевой адрес/перевод/вход», время UTC | ✓ |
+| AD-8 | Карточка на экране | Заголовок «Адрес» и плашка риска `65` (цвет `medium`); свёрнутое «Что произошло» = `summary_lead`, раскрытое = `summary_details`; плашки `счетов 5`, `клиентов 4`, `за 40 мин`, `оборот 195 000 ₽`; таблица «Из чего риск»: «Схема «адрес» +40», «Скорость, 40 мин +10», «Клиентов на одном адресе, 4 +0», «Устройств на одном адресе, 3 +5», «Кучность первых входов, 10 мин +10». Эталон — [cards/shared-address.md](../cards/shared-address.md#сценарий-shared_address) из PR #56 (GSD-51) | ✓ |
+| AD-9 | Решение без комментария | Кнопки неактивны; `PATCH .../solution` с пустым/пробельным комментарием — `422`, статус не меняется | ✓ пустой/пробельный комментарий → `422`, статус не меняется |
+| AD-10 | Подтвердить с комментарием | `200`; `status=approved`, `is_frozen=true`, комментарий и `decided_at` сохранены; карточка и строка списка сразу показывают «Подтверждена», в карточке видно время решения, поле и кнопки исчезают, группа остаётся в списке | ✓ |
+| AD-10A | Автор и подпись решения | Если на stage есть GSD-62 и GSD-64: в ответе и в `GET /groups/{id}` у решения сохранены автор (текущий пользователь) и подпись, карточка показывает, кто и когда решил. Если их ещё нет — `n/a`, закрываем на stage PR GSD-62/GSD-64, затем в GSD-69 | ✓ `decided_by_login=dev-main`, `decided_by_name=Developer` |
+| AD-11 | Повторный `PATCH` по группе | `409`; решение не перезаписывается | ✓ `409`, решение не перезаписано |
+| AD-12 | Повторный запуск `shared_address` | `202`, но новых групп нет; группа сохраняет решение и риск. БД не очищаем. Перед сверкой списка в логах `graph-api` на площадке есть свежий приём последнего `event_id` из JSON — иначе повторный прогон не засчитываем | Не подтверждено: `202`, новых групп не наблюдалось, решение и риск сохранены. Нужна запись о приёме `evt-sa-with-noise-0005` при повторном запуске |
+| AD-13 | `PUT` события с существующим `event_id` | Например, `evt-sa-with-0001`: то же тело — `204`; изменённое тело — `409`; данные группы не меняются | ✓ `evt-sa-with-0001`: то же тело `204`, изменённое `409`, данные группы не изменились |
 
 ## Зависимости проверок
 
@@ -64,14 +66,14 @@ Swagger UI на stage не открывается: `/admin-api/docs` отдаё�
 
 | ID | Проверка | Ожидание | Результат |
 |---|---|---|---|
-| AD-FA-1 | Очистка БД и запуск `farm_and_address` | `202`; в течение ~10 с две новые группы: `farm` и `address`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON | |
-| AD-FA-2 | `GET /api/v1/groups` по адресу | `scheme=address`, `risk_score=60`, `risk_level=medium`, `risk_parts.address={"scheme":40,"speed":10,"clients":0,"devices":0,"burst":10}`, `features.accounts_count=5`, `features.address.clients_count=4`, `features.address.devices_count=2`, `features.address.burst_minutes=10`, `features.span_minutes=40`, `features.total_amount=19500000`, `last_event_at=2026-11-07T18:40:00Z` | |
-| AD-FA-3 | `GET /api/v1/groups` по ферме | `scheme=farm`, `risk_score=70`, `risk_level=medium`, `risk_parts.farm={"scheme":50,"speed":10,"clients":0,"collector":10}`, `features.accounts_count=4`, `features.span_minutes=35`, `features.total_amount=13400000`, `last_event_at=2026-11-07T18:35:00Z` | |
-| AD-FA-4 | Список на экране | Две строки: «Ферма» `70/medium` и «Адрес» `60/medium`; адрес показывает «5 счетов · 195 000 ₽», `07.11.26 18:40` | |
-| AD-FA-5 | Независимость групп (SRD-9) | Счета Анны, Бориса и Веры входят в обе группы; решение по одной группе не меняет статус и решение другой | |
-| AD-FA-6 | Карточка адреса | Числа и текст совпадают с эталоном; карточка фермы — в тест-плане фермы. Эталон — [cards/shared-address.md](../cards/shared-address.md#сценарий-farm_and_address-группа-адрес) | |
-| AD-FA-7 | Состав групп и события | Адрес: `members[].id` = `acc-anna`, `acc-boris`, `acc-vera`, `acc-vova`, `acc-collector`; события = `evt-fa-0001`–`evt-fa-0008`. Ферма: `acc-anna`, `acc-boris`, `acc-vera`, `acc-collector`; события = `evt-fa-0001`–`evt-fa-0003`, `evt-fa-0005`–`evt-fa-0007`. Чужих событий нет | |
-| AD-FA-8 | Отклонить адрес | По группе адреса: `PATCH .../solution` с `status=declined` и комментарием — `200`; `status=declined`, `is_frozen=true`, комментарий и `decided_at` сохранены; карточка и список показывают «Отклонена», риск не меняется. Ферма остаётся «Новой» со своим риском | |
+| AD-FA-1 | Очистка БД и запуск `farm_and_address` | `202`; в течение ~10 с две новые группы: `farm` и `address`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON | ✓ 2 группы за ~0.6 с |
+| AD-FA-2 | `GET /api/v1/groups` по адресу | `scheme=address`, `risk_score=60`, `risk_level=medium`, `risk_parts.address={"scheme":40,"speed":10,"clients":0,"devices":0,"burst":10}`, `features.accounts_count=5`, `features.address.clients_count=4`, `features.address.devices_count=2`, `features.address.burst_minutes=10`, `features.span_minutes=40`, `features.total_amount=19500000`, `last_event_at=2026-11-07T18:40:00Z` | ✓ |
+| AD-FA-3 | `GET /api/v1/groups` по ферме | `scheme=farm`, `risk_score=70`, `risk_level=medium`, `risk_parts.farm={"scheme":50,"speed":10,"clients":0,"collector":10}`, `features.accounts_count=4`, `features.span_minutes=35`, `features.total_amount=13400000`, `last_event_at=2026-11-07T18:35:00Z` | ✓ |
+| AD-FA-4 | Список на экране | Две строки: «Ферма» `70/medium` и «Адрес» `60/medium`; адрес показывает «5 счетов · 195 000 ₽», `07.11.26 18:40` | ✓ |
+| AD-FA-5 | Независимость групп (SRD-9) | Счета Анны, Бориса и Веры входят в обе группы; решение по одной группе не меняет статус и решение другой | ✓ |
+| AD-FA-6 | Карточка адреса | Числа и текст совпадают с эталоном; карточка фермы — в тест-плане фермы. Эталон — [cards/shared-address.md](../cards/shared-address.md#сценарий-farm_and_address-группа-адрес) | ✓ |
+| AD-FA-7 | Состав групп и события | Адрес: `members[].id` = `acc-anna`, `acc-boris`, `acc-vera`, `acc-vova`, `acc-collector`; события = `evt-fa-0001`–`evt-fa-0008`. Ферма: `acc-anna`, `acc-boris`, `acc-vera`, `acc-collector`; события = `evt-fa-0001`–`evt-fa-0003`, `evt-fa-0005`–`evt-fa-0007`. Чужих событий нет | ✓ |
+| AD-FA-8 | Отклонить адрес | По группе адреса: `PATCH .../solution` с `status=declined` и комментарием — `200`; `status=declined`, `is_frozen=true`, комментарий и `decided_at` сохранены; карточка и список показывают «Отклонена», риск не меняется. Ферма остаётся «Новой» со своим риском | ✓ адрес `declined`/`is_frozen=true`, комментарий и `decided_at` сохранены, ферма осталась `new` с риском 70 |
 
 Эталон карточки адреса `farm_and_address` — [cards/shared-address.md](../cards/shared-address.md#сценарий-farm_and_address-группа-адрес) из PR #56 (GSD-51). Сверяем заголовок и плашку риска, оба состояния «Что произошло», плашки с числами и таблицу «Из чего риск».
 
@@ -81,13 +83,13 @@ Swagger UI на stage не открывается: `/admin-api/docs` отдаё�
 
 | ID | Проверка | Ожидание | Результат |
 |---|---|---|---|
-| AD-AR-1 | Очистка БД и запуск `address_and_ring` на stage с обоими детекторами | `202`; в течение ~10 с две новые группы: `address` и `ring`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON | |
-| AD-AR-2 | `GET /api/v1/groups` по адресу | `scheme=address`, `risk_score=65`, `risk_level=medium`, `risk_parts.address={"scheme":40,"speed":10,"clients":0,"devices":5,"burst":10}`, `features.accounts_count=5`, `features.address.clients_count=4`, `features.address.devices_count=3`, `features.address.burst_minutes=10`, `features.span_minutes=40`, `features.total_amount=19500000`, `last_event_at=2026-11-01T18:40:00Z` | |
-| AD-AR-3 | `GET /api/v1/groups` по кольцу | `scheme=ring`, `risk_score=85`, `risk_level=high`, `risk_parts.ring={"scheme":65,"speed":10,"rounds":0,"accounts":0,"preserved":10}`, `features.accounts_count=3`, `features.ring.rounds_count=2`, `features.ring.preserved_percent=97`, `features.span_minutes=56`, `features.total_amount=59000000`, `last_event_at=2026-11-01T20:56:00Z` | |
-| AD-AR-4 | Список на экране | Две строки: «Адрес» `65/medium` и «Кольцо» `85/high`; адрес показывает «5 счетов · 195 000 ₽», `01.11.26 18:40` | |
-| AD-AR-5 | Независимость групп (SRD-9) | Счёт Веры входит в обе группы; группы отображаются отдельно, решение по одной не меняет статус и решение другой | |
-| AD-AR-6 | Карточка адреса | Числа и текст совпадают с эталоном; карточка кольца — в тест-плане кольца. Эталон — [cards/shared-address.md](../cards/shared-address.md#сценарий-address_and_ring-группа-адрес) | |
-| AD-AR-7 | Состав групп и события | Адрес: `members[].id` = `acc-anna`, `acc-boris`, `acc-vera`, `acc-vova`, `acc-collector`; события = `evt-ar-0001`–`evt-ar-0008`. Кольцо: `acc-vera`, `acc-igor`, `acc-pavel`; события = `evt-ar-0009`–`evt-ar-0014`. Общий только счёт Веры, события не пересекаются | |
+| AD-AR-1 | Очистка БД и запуск `address_and_ring` на stage с обоими детекторами | `202`; в течение ~10 с две новые группы: `address` и `ring`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON | ✓ 2 группы за ~0.1 с |
+| AD-AR-2 | `GET /api/v1/groups` по адресу | `scheme=address`, `risk_score=65`, `risk_level=medium`, `risk_parts.address={"scheme":40,"speed":10,"clients":0,"devices":5,"burst":10}`, `features.accounts_count=5`, `features.address.clients_count=4`, `features.address.devices_count=3`, `features.address.burst_minutes=10`, `features.span_minutes=40`, `features.total_amount=19500000`, `last_event_at=2026-11-01T18:40:00Z` | ✓ |
+| AD-AR-3 | `GET /api/v1/groups` по кольцу | `scheme=ring`, `risk_score=85`, `risk_level=high`, `risk_parts.ring={"scheme":65,"speed":10,"rounds":0,"accounts":0,"preserved":10}`, `features.accounts_count=3`, `features.ring.rounds_count=2`, `features.ring.preserved_percent=97`, `features.span_minutes=56`, `features.total_amount=59000000`, `last_event_at=2026-11-01T20:56:00Z` | ✓ |
+| AD-AR-4 | Список на экране | Две строки: «Адрес» `65/medium` и «Кольцо» `85/high`; адрес показывает «5 счетов · 195 000 ₽», `01.11.26 18:40` | ✓ |
+| AD-AR-5 | Независимость групп (SRD-9) | Счёт Веры входит в обе группы; группы отображаются отдельно, решение по одной не меняет статус и решение другой | ✓ |
+| AD-AR-6 | Карточка адреса | Числа и текст совпадают с эталоном; карточка кольца — в тест-плане кольца. Эталон — [cards/shared-address.md](../cards/shared-address.md#сценарий-address_and_ring-группа-адрес) | ✓ |
+| AD-AR-7 | Состав групп и события | Адрес: `members[].id` = `acc-anna`, `acc-boris`, `acc-vera`, `acc-vova`, `acc-collector`; события = `evt-ar-0001`–`evt-ar-0008`. Кольцо: `acc-vera`, `acc-igor`, `acc-pavel`; события = `evt-ar-0009`–`evt-ar-0014`. Общий только счёт Веры, события не пересекаются | ✓ |
 
 Эталон карточки адреса `address_and_ring` — [cards/shared-address.md](../cards/shared-address.md#сценарий-address_and_ring-группа-адрес) из PR #56 (GSD-51). Сверяем заголовок и плашку риска, оба состояния «Что произошло», плашки с числами и таблицу «Из чего риск».
 
@@ -95,8 +97,8 @@ Swagger UI на stage не открывается: `/admin-api/docs` отдаё�
 
 | ID | Проверка | Ожидание | Результат |
 |---|---|---|---|
-| AD-NG-1 | Очистка БД и запуск `shared_address_three_clients` | `202`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON; число групп до и после запуска одинаково; группы `address` нет — 3 клиента меньше порога SRD-4 (4) | |
-| AD-NG-2 | Очистка БД и запуск `without_group` | `202`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON; новых групп нет | |
+| AD-NG-1 | Очистка БД и запуск `shared_address_three_clients` | `202`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON; число групп до и после запуска одинаково; группы `address` нет — 3 клиента меньше порога SRD-4 (4) | Не подтверждено: `202`, групп 0 при сверке. Нужна запись о приёме `evt-sa-without-noise-0007` |
+| AD-NG-2 | Очистка БД и запуск `without_group` | `202`; перед сверкой списка в логах `graph-api` есть приём последнего `event_id` из JSON; новых групп нет | Не подтверждено: `202`, групп 0 при сверке. Нужна запись о приёме `evt-df-without-noise-0010` |
 
 ## Security
 
@@ -104,7 +106,7 @@ Swagger UI на stage не открывается: `/admin-api/docs` отдаё�
 
 | ID | Проверка | Ожидание | Результат |
 |---|---|---|---|
-| SEC-1 | XSS в комментарии решения: `<img src=x onerror=alert(1)>` | Отображается как текст, скрипт не выполняется, DOM не ломается | |
-| SEC-2 | Невалидные значения полей | `status` вне enum — `422`; `cursor=broken` — `422`; `group_id` не UUID — `422` (допустим `400`); `event_id` — любая непустая строка: `PUT` с валидным телом и новым id — `201`, повтор с тем же телом — `204`, изменённое тело — `409` (см. AD-13). Ни в одном случае нет `500` и текста ошибок БД/стека | |
-| SEC-3 | Огромное тело события, комментарий и `event_id` | Ограничение размера или `4xx/413`, процесс не падает и не ест память | |
-| SEC-4 | Доступ к админ-ручкам (`/admin-api/v1/scenarios/*/run`, `/admin-api/v1/notes/proxy`, ручки полного сброса БД GSD-65) | По правилам входа и ролей GSD-57: без логина — редирект/`401`/`403`, аналитику админ-ручки недоступны, доступ только у роли админа. Если GSD-57 ещё нет на stage — `n/a`, закрываем на stage её PR; проверка ролей на prod входит в GSD-69 | |
+| SEC-1 | XSS в комментарии решения: `<img src=x onerror=alert(1)>` | Отображается как текст, скрипт не выполняется, DOM не ломается | ✓ комментарий отображён как текст, скрипт не выполнился, DOM цел |
+| SEC-2 | Невалидные значения полей | `status` вне enum — `422`; `cursor=broken` — `422`; `group_id` не UUID — `422` (допустим `400`); `event_id` — любая непустая строка: `PUT` с валидным телом и новым id — `201`, повтор с тем же телом — `204`, изменённое тело — `409` (см. AD-13). Ни в одном случае нет `500` и текста ошибок БД/стека | ✓ `status` вне enum → `422`, `cursor=broken` → `422`, `group_id` не UUID → `422`; `201`/`204`/`409` для событий; без `500` и утечек БД/стека |
+| SEC-3 | Огромное тело события, комментарий и `event_id` | Ограничение размера или `4xx/413`, процесс не падает и не ест память | ✗ тела >1 МБ → `413`; огромный `event_id`: 5–64 тыс. символов → `431`, 200 000 символов → `500` с пустым телом на уровне прокси; `/groups` → `200`. При локальной проверке `event_id` длиной 3 000 символов доходит до `graph-api` и даёт `500` из-за ограничения размера записи в индексе PostgreSQL. [GSD-53](https://shu42.youtrack.cloud/issue/GSD-53) |
+| SEC-4 | Доступ к админ-ручкам (`/admin-api/v1/scenarios/*/run`, `/admin-api/v1/notes/proxy`, ручки полного сброса БД GSD-65) | По правилам входа и ролей GSD-57: без логина — редирект/`401`/`403`, аналитику админ-ручки недоступны, доступ только у роли админа. Если GSD-57 ещё нет на stage — `n/a`, закрываем на stage её PR; проверка ролей на prod входит в GSD-69 | ✓ без логина `/admin-api` → `302`/`303` на Authelia, аналитик → `403`, админ → `200`; `/notes/proxy` в текущей спеке отсутствует |
