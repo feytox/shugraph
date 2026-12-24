@@ -242,3 +242,22 @@ paths:
       summary: Check that the process is alive
       tags:
         - Health
+  /readyz:
+    get:
+      operationId: ready
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Check that the service can handle requests
+      tags:
+        - Health

@@ -14,7 +14,7 @@ import (
 const scenarioTag = "Scenarios"
 
 type ScenarioService interface {
-	Run(scenarioID string, delay time.Duration) error
+	Run(ctx context.Context, scenarioID string, delay time.Duration) error
 	ListNames() ([]string, error)
 }
 
@@ -55,7 +55,7 @@ type ListScenarioOutput struct {
 }
 
 func (h scenarioHandlers) run(ctx context.Context, i *RunScenarioInput) (*struct{}, error) {
-	err := h.scenario.Run(i.ScenarioID, time.Duration(i.DelaySeconds)*time.Second)
+	err := h.scenario.Run(ctx, i.ScenarioID, time.Duration(i.DelaySeconds)*time.Second)
 	if err != nil {
 		if errors.Is(err, domain.ErrScenarioNotFound) {
 			return nil, huma.Error404NotFound("Scenario not found")

@@ -148,7 +148,7 @@ func startServer(t *testing.T, graphAPIURL string) *server {
 
 	log := slog.New(slog.DiscardHandler)
 
-	srv, err := newServer(cfg, log)
+	srv, err := newServer(t.Context(), cfg, log, "test")
 	require.NoError(t, err)
 
 	return srv

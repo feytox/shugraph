@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/feytox/shugraph/backend/graph-api/internal/config"
+	"github.com/feytox/shugraph/backend/graph-api/internal/domain"
 	"github.com/feytox/shugraph/backend/graph-api/internal/handler"
 	"github.com/feytox/shugraph/backend/graph-api/internal/logattr"
 	"github.com/feytox/shugraph/backend/graph-api/internal/postgres"
@@ -21,13 +22,13 @@ import (
 	"github.com/feytox/shugraph/backend/graph-api/internal/service"
 )
 
-func Serve(ctx context.Context, log *slog.Logger) error {
+func Serve(ctx context.Context, log *slog.Logger, version string) error {
 	cfg, err := config.Load[config.Serve]()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	srv, err := newServer(ctx, cfg, log)
+	srv, err := newServer(ctx, cfg, log, version)
 	if err != nil {
 		return err
 	}
@@ -39,33 +40,32 @@ func Serve(ctx context.Context, log *slog.Logger) error {
 type server struct {
 	log             *slog.Logger
 	pool            *pgxpool.Pool
+	telemetry       telemetry
 	httpServer      *http.Server
 	shutdownTimeout time.Duration
 }
 
-func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger) (*server, error) {
+func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger, version string) (*server, error) {
 	pool, err := postgres.Connect(ctx, cfg.Database)
 	if err != nil {
 		return nil, err
 	}
 
-	events := service.NewEventService(inTx(pool, pgx.TxOptions{}, eventRepositories), cfg.Groups.Rules())
-	groups := service.NewGroupService(
-		repository.NewPgGroupRepository(pool),
-		inTx(pool, snapshotTx, groupRepositories),
-		inTx(pool, pgx.TxOptions{}, solutionRepositories),
-	)
-	data := service.NewDataService(inTx(pool, pgx.TxOptions{}, dataRepositories))
+	telemetry, err := newTelemetry(ctx, cfg.Telemetry, log, version)
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+
+	router, err := newRouter(pool, cfg.Groups.Rules(), log, telemetry)
+	if err != nil {
+		pool.Close()
+		return nil, errors.Join(err, telemetry.shutdown(ctx))
+	}
 
 	httpServer := &http.Server{
-		Addr: net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),
-		Handler: handler.New(handler.Deps{
-			Events:   events,
-			Groups:   groups,
-			Data:     data,
-			Database: pool,
-			Log:      log,
-		}),
+		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.HTTP.Port)),
+		Handler:           router,
 		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
 		ReadTimeout:       cfg.HTTP.ReadTimeout,
 		WriteTimeout:      cfg.HTTP.WriteTimeout,
@@ -75,9 +75,37 @@ func newServer(ctx context.Context, cfg config.Serve, log *slog.Logger) (*server
 	return &server{
 		log:             log,
 		pool:            pool,
+		telemetry:       telemetry,
 		httpServer:      httpServer,
 		shutdownTimeout: cfg.HTTP.ShutdownTimeout,
 	}, nil
+}
+
+func newRouter(pool *pgxpool.Pool, rules domain.GroupRules, log *slog.Logger, telemetry telemetry) (http.Handler, error) {
+	events, err := service.NewEventService(inTx(pool, pgx.TxOptions{}, eventRepositories), rules, telemetry.meters)
+	if err != nil {
+		return nil, err
+	}
+
+	groups, err := service.NewGroupService(
+		repository.NewPgGroupRepository(pool),
+		inTx(pool, snapshotTx, groupRepositories),
+		inTx(pool, pgx.TxOptions{}, solutionRepositories),
+		telemetry.meters,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return handler.New(handler.Deps{
+		Events:   events,
+		Groups:   groups,
+		Data:     service.NewDataService(inTx(pool, pgx.TxOptions{}, dataRepositories)),
+		Database: pool,
+		Log:      log,
+		Meters:   telemetry.meters,
+		Tracers:  telemetry.tracers,
+	})
 }
 
 func (s *server) run(ctx context.Context) error {
@@ -109,6 +137,10 @@ func (s *server) shutdown() {
 
 	if err := s.httpServer.Shutdown(ctx); err != nil {
 		s.log.Error("http server shutdown failed", logattr.Error(err))
+	}
+
+	if err := s.telemetry.shutdown(ctx); err != nil {
+		s.log.Error("telemetry shutdown failed", logattr.Error(err))
 	}
 
 	s.log.Info("shutdown complete")

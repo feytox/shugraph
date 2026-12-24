@@ -9,6 +9,10 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/domain"
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/graphapi/oapi"
 	"github.com/feytox/shugraph/backend/graph-admin-api/internal/logattr"
@@ -18,6 +22,8 @@ type eventAPI interface {
 	LoginEvent(ctx context.Context, eventID string, payload oapi.LoginPayload) error
 	TransferEvent(ctx context.Context, eventID string, payload oapi.TransferPayload) error
 }
+
+const meterName = "github.com/feytox/shugraph/backend/graph-admin-api/internal/service"
 
 type scenarioRepository interface {
 	GetByName(name string) (*domain.Scenario, error)
@@ -38,25 +44,48 @@ type ScenarioService struct {
 	eventAPI           eventAPI
 	scenarioRepository scenarioRepository
 	logger             *slog.Logger
+	runs               metric.Int64Counter
 	wg                 sync.WaitGroup
 	ctx                context.Context
 	cancel             context.CancelFunc
 }
 
-func NewScenarioService(eventAPI eventAPI, scenarioRepository scenarioRepository, logger *slog.Logger) *ScenarioService {
+func NewScenarioService(
+	eventAPI eventAPI,
+	scenarioRepository scenarioRepository,
+	logger *slog.Logger,
+	meters metric.MeterProvider,
+) (*ScenarioService, error) {
+	runs, err := meters.Meter(meterName).Int64Counter("shugraph.scenario.runs",
+		metric.WithUnit("1"),
+		metric.WithDescription("Scenario runs started, by scenario"),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create scenario metrics: %w", err)
+	}
+
+	scenarioNames, err := scenarioRepository.ListNames()
+	if err != nil {
+		return nil, fmt.Errorf("list scenarios: %w", err)
+	}
+
+	for _, name := range scenarioNames {
+		runs.Add(context.Background(), 0, metric.WithAttributes(scenarioAttribute(name)))
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &ScenarioService{
+
+	return &ScenarioService{
 		eventAPI:           eventAPI,
 		scenarioRepository: scenarioRepository,
 		logger:             logger,
+		runs:               runs,
 		ctx:                ctx,
 		cancel:             cancel,
-	}
-
-	return s
+	}, nil
 }
 
-func (s *ScenarioService) Run(scenarioID string, delay time.Duration) error {
+func (s *ScenarioService) Run(ctx context.Context, scenarioID string, delay time.Duration) error {
 	scenario, err := s.scenarioRepository.GetByName(scenarioID)
 	if err != nil {
 		return fmt.Errorf("get scenario %q: %w", scenarioID, err)
@@ -67,15 +96,19 @@ func (s *ScenarioService) Run(scenarioID string, delay time.Duration) error {
 		return fmt.Errorf("prepare scenario %q: %w", scenarioID, err)
 	}
 
+	s.runs.Add(ctx, 1, metric.WithAttributes(scenarioAttribute(scenarioID)))
+
+	playCtx := trace.ContextWithSpanContext(s.ctx, trace.SpanContextFromContext(ctx))
+
 	s.wg.Go(func() {
-		err := s.playScenario(s.ctx, events, delay)
+		err := s.playScenario(playCtx, events, delay)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
-				s.logger.Info("scenario cancelled", logattr.Error(err))
+				s.logger.InfoContext(playCtx, "scenario cancelled", slog.String("scenario", scenarioID), logattr.Error(err))
 				return
 			}
 
-			s.logger.Error("send scenario failed", logattr.Error(err))
+			s.logger.ErrorContext(playCtx, "send scenario failed", slog.String("scenario", scenarioID), logattr.Error(err))
 		}
 	})
 
@@ -155,4 +188,8 @@ func (s *ScenarioService) playScenario(ctx context.Context, events []preparedEve
 	}
 
 	return nil
+}
+
+func scenarioAttribute(name string) attribute.KeyValue {
+	return attribute.String("scenario", name)
 }
